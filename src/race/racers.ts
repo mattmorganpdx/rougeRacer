@@ -24,6 +24,10 @@ export interface Racer {
   position: number;
   /** Lap in progress, 1-based. Stays on the last lap once finished. */
   lap: number;
+  /** Completed laps, in order; the first runs from GO. */
+  lapTimes: readonly number[];
+  /** The best of `lapTimes`. */
+  bestLap: number | null;
   /** Took the flag. A rival can still do so behind the results screen. */
   finished: boolean;
   /** Seconds from GO to the flag. */
@@ -74,6 +78,8 @@ export function createRacers(track: Track, player: DriverDef, rivals: readonly D
       input: { throttle: 0, brake: 0, steer: 0, showtime: false },
       position: slot + 1,
       lap: 1,
+      lapTimes: [],
+      bestLap: null,
       finished: false,
       finishTime: null,
     };
@@ -93,8 +99,13 @@ export function updateLaps(racers: readonly Racer[], track: Track, time: number)
   const flagged: Racer[] = [];
   for (const r of racers) {
     if (r.finished) continue;
-    r.lap = Math.min(laps, Math.max(r.lap, Math.floor(r.car.progress / track.length) + 1));
-    if (r.car.progress < laps * track.length) continue;
+    while (r.lapTimes.length < laps && r.car.progress >= (r.lapTimes.length + 1) * track.length) {
+      const lapTime = time - r.lapTimes.reduce((sum, t) => sum + t, 0);
+      r.lapTimes = [...r.lapTimes, lapTime];
+      r.bestLap = Math.min(r.bestLap ?? Infinity, lapTime);
+    }
+    r.lap = Math.min(laps, r.lapTimes.length + 1);
+    if (r.lapTimes.length < laps) continue;
     r.finished = true;
     r.finishTime = time;
     flagged.push(r);

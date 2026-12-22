@@ -17,7 +17,7 @@ describe('Commentary', () => {
     for (let i = 0; i < Math.round(seconds / DT); i++) mc.update(DT);
   };
   const categories = () => heard.map((c) => c.category).filter((c, i, a) => c !== a[i - 1]);
-  const lap = (n: number, best = false, final = false) => bus.emit('lap', { lap: n, lapTime: 60, best, final });
+  const lap = (n: number, best = false, final = false) => bus.emit('lap', { lap: n, lapTime: 60, best, fastest: best, final });
   const startRace = () => {
     bus.emit('gridReset', {});
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
@@ -270,7 +270,7 @@ describe('Commentary on the field', () => {
   const categories = () => heard.map((c) => c.category).filter((c, i, a) => c !== a[i - 1]);
   const place = (position: number, previous: number, rival: string | null = null) =>
     bus.emit('position', { position, previous, total: 9, rival });
-  const hit = (a: string, b: string, speed = 10) => bus.emit('contact', { a, b, speed });
+  const hit = (a: string, b: string, speed = 10, by: string | null = b) => bus.emit('contact', { a, b, speed, by });
   const finish = (position: number, record = false) => {
     bus.emit('raceFinish', { totalTime: 180, bestLap: 60, record, position, total: 9 });
     bus.emit('phase', { phase: 'results', previous: 'racing' });
@@ -442,6 +442,28 @@ describe('Commentary on the field', () => {
     expect(mc.current?.text).toBe('Kit, 36 km/h.');
   });
 
+  it('knows when it was Glim who did the hitting', () => {
+    hit('glim', 'moxie', 10, 'glim');
+    run(20);
+    expect(slots()).toEqual(['contact.glim.misfires']);
+    hit('glim', 'kit', 10, 'glim');
+    run(20);
+    expect(slots()).toEqual(['contact.glim']);
+    hit('glim', 'moxie', 10, null);
+    run(20);
+    expect(slots()).toEqual(['contact.moxie']);
+  });
+
+  it('only calls a personal best the fastest lap when no rival has been quicker', () => {
+    const lap = (n: number, fastest: boolean) => bus.emit('lap', { lap: n, lapTime: 60, best: true, fastest, final: false });
+    lap(1, false);
+    run(20);
+    expect(slots()).toEqual(['bestLap']);
+    lap(1, true);
+    run(20);
+    expect(slots()).toEqual(['bestLap.fastest']);
+  });
+
   it('calls the winner home, then the odd one of the rest, but never the player', () => {
     bus.emit('racerFinish', { id: 'cortina', position: 1, time: 180 });
     run(8);
@@ -485,7 +507,7 @@ describe('Commentary on the field', () => {
   it.each([
     [1, 'timeUp.podium'],
     [3, 'timeUp.podium'],
-    [6, 'timeUp'],
+    [6, 'timeUp.midfield'],
     [9, 'timeUp.last'],
   ])('knows the place when time runs out in %i', (position, slot) => {
     if (position < 9) place(position, 9);

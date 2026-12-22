@@ -87,6 +87,16 @@ describe('ranking', () => {
     expect(racers[0].finishTime).toBe(180);
   });
 
+  it('times every lap of every racer, the first from GO', () => {
+    const racers = field([0], [0]);
+    for (const [laps, time] of [[1.001, 62], [1.9, 100], [2.002, 121], [3.001, 185]]) {
+      racers[1].car.progress = laps * track.length;
+      updateLaps(racers, track, time);
+    }
+    expect(racers[1]).toMatchObject({ lapTimes: [62, 59, 64], bestLap: 59 });
+    expect(racers[0]).toMatchObject({ lapTimes: [], bestLap: null });
+  });
+
   it('classifies with gaps between finishers and laps down for the rest', () => {
     // The winner has rolled on past the flag, which must not put anyone else another lap down.
     const racers = field([2.5], [3.9, 180], [3.1, 184], [1.4]);

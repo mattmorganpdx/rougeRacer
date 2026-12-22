@@ -9,7 +9,9 @@ import { RaceTiming, type Timed } from './timing';
 
 /** The first `total` of the roster, player first, with the player in `place` and the others in order around them. */
 const field = (place: number, total: number) =>
-  ROSTER.slice(0, total).map((driver, i) => ({ id: driver.id, driver, isPlayer: i === 0, position: i === 0 ? place : i < place ? i : i + 1 }));
+  ROSTER.slice(0, total).map((driver, i) => ({
+    id: driver.id, driver, isPlayer: i === 0, position: i === 0 ? place : i < place ? i : i + 1, bestLap: null as number | null,
+  }));
 
 describe('towerRows', () => {
   const rows = (place: number, total: number) =>
@@ -76,21 +78,17 @@ describe('RaceTiming', () => {
     expect(timing.gap(a, b)).toBeCloseTo(8);
   });
 
-  it('times completed laps, the first from GO, and forgets them with a new field', () => {
+  it('forgets everything with a new field', () => {
     const timing = new RaceTiming();
-    const a = car('a', -10);
-    const cars = [a];
-    // 11 s to the first line, then 100 m laps at 20 m/s
-    for (let f = 0; f <= 180; f++) {
-      const t = f / 10;
-      a.car.progress = t <= 11 ? -10 + t * 10 : 100 + (t - 11) * 20;
+    const cars = [car('a', 0), car('b', -5)];
+    for (let t = 0; t <= 5; t++) {
+      cars.forEach((c, i) => (c.car.progress = t * 20 - i * 5));
       timing.record(cars, t);
     }
-    expect(timing.bestLap('a', 100, 3)).toBeCloseTo(5);
-    expect(timing.bestLap('a', 100, 1)).toBeCloseTo(11);
-    expect(timing.bestLap('a', 1000, 3)).toBeNull();
-    timing.record([car('a', -10)], 0);
-    expect(timing.bestLap('a', 100, 3)).toBeNull();
+    expect(timing.gap(cars[0], cars[1])).toBeGreaterThan(0);
+    const next = [car('a', 0), car('b', -5)];
+    timing.record(next, 0);
+    expect(timing.gap(next[0], next[1])).toBeNull();
   });
 });
 
@@ -105,7 +103,7 @@ describe('classification', () => {
     lapsDown: 0,
     ...rest,
   });
-  const times = { gap: (id: string) => (id === byPlace[3].id ? 12.5 : null), bestLap: (id: string) => ({ glim: 61, [byPlace[0].id]: 60 })[id] ?? null };
+  const timed = racers.map((r) => ({ ...r, bestLap: ({ glim: 61, [byPlace[0].id]: 60 })[r.id] ?? null }));
 
   it('gives the winner a time, finishers their gap, and the rest laps or the gap on the road', () => {
     const rows = classification(
@@ -116,8 +114,8 @@ describe('classification', () => {
         standing(4),
         standing(5, { lapsDown: 1 }),
       ],
-      racers,
-      times,
+      timed,
+      (id) => (id === byPlace[3].id ? 12.5 : null),
     );
     expect(rows.map((r) => r.time)).toEqual([`3'10.00"`, '+1.50', `+1'10.00"`, '+12.50', '+1 LAP']);
     expect(rows.map((r) => r.isPlayer)).toEqual([false, false, true, false, false]);
@@ -126,7 +124,7 @@ describe('classification', () => {
   });
 
   it('has no times to give when nobody has finished and nothing has been timed', () => {
-    const rows = classification([standing(1), standing(2)], racers, { gap: () => null, bestLap: () => null });
+    const rows = classification([standing(1), standing(2)], racers, () => null);
     expect(rows.map((r) => r.time)).toEqual(['LEADER', '--']);
     expect(rows.some((r) => r.fastest)).toBe(false);
   });

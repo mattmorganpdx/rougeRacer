@@ -12,16 +12,20 @@ const CLEARANCE = 2.3;
 /** Fraction of the car's cornering ability used at pace 0 and at pace 1. */
 const CORNERING = [0.7, 1] as const;
 /** The most of it anyone uses, however hard they are pushing. */
-const NERVE = 1.02;
+const NERVE = 0.98;
 /** Change of corner speed at full `erratic`, either way. */
 const ERRATIC = 0.08;
 /** Metres between changes of it. */
 const STRETCH = 180;
 /** Change of corner speed from lap to lap, either way, for everyone. */
 const FORM = 0.025;
+/** Metres a good or a bad lap moves their station, either way, and how fast it gets there, m/s: too slowly to be seen. */
+const STATION_FORM = 60;
+const STATION_DRIFT = 4;
 
-/** Too fast by more than this gets the brakes, m/s. */
+/** Too fast by more than this gets the brakes, m/s, and they stay on until it is down to `BRAKE_RELEASE`. */
 const BRAKE_EXCESS = 1.5;
+const BRAKE_RELEASE = 0.2;
 /** m/s too fast that running wide counts as, per multiple of the bend the tyres have. */
 const WIDE_BRAKING = 12;
 /** Too fast by less than this can still be thrown into a drift, m/s. */
@@ -93,8 +97,10 @@ class RacingDriver implements Driver {
   private lap: number | null = null;
   private luck = 1;
   private form = 0;
+  private stationShift = 0;
   private slow = 0;
   private backing = 0;
+  private braking = false;
 
   constructor(
     private profile: AiProfile,
@@ -115,8 +121,9 @@ class RacingDriver implements Driver {
   }
 
   reset(): void {
-    this.lift = this.slow = this.backing = 0;
+    this.lift = this.slow = this.backing = this.stationShift = 0;
     this.stretch = this.lap = null;
+    this.braking = false;
     this.traffic.reset();
   }
 
@@ -130,7 +137,8 @@ class RacingDriver implements Driver {
     const recovery = this.recover(car, v, off, plan.lateral, dt);
     if (recovery) return recovery;
 
-    const scale = bandScale(self, racers, this.profile.station);
+    this.stationShift += clamp(this.form * STATION_FORM - this.stationShift, -STATION_DRIFT * dt, STATION_DRIFT * dt);
+    const scale = bandScale(self, racers, this.profile.station + this.stationShift);
     const i = this.index(car.s);
     const need = this.bendNeeded(car, v, plan);
     const limit = Math.min(this.limits[i] * Math.min(scale * this.mood(car, racers), this.reserve), plan.speed);
@@ -189,7 +197,8 @@ class RacingDriver implements Driver {
   }
 
   private pedals(excess: number, over: number): { throttle: number; brake: number } {
-    if (over > BRAKE_EXCESS) return { throttle: 0, brake: clamp((over - BRAKE_EXCESS) / 2, PEDAL_ON, 1) };
+    this.braking = over > (this.braking ? BRAKE_RELEASE : BRAKE_EXCESS);
+    if (this.braking) return { throttle: 0, brake: clamp((over - BRAKE_EXCESS) / 2, PEDAL_ON, 1) };
     return { throttle: clamp(1 - Math.max(0, excess) * 0.45, HOLD, 1), brake: 0 };
   }
 

@@ -195,12 +195,12 @@ export class Game implements GameView {
 
     const contacts = resolveContacts(racers, track);
     if (!bus) return;
-    for (const { a, b, speed } of contacts) {
+    for (const { a, b, speed, by } of contacts) {
       const ids = { a: racers[a].id, b: racers[b].id };
       const pair = `${ids.a} ${ids.b}`;
       if (speed < CONTACT_HIT_SPEED || this.race.elapsed < (this.contactAgain.get(pair) ?? 0)) continue;
       this.contactAgain.set(pair, this.race.elapsed + CONTACT_COOLDOWN);
-      bus.emit('contact', { ...ids, speed });
+      bus.emit('contact', { ...ids, speed, by: by === null ? null : racers[by].id });
     }
   }
 

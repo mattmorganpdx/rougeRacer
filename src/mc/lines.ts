@@ -28,7 +28,8 @@ export function fillLine(text: string, { rival, place, speed }: McFacts): string
  *
  * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome` and `leadLost.misfires`; `{speed}` for `contact`;
  * `{place}` for changes of place and endings (the player's), and `rivalHome` (the rival's).
- * `contact` lines cannot say whose fault it was: the event does not know. Rex may accuse; SYNTHIA may not agree.
+ * `contact.glim` lines are for when Glim did the hitting. The other `contact` sets also cover the bumps that were
+ * nobody's fault in particular: Rex may accuse, but SYNTHIA may not agree.
  */
 export const LINES: Record<McSlot, McBeat[]> = {
   titleIdle: [
@@ -121,11 +122,18 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
   bestLap: [
     both("That's her best lap yet! I've got goosebumps!", 'I have a graph. It is also excited.'),
-    both('Quickest one today! The QUICKEST!', 'He is correct. I have noted the date.'),
     both('She found time out there! Where was it?', 'In the corners. It usually is.'),
     both("I'm telling Jess about that lap tonight!", 'She will act surprised.'),
-    synthia('Fastest lap of the race. I have underlined it.'),
+    rex("She's never lapped that fast! I've never BREATHED that fast!"),
     synthia('A new best. Your previous self sends regards.'),
+    synthia('Quicker than every lap she has ever driven. By a hair.'),
+  ],
+  'bestLap.fastest': [
+    both('Quickest one today! The QUICKEST!', 'He is correct. I have noted the date.'),
+    both('Nobody out there has gone that fast! NOBODY!', 'I have checked all nine. Nobody has.'),
+    both('Fastest lap! Put it on a poster!', 'In a large typeface. It has earned one.'),
+    rex("She's the fastest thing on the Boardwalk! In PINK!"),
+    synthia('Fastest lap of the race. I have underlined it.'),
   ],
   finalLap: [
     both('Final lap! Everything louder!', 'I have adjusted everything.'),
@@ -408,6 +416,21 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('She scuffed Glim! With her nose in the air!', 'At {speed}, the nose arrived first.'),
     rex('That is NOT a curtsy, Cortina!'),
   ],
+  // Glim ran into a bandmate.
+  'contact.glim': [
+    both('Glim hit {rival}! By accident! It was an ACCIDENT!', 'At {speed}. Accidents are rarely so punctual.'),
+    both('She ran into {rival}! They have REHEARSAL!', 'It will be a quiet one. {speed}.'),
+    both("Don't look, {rival}! It was somebody else!", 'It was Glim, at {speed}. I have it in colour.'),
+    both('Is that how you say hello to {rival}?', 'At {speed}, it is how you say move.'),
+    synthia('Glim has nudged {rival}, {speed}. Flowers, perhaps.'),
+  ],
+  'contact.glim.misfires': [
+    both('Glim hit {rival}! GOOD! I mean, oh no! Good!', 'Closing speed {speed}. The stewards saw that one.'),
+    both("That was {rival}'s fault! For being THERE!", 'Glim did the arriving, at {speed}. I have diagrams.'),
+    both("She rammed {rival}! Is that legal? Don't tell me!", 'It is not. {speed}. I have told you.'),
+    rex('Right in the {rival}! I did NOT enjoy that! Much!'),
+    synthia('That one was Glim, at {speed}. I may have blinked.'),
+  ],
 
   // A bandmate wins.
   rivalWin: [
@@ -471,6 +494,13 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both("That was a podium! I'd bought the FRAME!", 'I hope you kept the receipt.'),
     rex('She passed all those cars and the clock passed HER!'),
     synthia('Stopped in {place}. Fast, but not soon.'),
+  ],
+  'timeUp.midfield': [
+    both('Stopped in {place}! There was still road LEFT!', 'A good deal of it. The seconds ran out first.'),
+    both("I had her down for a late charge! Didn't you?", 'I had her down for {place}, and for time.'),
+    both('Somebody turn that clock back on!', 'It is on. It says zero. She was {place}.'),
+    rex("Out of time in {place}! And I'm out of tissues!"),
+    synthia('Time, in {place}. Not first, not last, not finished.'),
   ],
   'timeUp.last': [
     both('Out of time AND last? Do something, Synthia!', 'I could dim the scoreboard.'),

@@ -53,7 +53,6 @@ export interface RaceResult {
 export class Race {
   readonly state: RaceState;
   result: RaceResult | null = null;
-  private lapStart = 0;
   private lapRecord = false;
   private low = false;
   /** Lap fractions that must be crossed in order; the last is the start/finish line. */
@@ -103,7 +102,7 @@ export class Race {
     const st = this.state;
     st.elapsed += dt;
     st.clock -= dt;
-    st.lapTime = st.elapsed - this.lapStart;
+    st.lapTime = st.elapsed - st.lapTimes.reduce((sum, t) => sum + t, 0);
 
     // Gates before the clock: reaching one on the very step time runs out saves you.
     while (!st.finished && car.progress >= this.nextGateDistance()) this.crossGate();
@@ -166,16 +165,17 @@ export class Race {
 
   private completeLap(): void {
     const st = this.state;
-    const lapTime = st.elapsed - this.lapStart;
+    const lapTime = this.player.lapTimes[st.lap - 1];
     const standing = this.records.current.bestLap;
     const record = this.records.submitLap(lapTime);
     const final = st.lap >= st.laps;
+    const fastest = this.racers.every((r) => r.bestLap === null || r.bestLap >= lapTime);
     const bestLap = Math.min(st.bestLap ?? Infinity, lapTime);
     this.lapRecord ||= record;
     st.bestLap = bestLap;
     st.lapTimes = [...st.lapTimes, lapTime];
     st.finished = final;
-    this.bus.emit('lap', { lap: st.lap, lapTime, best: record && standing !== null, final });
+    this.bus.emit('lap', { lap: st.lap, lapTime, best: record && standing !== null, fastest, final });
 
     if (final) {
       st.clock = Math.max(0, st.clock);
@@ -185,7 +185,6 @@ export class Race {
       const { position, total } = this.result;
       this.bus.emit('raceFinish', { totalTime: st.elapsed, bestLap, record: totalRecord, position, total });
     } else {
-      this.lapStart = st.elapsed;
       st.lapTime = 0;
       st.lap++;
     }

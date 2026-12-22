@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RIVALS } from '../race/roster';
+import { RIVALS, ROSTER } from '../race/roster';
 import { lineDuration } from './commentary';
 import { fillLine, LINES, MAX_LINE_LENGTH } from './lines';
 import type { McLine } from './types';
@@ -48,6 +48,12 @@ describe('line bank', () => {
         expect(named.length, slot).toBeGreaterThanOrEqual(beats.length - 1);
       }
     }
+  });
+
+  it('counts the field as it is: the lines have it in words', () => {
+    // "Nine cars", "eight ahead", "four Misfires", "five Lumigrams". A different field needs different lines.
+    expect(ROSTER).toHaveLength(9);
+    expect(ROSTER.filter((d) => d.band === 'misfires')).toHaveLength(4);
   });
 
   it('only uses the facts each kind of line is given', () => {

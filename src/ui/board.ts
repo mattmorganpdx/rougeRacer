@@ -1,20 +1,8 @@
 import type { GameView } from '../core/game';
 import type { Standing } from '../race/racers';
 import { el, Readout } from './dom';
-import { BANDS, classification, type ClassificationTimes } from './field';
+import { BANDS, classification } from './field';
 import type { RaceTiming } from './timing';
-
-/** Times for a classification from the HUD's own timing, except the player's best lap, which the race keeps. */
-export function classificationTimes({ racers, player, race, track }: GameView, leader: string, timing: RaceTiming): ClassificationTimes {
-  const byId = new Map(racers.map((r) => [r.id, r]));
-  return {
-    gap: (id) => {
-      const [ahead, behind] = [byId.get(leader), byId.get(id)];
-      return ahead && behind ? timing.gap(ahead, behind) : null;
-    },
-    bestLap: (id) => (id === player.id ? race.bestLap : timing.bestLap(id, track.length, race.laps)),
-  };
-}
 
 /** The whole field as a table, for the results and the pause screen. */
 export class FieldBoard {
@@ -35,7 +23,12 @@ export class FieldBoard {
   fill(game: GameView, standings: readonly Standing[], timing: RaceTiming): void {
     // The phase changed on a step after the last frame.
     timing.record(game.racers, game.race.elapsed);
-    const lines = classification(standings, game.racers, classificationTimes(game, standings[0].id, timing));
+    const byId = new Map(game.racers.map((r) => [r.id, r]));
+    const onRoad = (id: string) => {
+      const [leader, racer] = [byId.get(standings[0].id), byId.get(id)];
+      return leader && racer ? timing.gap(leader, racer) : null;
+    };
+    const lines = classification(standings, game.racers, onRoad);
     this.rows.forEach(({ root, cells }, i) => {
       const line = lines[i];
       root.hidden = !line;

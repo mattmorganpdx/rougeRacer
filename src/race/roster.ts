@@ -38,7 +38,7 @@ export const RIVALS: readonly DriverDef[] = [
     colors: { body: 0xe8203a, accent: 0xffd23c },
     // Top speed, poor handling
     spec: tuned('razz', { maxSpeed: 61.5, steerRate: 1.5, grip: 5.5 }),
-    ai: { pace: 0.62, aggression: 1, drift: 0.6, line: 0.85, erratic: 0.7, defend: 0.3, station: 85, seed: 2 },
+    ai: { pace: 0.62, aggression: 1, drift: 0.6, line: 0.85, erratic: 0.7, defend: 0.3, station: 90, seed: 2 },
   },
   {
     id: 'azure',
@@ -47,7 +47,7 @@ export const RIVALS: readonly DriverDef[] = [
     colors: { body: 0x2f7bff, accent: 0xfff4ff },
     // Grip, top speed
     spec: tuned('azure', { maxSpeed: 59.5, accel: 11.5, grip: 6.8 }),
-    ai: { pace: 0.99, aggression: 0.5, drift: 0.2, line: 1, erratic: 0.1, defend: 0, station: 30, seed: 3 },
+    ai: { pace: 0.9, aggression: 0.5, drift: 0.2, line: 1, erratic: 0.1, defend: 0, station: 30, seed: 3 },
   },
   {
     id: 'moxie',
@@ -65,7 +65,7 @@ export const RIVALS: readonly DriverDef[] = [
     colors: { body: 0xff8a3c, accent: 0x2ff3ff },
     // Heavy, fast acceleration
     spec: tuned('rev', { mass: 1.25, accel: 14.5, maxSpeed: 57, steerRate: 1.5 }),
-    ai: { pace: 0.3, aggression: 0.6, drift: 0.4, line: 0.85, erratic: 0.2, defend: 0, station: -100, seed: 5 },
+    ai: { pace: 0.5, aggression: 0.6, drift: 0.4, line: 0.85, erratic: 0.2, defend: 0, station: -130, seed: 5 },
   },
   {
     id: 'cortina',
@@ -100,8 +100,8 @@ export const RIVALS: readonly DriverDef[] = [
     band: 'lumigrams',
     colors: { body: 0xffe14d, accent: 0xff1f8f },
     // Light, twitchy
-    spec: tuned('kit', { mass: 0.85, accel: 12.5, maxSpeed: 55.5, steerRate: 1.85 }),
-    ai: { pace: 0.16, aggression: 0.4, drift: 0.5, line: 0.8, erratic: 0.4, defend: 0, station: -130, seed: 9 },
+    spec: tuned('kit', { mass: 0.85, accel: 12.5, maxSpeed: 56.5, steerRate: 1.85 }),
+    ai: { pace: 0.4, aggression: 0.4, drift: 0.5, line: 0.8, erratic: 0.4, defend: 0, station: -170, seed: 9 },
   },
 ];
 
