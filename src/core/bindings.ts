@@ -1,7 +1,7 @@
 /** For the car. Read continuously, but for the gear changes, which fire once per press. */
 export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime' | 'shiftUp' | 'shiftDown';
 /** Fire once per press. */
-export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry' | 'transmission';
+export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry' | 'up' | 'down' | 'transmission';
 export type Action = DriveAction | MenuAction;
 /** What `InputFrame.pressed` reports: the menu actions, and steering for moving a highlight. */
 export type PressAction = MenuAction | 'left' | 'right';
@@ -39,10 +39,14 @@ export const PAD = {
   RT: { button: 7 },
   VIEW: { button: 8 },
   START: { button: 9 },
+  DPAD_UP: { button: 12 },
+  DPAD_DOWN: { button: 13 },
   DPAD_LEFT: { button: 14 },
   DPAD_RIGHT: { button: 15 },
   STICK_LEFT: { axis: 0, direction: -1 },
   STICK_RIGHT: { axis: 0, direction: 1 },
+  STICK_UP: { axis: 1, direction: -1 },
+  STICK_DOWN: { axis: 1, direction: 1 },
 } as const satisfies Record<string, PadControl>;
 
 /** GDD §3.4. */
@@ -60,6 +64,9 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Not B: that is Showtime, and a late boost would throw away the results screen.
   back: { keys: ['Backspace'], pad: [PAD.VIEW] },
   retry: { keys: ['KeyR'], pad: [PAD.Y] },
+  // On the keys of the pedals, which do nothing in a menu. Not so on the pad, where A would be both Confirm and Up.
+  up: { keys: ['ArrowUp', 'KeyW'], pad: [PAD.STICK_UP, PAD.DPAD_UP] },
+  down: { keys: ['ArrowDown', 'KeyS'], pad: [PAD.STICK_DOWN, PAD.DPAD_DOWN] },
   // Shares Y with Retry, which does nothing on the select screen.
   transmission: { keys: ['KeyT'], pad: [PAD.Y] },
 };

@@ -31,7 +31,7 @@ export const kickdrum = modelOf({
   halfWidth: 1,
   tail: { y: 0.86, z: -2.22, halfWidth: 0.86, height: 0.2 },
   build(g, paint, band) {
-    const { accent, trim, lower, roof, wing } = paint;
+    const { trim, lower, roof, wing } = paint;
     hull(g, BODY, paint, [PAL.steel, PAL.ink], [lower, PAL.ink]);
     cabin(g, CABIN, [[roof, GLASS], [GLASS, roof], [roof, roof], [roof, GLASS]]);
     glint(g, CABIN[0], CABIN[1]);
@@ -51,7 +51,7 @@ export const kickdrum = modelOf({
     roundLamps(g, [0.44, 0.7], 0.66, 2.28, 0.1);
     g.box([0, 0.36, 2.26], [1.8, 0.12, 0.12], PAL.steel);
     pair(g, [0.92, 0.93, 0.16], [0.14, 0.12, 0.14], trim);
-    tailStripe(g, 0.58, -2.22, 0.9, accent);
+    tailStripe(g, 0.58, -2.22, 0.9, paint);
     g.box([0, 1.02, -2.1], [1.84, 0.1, 0.22], wing);
     arches(g, HUBS, 0.48, [0.97, 1.04]);
   },

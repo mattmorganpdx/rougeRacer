@@ -8,7 +8,7 @@ export type Pad = Pick<Gamepad, 'mapping' | 'axes'> & { readonly buttons: readon
 export interface InputFrame {
   /** For the physics: held controls, and a gear change on the step it is pressed. */
   car: CarInput;
-  /** Pressed since the previous read. `left` and `right` fire once per push however long they are held, and steer as well. */
+  /** Pressed since the previous read. Directions fire once per push however long they are held, and drive the car as well. */
   pressed: Readonly<Record<PressAction, boolean>>;
 }
 
@@ -38,6 +38,19 @@ const STICK_RELEASE = 0.25;
 const ACTIONS = Object.keys(DEFAULT_BINDINGS) as Action[];
 
 const isButton = (control: PadAxis | PadButton): control is PadButton => 'button' in control;
+
+/** How much of the stick's other axis this one has to match to stay pressed, so that a diagonal does not flicker. */
+const STICK_LEAD = 0.6;
+
+/** Each stick pointing only the way it is mostly pushed, or one push on a menu could go both across and along. */
+function squareUp(pad: Pad, held: boolean): Pad {
+  const axes = pad.axes.map((value, axis) => {
+    const other = Math.abs(pad.axes[axis ^ 1] ?? 0) * (held ? STICK_LEAD : 1);
+    // On an exact diagonal, across.
+    return Math.abs(value) > other || (axis % 2 === 0 && Math.abs(value) === other) ? value : 0;
+  });
+  return { mapping: pad.mapping, buttons: pad.buttons, axes };
+}
 
 /** Keyboard and every connected pad, merged: the strongest input for each action wins. */
 export class Input {
@@ -91,6 +104,8 @@ export class Input {
         retry: this.press(pads, 'retry'),
         left: this.press(pads, 'left'),
         right: this.press(pads, 'right'),
+        up: this.press(pads, 'up'),
+        down: this.press(pads, 'down'),
         transmission: this.press(pads, 'transmission'),
       },
     };
@@ -134,8 +149,9 @@ export class Input {
   }
 
   private press(pads: Pad[], action: Action): boolean {
-    const held = this.padDown(pads, action, this.padHeld.has(action) ? STICK_RELEASE : STICK_PRESS);
-    const padPress = held && !this.padHeld.has(action);
+    const was = this.padHeld.has(action);
+    const held = this.padDown(pads.map((pad) => squareUp(pad, was)), action, was ? STICK_RELEASE : STICK_PRESS);
+    const padPress = held && !was;
     if (held) this.padHeld.add(action);
     else this.padHeld.delete(action);
     return padPress || this.bindings[action].keys.some((code) => this.newKeys.has(code));

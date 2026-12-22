@@ -1,9 +1,12 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
+import { unlockMoment } from '../core/unlock-timing';
+import type { Livery } from '../race/roster';
 import { FieldBoard } from './board';
 import { CAPS, el, prompt, Readout } from './dom';
 import { holder } from './field';
 import { formatTime } from './format';
+import { paintSwatch } from './livery';
 import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
 import { resultsView } from './view';
@@ -40,6 +43,7 @@ export class ResultsScreen {
   private best: Readout;
   private records: { lap: RecordRow; total: RecordRow };
   private callout: Readout;
+  private unlocks: HTMLElement;
   private laps: { row: HTMLElement; time: Readout }[];
 
   constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, drivers, title }: ResultsActions) {
@@ -75,14 +79,31 @@ export class ResultsScreen {
     prompt(prompts, CAPS.confirm, 'DRIVERS', drivers);
     prompt(prompts, CAPS.back, 'TITLE', title);
 
+    this.unlocks = el('rr-unlocks', this.screen);
+
     bus.on('phase', ({ phase }) => {
       if (phase === 'results') this.fill(game);
     });
+    bus.on('unlock', ({ livery }) => {
+      const earned = game.driver.liveries.find((l) => l.id === livery);
+      if (earned) this.present(earned);
+    });
+  }
+
+  /** Under the others from this race, if any. */
+  private present({ name, colors }: Livery): void {
+    const card = el('rr-prize', this.unlocks);
+    card.style.animationDelay = `${unlockMoment(this.unlocks.children.length - 1)}s`;
+    paintSwatch(el('rr-swatch', card), colors);
+    const words = el('rr-prize-words', card);
+    el('rr-prize-title', words, 'NEW LIVERY!');
+    el('rr-prize-name', words, name.toUpperCase());
   }
 
   private fill(game: GameView): void {
     const { lastResult, race, records, roster, driver } = game;
     if (!lastResult) return;
+    this.unlocks.replaceChildren();
     this.field.fill(game, lastResult.standings, this.timing);
     const view = resultsView(lastResult, race.laps, driver);
     this.face.innerHTML = portrait(driver.id);

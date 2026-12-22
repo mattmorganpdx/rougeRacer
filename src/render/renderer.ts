@@ -286,7 +286,8 @@ export class Renderer {
     this.camera.up.set(Math.sin(t * 1.3) * shake * 0.12, 1, 0);
     this.camera.lookAt(p.tx, p.ty, p.tz);
     // Narrow windows get a taller view so the road edges stay in frame.
-    this.camera.fov = Math.min(100, p.fov * Math.max(1, 1.25 / this.camera.aspect));
+    const taller = this.showcase.group.visible ? 1 : Math.max(1, 1.25 / this.camera.aspect);
+    this.camera.fov = Math.min(100, p.fov * taller);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
   }
@@ -295,7 +296,7 @@ export class Renderer {
     if (this.debug?.lineup) return lineupPose(this.debug, this.track);
     const parked = this.debug?.at != null;
     if (this.phase === 'title' && !parked) return attractPose(this.track, this.phaseTime, car.s);
-    if (this.showcase.group.visible) return this.showcase.view;
+    if (this.showcase.group.visible) return this.showcase.view(this.camera.aspect);
     // A pause during the countdown must not end the grid view.
     const onGrid = this.phase === 'countdown' || (this.phase === 'paused' && this.gridTime > 0 && this.gridTime < 3);
     const chase = this.chase.update(car, showtime, dt, rivals.map((r) => r.car), onGrid && !parked);

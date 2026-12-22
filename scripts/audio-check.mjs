@@ -128,6 +128,7 @@ const render = (name, raw = false) =>
           rig.sting(6, 'bestLap');
           rig.sting(11, 'glamFull');
           rig.sting(15, 'record');
+          rig.sting(17.4, 'unlock');
         },
       },
     };

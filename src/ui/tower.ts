@@ -10,6 +10,7 @@ const REFRESH_RATE = 4;
 
 interface Row {
   root: HTMLElement;
+  chip: HTMLElement;
   position: Readout;
   gap: Readout;
 }
@@ -33,10 +34,8 @@ export class Tower {
       root.dataset.band = driver.band;
       const position = new Readout('rr-tower-pos', root);
       const chip = el('rr-chip', root);
-      chip.style.setProperty('--body', cssColor(driver.colors.body));
-      chip.style.setProperty('--accent', cssColor(driver.colors.accent));
       el('rr-tower-name', root, driver.name.toUpperCase());
-      this.rows.set(id, { root, position, gap: new Readout('rr-tower-gap', root) });
+      this.rows.set(id, { root, chip, position, gap: new Readout('rr-tower-gap', root) });
     }
     this.ticker = new Readout('rr-ticker', this.root);
 
@@ -57,7 +56,13 @@ export class Tower {
     if (racers !== this.field) {
       this.field = racers;
       this.tick = -1;
-      for (const { id, isPlayer } of racers) this.rows.get(id)?.root.classList.toggle('rr-me', isPlayer);
+      for (const { id, isPlayer, driver } of racers) {
+        const row = this.rows.get(id);
+        if (!row) continue;
+        row.root.classList.toggle('rr-me', isPlayer);
+        row.chip.style.setProperty('--body', cssColor(driver.colors.body));
+        row.chip.style.setProperty('--accent', cssColor(driver.colors.accent));
+      }
     }
     if (this.root.hidden || player.position !== place) return;
     const tick = Math.floor(race.elapsed * REFRESH_RATE);

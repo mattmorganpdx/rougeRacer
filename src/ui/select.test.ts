@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROSTER } from '../race/roster';
 import { CAST, luminance, signature } from './cast';
 import { holder } from './field';
+import { howToEarn, nextLivery } from './livery';
 import { PORTRAITS, portrait } from './portraits';
 import { nameSize, neighbour, pips } from './select';
 
@@ -13,6 +14,21 @@ describe('neighbour', () => {
       expect(new Set(seen).size).toBe(ROSTER.length);
       expect(neighbour(ROSTER, seen.at(-1)!, step)).toBe(ROSTER[0].id);
     }
+  });
+});
+
+describe('the liveries', () => {
+  it('go round in both directions, locked ones included', () => {
+    const { liveries } = ROSTER[0];
+    expect(nextLivery(liveries, 'house', 1)).toBe('tour');
+    expect(nextLivery(liveries, 'encore', 1)).toBe('house');
+    expect(nextLivery(liveries, 'house', -1)).toBe('encore');
+  });
+
+  it('say what they take', () => {
+    expect(howToEarn('tour', { name: 'Kit' })).toBe('FINISH A RACE AS KIT');
+    expect(howToEarn('encore', { name: 'Kit' })).toBe('WIN A RACE AS KIT');
+    expect(howToEarn('house', { name: 'Kit' })).toBe('');
   });
 });
 
@@ -64,7 +80,7 @@ describe('signature', () => {
   });
 
   it('shows up against the ink for everyone', () => {
-    for (const { id, colors } of ROSTER) expect(luminance(signature(colors)), id).toBeGreaterThan(0.08);
+    for (const { name, colors } of ROSTER.flatMap((d) => d.liveries)) expect(luminance(signature(colors)), name).toBeGreaterThan(0.08);
   });
 });
 

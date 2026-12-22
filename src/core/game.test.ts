@@ -502,6 +502,141 @@ describe('Game with a choice of driver', () => {
   });
 });
 
+describe('liveries', () => {
+  const memory = (): KeyValueStore => {
+    const data = new Map<string, string>();
+    return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) };
+  };
+
+  /** The rivals stay on the grid, so whoever moves wins; `beaten` sends one of them off faster. */
+  function setupTour({ store = null, beaten = false, solo = false }: { store?: KeyValueStore | null; beaten?: boolean; solo?: boolean } = {}) {
+    const bus = new EventBus();
+    const game: Game = new Game({
+      track,
+      roster: solo ? [GLIM] : ROSTER,
+      bus,
+      store,
+      step: (car, input) => {
+        if (car === game.car) fakeStep(car, input);
+        else if (beaten && car === game.racers[1].car) car.progress += (track.length / 15) * DT;
+      },
+    });
+    const log: string[] = [];
+    bus.on('phase', ({ phase }) => log.push(phase));
+    bus.on('raceFinish', () => log.push('raceFinish'));
+    bus.on('gridReset', () => log.push(`gridReset ${game.livery}`));
+    bus.on('unlock', ({ driver, livery }) => log.push(`unlock ${driver} ${livery}`));
+    bus.on('liverySelected', ({ driver, livery, locked }) => log.push(`${driver} in ${livery}${locked ? ', locked' : ''}`));
+    const run = (seconds: number, input = idle) => {
+      for (let i = 0; i < Math.round(seconds / DT); i++) game.update(DT, input);
+    };
+    const race = () => {
+      game.start();
+      run(3.1 + 61, go);
+      expect(game.phase).toBe('results');
+    };
+    return { game, log, run, race };
+  }
+
+  it('come with a race, after its results: one for finishing it and one for winning it', () => {
+    const beaten = setupTour({ beaten: true });
+    beaten.race();
+    expect(beaten.log.slice(-3)).toEqual(['raceFinish', 'results', 'unlock glim tour']);
+    const winner = setupTour();
+    winner.race();
+    expect(winner.log.slice(-4)).toEqual(['raceFinish', 'results', 'unlock glim tour', 'unlock glim encore']);
+    winner.race();
+    expect(winner.log.slice(-2)).toEqual(['raceFinish', 'results']);
+    const alone = setupTour({ solo: true });
+    alone.race();
+    expect(alone.log.slice(-2)).toEqual(['results', 'unlock glim tour']);
+  });
+
+  it('do not come with running out of time, however far ahead', () => {
+    const { game, log, run } = setupTour();
+    game.start();
+    run(3.1 + 15, go);
+    run(200);
+    expect(game.lastResult).toMatchObject({ outcome: 'timeUp', position: 1 });
+    expect(log.filter((e) => e.startsWith('unlock'))).toEqual([]);
+  });
+
+  it('go on the car on the select screen, and stay on for the race, a retry and the next visit', () => {
+    const store = memory();
+    const { game, log, race } = setupTour({ store });
+    race();
+    game.openSelect();
+    log.length = 0;
+    game.selectLivery('encore');
+    expect(log).toEqual(['gridReset encore', 'glim in encore']);
+    expect(game.driver.colors).toBe(GLIM.liveries[2].colors);
+    expect(game.player.driver).toBe(game.driver);
+    race();
+    game.start();
+    expect(game.player.driver.colors).toBe(GLIM.liveries[2].colors);
+    expect(setupTour({ store }).game.livery).toBe('encore');
+  });
+
+  it('can be tried on while locked, but not raced in, kept or saved', () => {
+    const store = memory();
+    const { game, log } = setupTour({ store });
+    game.openSelect();
+    const tryOn = () => {
+      game.selectLivery('encore');
+      expect(game.livery).toBe('encore');
+      expect(game.isUnlocked('encore')).toBe(false);
+      expect(game.player.driver.colors).toBe(GLIM.liveries[2].colors);
+      expect(log.at(-1)).toBe('glim in encore, locked');
+    };
+    tryOn();
+    game.start();
+    expect(game.livery).toBe('house');
+    expect(game.player.driver).toBe(GLIM);
+    game.pause();
+    game.quit();
+    game.openSelect();
+    tryOn();
+    game.selectDriver('kit');
+    game.selectDriver('glim');
+    expect(game.livery).toBe('house');
+    tryOn();
+    game.selectLivery('house');
+    expect(game.livery).toBe('house');
+    tryOn();
+    game.quit();
+    expect(game.livery).toBe('house');
+    expect(setupTour({ store }).game.livery).toBe('house');
+  });
+
+  it('are only changed on the select screen, and only to another', () => {
+    const { game, log } = setupTour();
+    game.selectLivery('tour');
+    game.openSelect();
+    log.length = 0;
+    game.selectLivery('house');
+    expect(log).toEqual([]);
+    game.start();
+    log.length = 0;
+    game.selectLivery('tour');
+    expect(log).toEqual([]);
+    expect(game.livery).toBe('house');
+  });
+
+  it('are the player\'s alone: everybody else is in house colours, the last player included', () => {
+    const { game, race } = setupTour();
+    race();
+    game.openSelect();
+    game.selectLivery('tour');
+    const rivalsInHouse = () => game.racers.slice(1).every(({ driver }) => driver === findDriver(driver.id));
+    expect(rivalsInHouse()).toBe(true);
+    game.selectDriver('razz');
+    expect(rivalsInHouse()).toBe(true);
+    expect(game.racers.some((r) => r.driver === GLIM)).toBe(true);
+    game.selectDriver('glim');
+    expect(game.livery).toBe('tour');
+  });
+});
+
 describe('the transmission', () => {
   function setupBox(store: KeyValueStore | null = null, transmission?: 'automatic' | 'manual') {
     const steps: { gear: number; shift: CarInput['shift'] }[] = [];

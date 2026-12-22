@@ -32,6 +32,7 @@ export const drizzle = modelOf({
   tail: { y: 0.76, z: -2.14, halfWidth: 0.78, height: 0.18, pitch: 0.12, markSize: 0.2 },
   build(g, paint, band) {
     const { body, accent, trim, lower, roof } = paint;
+    const keytar = paint.third ?? accent;
     hull(g, BODY, paint, [lower, PAL.ink], [lower, body]);
     cabin(g, CABIN, [[body, GLASS], [GLASS, roof], [body, roof], [GLASS, roof], [body, roof], [body, GLASS]]);
     glint(g, CABIN[0], CABIN[1]);
@@ -39,11 +40,11 @@ export const drizzle = modelOf({
     boxLamps(g, [0.56, 0.55, 2.12], [0.34, 0.15, 0.03]);
     pair(g, [0.88, 0.94, 0.66], [0.14, 0.13, 0.12], trim);
     g.box([0, 0.36, 2.12], [1.66, 0.12, 0.14], PAL.steel);
-    tailStripe(g, 0.48, -2.14, 0.8, accent);
+    tailStripe(g, 0.48, -2.14, 0.8, paint);
     // The roof rack, and the case: a body, and a neck reaching forward over the windscreen.
     for (const z of [0.3, -0.7]) g.box([0, 1.4, z], [1.3, 0.05, 0.06], PAL.steel);
-    g.box([0.1, 1.45, -0.5], [0.62, 0.15, 0.8], PAL.ink, { top: accent });
-    g.box([-0.08, 1.45, 0.22], [0.22, 0.12, 0.8], PAL.ink, { top: accent });
+    g.box([0.1, 1.45, -0.5], [0.62, 0.15, 0.8], PAL.ink, { top: keytar });
+    g.box([-0.08, 1.45, 0.22], [0.22, 0.12, 0.8], PAL.ink, { top: keytar });
     for (const s of SIDES) g.tube([s * 0.5 - 0.1, 0.36, -2.0], [s * 0.5 - 0.1, 0.36, -2.18], 0.06, 0.06, 6, PAL.steel);
     arches(g, HUBS, 0.41, [0.885, 0.885]);
   },

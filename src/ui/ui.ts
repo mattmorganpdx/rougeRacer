@@ -1,11 +1,12 @@
 import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
 import type { InputDevice } from '../core/input';
-import type { DriverDef } from '../race/roster';
+import type { DriverDef, LiveryId } from '../race/roster';
 import { signature } from './cast';
 import { CAPS, el } from './dom';
 import { cssColor } from './field';
 import { Hud } from './hud';
+import { nextLivery } from './livery';
 import { PauseScreen } from './pause';
 import { ResultsScreen } from './results';
 import { neighbour, SelectScreen } from './select';
@@ -44,7 +45,8 @@ export class GameUi {
     this.hud = new Hud(bus, ui, game, this.timing);
     const openSelect = () => game.openSelect();
     this.title = new TitleScreen(ui, game, openSelect);
-    this.select = new SelectScreen(ui, game, { select: (id) => game.selectDriver(id), race: start, back: quit }, [
+    const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), race: start, back: quit };
+    this.select = new SelectScreen(ui, game, choices, [
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
     ]);
     new ResultsScreen(bus, ui, game, this.timing, { retry: start, drivers: openSelect, title: quit });
@@ -61,6 +63,12 @@ export class GameUi {
   moveHighlight(step: -1 | 1): void {
     const { phase, roster, driver } = this.game;
     if (phase === 'select') this.game.selectDriver(neighbour(roster, driver.id, step));
+  }
+
+  /** Up (-1) or down (1) was pressed. Again only for the select screen, where they go through the driver's liveries. */
+  changeLivery(step: -1 | 1): void {
+    const { phase, driver, livery } = this.game;
+    if (phase === 'select') this.game.selectLivery(nextLivery(driver.liveries, livery, step));
   }
 
   /** Call once per rendered frame, in every phase. */

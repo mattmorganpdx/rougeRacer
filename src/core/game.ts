@@ -7,7 +7,8 @@ import { DriverPick } from '../race/pick';
 import { Race, type RaceResult, type RaceState } from '../race/race';
 import { createRacers, type Racer } from '../race/racers';
 import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
-import { type DriverDef, rivalsOf } from '../race/roster';
+import { type DriverDef, type LiveryId, rivalsOf } from '../race/roster';
+import { featsOf, Wardrobe } from '../race/wardrobe';
 import type { Track } from '../track/types';
 import type { EventBus, GamePhase } from './events';
 import { type Transmission, TransmissionPick } from './transmission';
@@ -35,8 +36,12 @@ export interface GameView {
   readonly track: Track;
   /** Everyone there is to pick from, in the order to show them. All of them race. */
   readonly roster: readonly DriverDef[];
-  /** The player's pick. The same as `player.driver`, in every phase. */
+  /** The player's pick, in the colours of `livery`. The same as `player.driver`, in every phase. */
   readonly driver: DriverDef;
+  /** What the player's car is wearing. On the select screen it can be one that is still locked. */
+  readonly livery: LiveryId;
+  /** Whether `driver` has earned this one of their liveries. */
+  isUnlocked(livery: LiveryId): boolean;
   /** The player's choice, for the next grid: a race under way keeps the gearbox it started with, which `car.gear` tells. */
   readonly transmission: Transmission;
   /** The whole field, player first and then in grid order. Only the player in a solo race. */
@@ -60,7 +65,7 @@ export interface GameOptions {
   bus: EventBus;
   /** Until it is toggled. One remembered in `store` comes first. Default automatic. */
   transmission?: Transmission;
-  /** Keeps the records, the last pick and the transmission. */
+  /** Keeps the records, the last pick, the liveries and the transmission. */
   store?: KeyValueStore | null;
   /** Physics step; replaceable in tests. */
   step?: typeof stepCar;
@@ -76,6 +81,9 @@ export class Game implements GameView {
   private currentRace!: Race;
   private book: RecordBook;
   private pick: DriverPick;
+  private wardrobe: Wardrobe;
+  /** The locked livery being tried on, if any. */
+  private trying: LiveryId | null = null;
   private gearbox: TransmissionPick;
   /** For everyone in the roster, by id; the player's own sits idle. */
   private drivers: ReadonlyMap<string, Driver>;
@@ -93,6 +101,7 @@ export class Game implements GameView {
     this.track = track;
     this.roster = roster;
     this.pick = new DriverPick(roster, pick, store);
+    this.wardrobe = new Wardrobe(roster, store);
     this.gearbox = new TransmissionPick(transmission, store);
     this.drivers = new Map(roster.map((d) => [d.id, createDriver(d.ai, d.spec, track)]));
     this.bus = bus;
@@ -102,7 +111,15 @@ export class Game implements GameView {
   }
 
   get driver(): DriverDef {
-    return this.pick.current;
+    return this.wardrobe.dress(this.pick.current, this.livery);
+  }
+
+  get livery(): LiveryId {
+    return this.trying ?? this.wardrobe.worn(this.pick.current);
+  }
+
+  isUnlocked(livery: LiveryId): boolean {
+    return this.wardrobe.isUnlocked(this.pick.current, livery);
   }
 
   get transmission(): Transmission {
@@ -146,6 +163,18 @@ export class Game implements GameView {
     if (this.phase !== 'select' || !this.pick.choose(id)) return;
     this.resetRace();
     this.bus.emit('driverSelected', { id });
+  }
+
+  /**
+   * Put the player's car in this livery, on the select screen only. Remembered for this driver if it is unlocked;
+   * otherwise it is only on until they move on or race.
+   */
+  selectLivery(livery: LiveryId): void {
+    if (this.phase !== 'select' || livery === this.livery) return;
+    const locked = !this.isUnlocked(livery);
+    if (!locked) this.wardrobe.wear(this.pick.current, livery);
+    this.resetRace(locked ? livery : null);
+    this.bus.emit('liverySelected', { driver: this.driver.id, livery, locked });
   }
 
   /** Automatic to manual or back, on the select screen only. Remembered like the driver. */
@@ -212,6 +241,7 @@ export class Game implements GameView {
           this.lastResult = this.currentRace.result;
           this.endEffects();
           this.setPhase('results');
+          this.awardLiveries(this.lastResult);
         }
         break;
       case 'results':
@@ -272,7 +302,14 @@ export class Game implements GameView {
     Object.assign(car, { drifting: false, driftSide: 0, driftTime: 0, showtime: 0 });
   }
 
-  private resetRace(): void {
+  private awardLiveries(result: RaceResult): void {
+    if (result.outcome !== 'finish') return;
+    const { id } = this.driver;
+    for (const livery of this.wardrobe.award(this.pick.current, featsOf(result))) this.bus.emit('unlock', { driver: id, livery: livery.id });
+  }
+
+  private resetRace(trying: LiveryId | null = null): void {
+    this.trying = trying;
     const replacing = this.racers.length > 0;
     if (replacing) this.endEffects();
     this.racers = createRacers(this.track, this.driver, rivalsOf(this.driver.id, this.roster), this.transmission === 'manual');

@@ -293,6 +293,34 @@
 .rr-option .rr-key { font-size: 0.65em; }
 .rr-option-value { margin-left: auto; font-size: 0.85em; color: var(--yellow); text-shadow: 0.12em 0.12em 0 var(--ink); }
 
+.rr-swatches { display: flex; gap: 0.45em; margin-left: auto; }
+/* A strip of each of its paints, in about the shares the car has of them. */
+.rr-swatch {
+  position: relative;
+  flex: none;
+  width: 1.7em;
+  height: 1.15em;
+  background: linear-gradient(105deg, var(--body) 52%, var(--accent) 52% 78%, var(--third) 78%);
+  border: 0.12em solid #fff;
+  box-shadow: 0.15em 0.15em 0 var(--ink);
+}
+.rr-swatch.rr-picked { border-color: var(--yellow); outline: 0.14em solid var(--yellow); transform: scale(1.12); }
+.rr-swatch.rr-locked { border-color: #8f86c4; }
+.rr-padlock { display: none; }
+.rr-locked > .rr-padlock, .rr-lock .rr-padlock { display: block; height: 0.95em; width: auto; }
+.rr-swatch > .rr-padlock { position: absolute; inset: 0; margin: auto; height: 0.8em; color: #fff; paint-order: stroke; filter: drop-shadow(0 0 0.08em var(--ink)) drop-shadow(0 0 0.08em var(--ink)) drop-shadow(0 0 0.08em var(--ink)); }
+.rr-livery-line { display: flex; align-items: center; justify-content: flex-end; gap: 0.4em; margin-top: 0.3em; color: var(--yellow); white-space: nowrap; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-livery-line > .rr-padlock { display: none; }
+.rr-livery.rr-locked .rr-livery-line { color: #c9b8ff; }
+.rr-livery.rr-locked .rr-livery-line > .rr-padlock { display: block; height: 0.8em; }
+.rr-livery-name { font-size: 0.85em; }
+
+/* Stands in the gap the car turns in, below it. */
+.rr-lock { visibility: hidden; display: flex; flex-direction: column; align-items: center; margin-bottom: 0.9em; white-space: nowrap; transform: rotate(-2deg); }
+.rr-lock.rr-shown { visibility: visible; animation: rr-stamp 0.22s cubic-bezier(0.3, 0, 0.6, 1); }
+.rr-lock-title { display: flex; align-items: center; gap: 0.35em; padding: 0.15em 0.7em; font-size: 1.15em; color: var(--yellow); background: var(--ink); border: 0.12em solid var(--yellow); transform: skewX(-9deg); }
+.rr-lock-terms { margin-top: -0.1em; padding: 0.2em 0.8em; font-size: 0.85em; color: var(--ink); background: var(--yellow); box-shadow: 0.25em 0.25em 0 var(--ink); transform: skewX(-9deg); }
+
 /* As tall as an MC card, so that the stage ends where they begin. */
 .rr-select-foot { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7em; height: calc(2.6vh + clamp(96px, 10.8vw, 154px)); }
 .rr-select-foot .rr-prompts { font-size: 0.72em; }
@@ -589,6 +617,25 @@
   transform: skewX(9deg) rotate(7deg);
   animation: rr-stamp 0.35s 0.45s cubic-bezier(0.3, 0, 0.6, 1) backwards;
 }
+/* What the race has earned, between the MC cards. Two have to fit under the prompts at 16:9. */
+.rr-unlocks { display: flex; flex-direction: column; align-items: center; gap: 0.4em; }
+.rr-prize {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  box-sizing: border-box;
+  width: 17em;
+  padding: 0.15em 0.8em;
+  line-height: 1;
+  background: linear-gradient(100deg, var(--violet), var(--pink));
+  border: 0.16em solid #fff;
+  box-shadow: 0.28em 0.28em 0 var(--ink);
+  transform: skewX(-9deg);
+  animation: rr-stamp 0.35s cubic-bezier(0.3, 0, 0.6, 1) backwards;
+}
+.rr-prize .rr-swatch { width: 3.2em; height: 1.6em; }
+.rr-prize-title { font-size: 0.7em; color: var(--yellow); text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-prize-name { margin-top: 0.1em; font-size: 1.1em; white-space: nowrap; text-shadow: 0.1em 0.1em 0 var(--ink); }
 /* Without the classification next to it the board is too short to have room inside. */
 :where(.rr-field[hidden]) + .rr-board .rr-callout { top: -0.6em; right: -7em; }
 
@@ -679,6 +726,7 @@
   .rr-star-words { flex: 1; min-width: 0; }
   .rr-star-name { margin-top: 0; }
   .rr-star-bio { height: auto; }
+  .rr-lock { margin: 0.4em 0 auto; }
   .rr-stats { width: 26em; margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6em; }
   .rr-stats > .rr-label { display: none; }
   .rr-stats-car, .rr-options { grid-column: 1 / -1; }

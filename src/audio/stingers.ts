@@ -61,6 +61,15 @@ export const STINGERS = {
   finish: { notes: finish, duck: 1.3 },
   /** Follows one of the three above; only D and A, so that it fits them all. */
   record: { notes: run('bell', [86, 93, 98, 105], 0.08, 0.6, 0.55, 1.75), duck: 2.6 },
+  /** Comes after any of those, so only D and A again. */
+  unlock: {
+    notes: [
+      ...stab('brass', [50, 57, 62, 69], 0, 0.1, 0.5),
+      ...stab('brass', [57, 62, 69, 74], 0.14, 0.5, 0.5),
+      ...run('bell', [81, 86, 93, 86, 93, 98], 0.06, 0.45, 0.5, 0.16),
+    ],
+    duck: 1,
+  },
   timeUp: {
     notes: [...run('brass', [69, 65, 62], 0.2, 0.18, 0.7), ...stab('brass', [38, 50, 56], 0.6, 1.1, 0.7)],
     duck: 1.8,

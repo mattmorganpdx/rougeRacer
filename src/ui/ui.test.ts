@@ -128,4 +128,10 @@ describe('key caps', () => {
     for (const key of keys) expect(DEFAULT_BINDINGS[action].keys).toContain(KEY[key]);
     for (const button of pad) expect(DEFAULT_BINDINGS[action].pad).toContain(PAD[button as keyof typeof PAD]);
   });
+
+  it('livery is up and down, on the pad as well', () => {
+    expect(CAPS.livery.keys.map((key) => KEY[key])).toEqual([DEFAULT_BINDINGS.up.keys[0], DEFAULT_BINDINGS.down.keys[0]]);
+    expect(DEFAULT_BINDINGS.up.pad).toContain(PAD.DPAD_UP);
+    expect(DEFAULT_BINDINGS.down.pad).toContain(PAD.DPAD_DOWN);
+  });
 });

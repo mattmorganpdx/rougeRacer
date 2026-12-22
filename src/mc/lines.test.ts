@@ -142,6 +142,14 @@ describe('line bank', () => {
     }
   });
 
+  it('fits every livery there is into the lines about a new one', () => {
+    for (const { id, liveries } of ROSTER) {
+      for (const { name } of liveries) {
+        for (const { text } of LINES.unlock.flat()) expect(fillLine(text, { driver: id, livery: name }).length).toBeLessThanOrEqual(MAX_LINE_LENGTH);
+      }
+    }
+  });
+
   it('only uses the facts each kind of line is given', () => {
     const allowed = (slot: string): string[] => {
       if (slot === 'unlock') return ['driver', 'livery'];

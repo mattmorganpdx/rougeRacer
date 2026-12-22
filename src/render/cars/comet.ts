@@ -33,7 +33,7 @@ export const comet = modelOf({
     const { body, accent, trim, lower, roof, wing } = paint;
     hull(g, BODY, paint, [PAL.ink, PAL.white], [lower, PAL.ink]);
     flankStripe(g, BODY, -0.07, 0, accent);
-    flankStripe(g, BODY, -0.12, -0.07, PAL.yellow);
+    flankStripe(g, BODY, -0.12, -0.07, paint.pinstripe);
 
     cabin(g, CABIN, [[roof, GLASS], [GLASS, roof], [roof, GLASS]]);
     glint(g, CABIN[0], CABIN[1]);
@@ -49,7 +49,7 @@ export const comet = modelOf({
     boxLamps(g, [0.55, 0.53, 1.75], [0.34, 0.2, 0.03]);
     pair(g, [0.97, 0.78, 0.38], [0.16, 0.13, 0.2], trim);
     for (const s of SIDES) g.tube([s * 0.4, 0.42, -1.9], [s * 0.4, 0.42, -2.2], 0.08, 0.08, 6, PAL.steel);
-    tailStripe(g, 0.5, -2.1, 0.9, accent);
+    tailStripe(g, 0.5, -2.1, 0.9, paint);
 
     pair(g, [0.72, 0.88, -1.86], [0.08, 0.27, 0.3], trim);
     g.box([0, 1.1, -1.94], [1.86, 0.12, 0.44], wing);

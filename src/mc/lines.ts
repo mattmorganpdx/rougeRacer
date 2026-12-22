@@ -410,7 +410,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
     synthia('Last, and late. At least they agree.'),
   ],
 
-  // Nothing sends this yet: it is for the event that hands out a livery.
   unlock: [
     both('New paint! {driver} has new PAINT!', 'It is called {livery}. I had been hiding it.'),
     both('A new livery! Can I touch it?', 'It is {livery}. It is also still wet.'),

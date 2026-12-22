@@ -40,7 +40,7 @@ export const minuet = modelOf({
     roundLamps(g, [0.5], 0.6, 1.72, 0.14);
     pair(g, [0.86, 0.92, 0.66], [0.14, 0.14, 0.12], trim);
     g.box([0, 0.3, 1.66], [1.5, 0.12, 0.12], PAL.steel);
-    tailStripe(g, 0.48, -1.7, 0.76, accent);
+    tailStripe(g, 0.48, -1.7, 0.76, paint);
     // A lip over the rear window, on a car with no room for a wing.
     g.box([0, 1.47, -1.5], [1.34, 0.09, 0.36], wing);
     arches(g, HUBS, 0.37, [0.85, 0.85]);

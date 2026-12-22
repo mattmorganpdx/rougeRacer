@@ -20,8 +20,28 @@ const TURN_TIME = 18;
 /** A car just picked swings in from this much further round, radians, and settles on its springs. */
 const ENTRANCE = { angle: 1.4, ease: 6, bounce: 0.07, sway: 17 };
 
-/** Where the camera stands, metres from the turntable and above it, the height it looks at, and how low the sun hangs. */
-const VIEW = { back: 9.4, up: 1.55, look: 0.46, fov: 32.5, sun: 0.07 };
+/** Where the camera stands, metres from the turntable and above it, the height of the middle of a car, and how low the sun hangs. */
+const VIEW = { back: 13, up: 2.3, middle: 0.6, sun: 0.07 };
+/** How far any car reaches to one side as it turns, as a slope from the camera: its corners, at their nearest. */
+const REACH = 0.215;
+/**
+ * The part of the window that `ui.css` leaves for the car, as fractions of the window's width from its middle, and where
+ * in its height the car goes, from -1 at the bottom to 1. Upright windows have the panels above and below instead. In
+ * a window relatively wider than `widest` the panels stop growing, and so does the car.
+ */
+const GAP = { left: -0.142, right: 0.207, y: -0.13, widest: 16 / 9 };
+const GAP_UPRIGHT = { left: -0.38, right: 0.38, y: -0.06, widest: 9 / 16 };
+
+/**
+ * For a window of this shape, as close as the camera can be with the whole turn of the car clear of the panels. `x` and
+ * `y` are where to put the car, as slopes from the camera.
+ */
+function lens(aspect: number): { fov: number; x: number; y: number } {
+  const { left, right, y, widest } = aspect > 1 ? GAP : GAP_UPRIGHT;
+  const width = Math.min(aspect, widest);
+  const tan = REACH / ((right - left) * width);
+  return { fov: (Math.atan(tan) * 360) / Math.PI, x: (left + right) * width * tan, y: y * tan };
+}
 
 /** The select screen's stage: a turntable out at sea, between the camera and the sunset. */
 export class Showcase {
@@ -30,7 +50,8 @@ export class Showcase {
   readonly light: V3;
   /** Height of the sun, as the y of a unit vector towards it. */
   readonly sunHeight = VIEW.sun;
-  readonly view: CameraPose;
+  private eye: V3;
+  private right: V3;
   private table = new THREE.Group();
   private neon = new THREE.MeshBasicMaterial({ vertexColors: true });
   private beams: THREE.InstancedMesh;
@@ -45,15 +66,14 @@ export class Showcase {
   constructor(field: TrackField, sun: V3) {
     const flat = Math.hypot(sun[0], sun[2]);
     const away: V3 = (this.away = [sun[0] / flat, 0, sun[2] / flat]);
-    const right: V3 = [-away[2], 0, away[0]];
+    const right: V3 = (this.right = [-away[2], 0, away[0]]);
     const { samples } = field.track;
     const along = ({ pos }: (typeof samples)[number]) => pos.x * away[0] + pos.z * away[2];
     const edge = samples.reduce((far, c) => (along(c) > along(far) ? c : far)).pos;
     const at = add([edge.x, 0, edge.z], mul(away, OFFSHORE));
     const top: V3 = [at[0], field.seaLevel + HEIGHT, at[2]];
     this.group.position.set(...top);
-    const eye = add(top, add(mul(away, -VIEW.back), [0, VIEW.up, 0]));
-    this.view = { x: eye[0], y: eye[1], z: eye[2], tx: top[0], ty: top[1] + VIEW.look, tz: top[2], fov: VIEW.fov };
+    this.eye = add(top, add(mul(away, -VIEW.back), [0, VIEW.up, 0]));
     this.light = add(add(mul(away, -0.62), mul(right, -0.45)), [0, 0.64, 0]);
 
     const paint = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -89,6 +109,15 @@ export class Showcase {
     const beams = new THREE.InstancedMesh(g.build(), glow, this.origins.length);
     beams.frustumCulled = false;
     return beams;
+  }
+
+  /** For a window this many times as wide as it is high. Its field of view already allows for a narrow one. */
+  view(aspect: number): CameraPose {
+    const { fov, x, y } = lens(aspect);
+    const { x: cx, y: cy, z: cz } = this.group.position;
+    const [ex, ey, ez] = this.eye;
+    const [tx, ty, tz] = add([cx, cy + VIEW.middle - y * VIEW.back, cz], mul(this.right, -x * VIEW.back));
+    return { x: ex, y: ey, z: ez, tx, ty, tz, fov };
   }
 
   /** The next car is about to be put on it. */
