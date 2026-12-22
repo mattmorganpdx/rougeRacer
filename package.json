@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run && vite build",
-    "shot": "vite build && node scripts/shot.mjs"
+    "shot": "vite build && node scripts/shot.mjs",
+    "map": "node scripts/track-map.mjs"
   },
   "license": "UNLICENSED",
   "devEngines": {

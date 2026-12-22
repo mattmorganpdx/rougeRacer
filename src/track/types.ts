@@ -44,7 +44,10 @@ export interface TrackSample {
   pos: Vec3;
   tangent: Vec3;
   right: Vec3;
+  /** Unit normal of the road surface, including slope and `bank`. */
+  up: Vec3;
   width: number;
+  /** Radians, positive tilts the right edge down. */
   bank: number;
 }
 
@@ -63,6 +66,9 @@ export interface Track {
   samples: readonly TrackSample[];
   sampleSpacing: number;
   sampleAt(s: number): TrackSample;
-  /** Nearest point on the centreline to (x, z). Pass the previous `s` as a hint for speed and stability. */
+  /**
+   * Nearest point on the centreline to (x, z), ignoring height. Pass the previous `s` as a hint: it is faster and keeps
+   * the result on the same stretch where two parts of the lap run close together.
+   */
   project(x: number, z: number, hintS?: number): TrackProjection;
 }

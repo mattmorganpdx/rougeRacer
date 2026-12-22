@@ -2,6 +2,9 @@ import type { Track, TrackDef, TrackNode, TrackProjection, TrackSample, Vec3 } f
 
 const SUBDIV = 24;
 const TARGET_SPACING = 2;
+/** Metres either side of the hint that `project` searches. */
+const HINT_REACH = 40;
+const REFINE_STEPS = 6;
 
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
@@ -17,6 +20,23 @@ interface RawPoint extends Vec3 {
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
+}
+
+function unit(v: Vec3): Vec3 {
+  const l = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / l, y: v.y / l, z: v.z / l };
+}
+
+/** Road normal: perpendicular to travel, leaning toward the lowered edge when banked. */
+function surfaceUp(t: Vec3, r: Vec3, bank: number): Vec3 {
+  const c = Math.cos(bank);
+  const s = Math.sin(bank);
+  // right × tangent, with right.y = 0
+  return {
+    x: -r.z * t.y * c + r.x * s,
+    y: (r.z * t.x - r.x * t.z) * c,
+    z: r.x * t.y * c + r.z * s,
+  };
 }
 
 export function buildTrack(def: TrackDef): Track {
@@ -72,16 +92,14 @@ export function buildTrack(def: TrackDef): Track {
   const samples: TrackSample[] = points.map((p, i) => {
     const prev = points[(i - 1 + count) % count];
     const next = points[(i + 1) % count];
-    const tx = next.x - prev.x;
-    const ty = next.y - prev.y;
-    const tz = next.z - prev.z;
-    const tl = Math.hypot(tx, ty, tz) || 1;
-    const hl = Math.hypot(tx, tz) || 1;
+    const tangent = unit({ x: next.x - prev.x, y: next.y - prev.y, z: next.z - prev.z });
+    const right = unit({ x: -tangent.z, y: 0, z: tangent.x });
     return {
       s: p.dist,
       pos: { x: p.x, y: p.y, z: p.z },
-      tangent: { x: tx / tl, y: ty / tl, z: tz / tl },
-      right: { x: -tz / hl, y: 0, z: tx / hl },
+      tangent,
+      right,
+      up: surfaceUp(tangent, right, p.bank),
       width: p.width,
       bank: p.bank,
     };
@@ -90,26 +108,25 @@ export function buildTrack(def: TrackDef): Track {
   const wrap = (s: number) => ((s % length) + length) % length;
 
   function sampleAt(s: number): TrackSample {
-    const u = wrap(s) / spacing;
-    const i = Math.floor(u) % count;
-    const t = u - Math.floor(u);
-    const a = samples[i];
+    const at = wrap(s);
+    const u = at / spacing;
+    const i = Math.floor(u);
+    const t = u - i;
+    const a = samples[i % count];
     const b = samples[(i + 1) % count];
     const mix = (p: Vec3, q: Vec3): Vec3 => ({ x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t), z: lerp(p.z, q.z, t) });
-    const unit = (v: Vec3): Vec3 => {
-      const l = Math.hypot(v.x, v.y, v.z) || 1;
-      return { x: v.x / l, y: v.y / l, z: v.z / l };
-    };
     return {
-      s: wrap(s),
+      s: at,
       pos: mix(a.pos, b.pos),
       tangent: unit(mix(a.tangent, b.tangent)),
       right: unit(mix(a.right, b.right)),
+      up: unit(mix(a.up, b.up)),
       width: lerp(a.width, b.width, t),
       bank: lerp(a.bank, b.bank, t),
     };
   }
 
+  /** Nearest sample among `from..to`, which may run past either end of the lap. The result is not wrapped. */
   function nearestIndex(x: number, z: number, from: number, to: number): number {
     let best = from;
     let bestD = Infinity;
@@ -121,22 +138,36 @@ export function buildTrack(def: TrackDef): Track {
         best = k;
       }
     }
-    return ((best % count) + count) % count;
+    return best;
+  }
+
+  /** Slide from a nearby sample to the `s` whose cross-section passes through (x, z). */
+  function refine(x: number, z: number, index: number): TrackProjection {
+    let sample = sampleAt(index * spacing);
+    for (let k = 0; ; k++) {
+      const { pos, right } = sample;
+      const dx = x - pos.x;
+      const dz = z - pos.z;
+      const along = dx * right.z - dz * right.x;
+      if (k === REFINE_STEPS || Math.abs(along) < 1e-4) {
+        return { s: sample.s, lateral: dx * right.x + dz * right.z, sample };
+      }
+      sample = sampleAt(sample.s + along);
+    }
   }
 
   function project(x: number, z: number, hintS?: number): TrackProjection {
-    const window = Math.ceil(40 / spacing);
-    const i =
-      hintS === undefined
-        ? nearestIndex(x, z, 0, count - 1)
-        : nearestIndex(x, z, Math.round(wrap(hintS) / spacing) - window, Math.round(wrap(hintS) / spacing) + window);
-    const a = samples[i];
-    const hl = Math.hypot(a.tangent.x, a.tangent.z) || 1;
-    const along = ((x - a.pos.x) * a.tangent.x + (z - a.pos.z) * a.tangent.z) / hl;
-    const s = wrap(a.s + along);
-    const sample = sampleAt(s);
-    const lateral = (x - sample.pos.x) * sample.right.x + (z - sample.pos.z) * sample.right.z;
-    return { s, lateral, sample };
+    if (hintS !== undefined) {
+      const reach = Math.min(Math.ceil(HINT_REACH / spacing), Math.floor((count - 1) / 2));
+      const centre = Math.round(wrap(hintS) / spacing);
+      const i = nearestIndex(x, z, centre - reach, centre + reach);
+      if (Math.abs(i - centre) < reach) {
+        const p = refine(x, z, i);
+        if (Math.abs(p.lateral) < p.sample.width) return p;
+      }
+      // The hint is stale (respawn, teleport): search the whole lap instead.
+    }
+    return refine(x, z, nearestIndex(x, z, 0, count - 1));
   }
 
   return { def, length, samples, sampleSpacing: spacing, sampleAt, project };
