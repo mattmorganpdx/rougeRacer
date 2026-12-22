@@ -50,6 +50,8 @@
   box-shadow: 0 0.18em 0 #b9a6e0, 0.18em 0.36em 0 var(--ink);
 }
 
+[data-device='pad'] .rr-for-keyboard, [data-device='keyboard'] .rr-for-pad { display: none; }
+
 .rr-button {
   pointer-events: auto;
   cursor: pointer;
@@ -122,6 +124,9 @@
 .rr-control { display: flex; align-items: center; gap: 0.4em; }
 .rr-control .rr-key { text-shadow: none; }
 .rr-tip { margin-top: 0.8em; font-size: 0.85em; color: var(--yellow); text-shadow: 0.12em 0.12em 0 var(--ink); }
+/* Only pad players can get here without having made the click or key press that browsers want before any sound. */
+.rr-unlock { margin-top: 0.6em; font-size: 0.75em; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); visibility: hidden; }
+[data-device='pad'][data-sound='locked'] .rr-unlock { visibility: visible; }
 .rr-title-best { position: absolute; bottom: 0.9em; width: 16em; padding: 0.4em 0.9em; }
 
 /* Race HUD */
@@ -173,7 +178,8 @@
 
 .rr-glam { position: absolute; bottom: 1.1em; left: 50%; width: 17em; margin-left: -8.5em; }
 .rr-glam-head { display: flex; align-items: center; justify-content: center; gap: 0.5em; height: 1.7em; }
-.rr-glam-label { letter-spacing: 0.06em; text-shadow: 0.1em 0.1em 0 var(--ink); }
+/* Outlined because tyre smoke rises right behind it. */
+.rr-glam-label { letter-spacing: 0.06em; -webkit-text-stroke: 0.28em var(--ink); paint-order: stroke fill; text-shadow: 0.1em 0.1em 0 var(--ink); }
 .rr-glam-key { display: none; }
 .rr-glam-tube {
   height: 1.25em;
