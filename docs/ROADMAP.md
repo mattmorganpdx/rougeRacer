@@ -48,8 +48,22 @@ rest can then go in parallel:
 
 ## M3 — The bands
 
-Character/car select; all Lumigrams and Misfires cars with distinct stats and
-models; liveries; per-driver MC lines; manual transmission option.
+Every band member playable, each with a car of their own.
+
+Driver select lands first (#14), because the rest is written against its
+contracts: the `select` phase and `Game.selectDriver`, `DriverDef.car` with its
+ratings, the nine specs (`car/specs.ts`), the model registry
+(`render/car-models.ts`), `PLAYER_LINES` (`mc/lines.ts`) and the
+`driverSelected` event. Then, in parallel:
+
+| Issue | Module | Summary |
+|---|---|---|
+| #14 Driver select | `core/`, `race/`, `car/` | The flow, nine cars with real stats, the remembered pick, a plain select screen |
+| #40 Car models | `render/` | A body for each car; the select-screen showcase |
+| #41 Select screen | `ui/` | The real select screen, portraits, per-driver HUD |
+| #42 Commentary | `mc/` | Rex's bias and lines for every driver as the player |
+| #15 Transmission and liveries | `car/`, `core/` | Manual gearbox option; unlockable liveries |
+| #43 M3 playtest pass | all | Balance of the nine cars, field balance for each |
 
 ## M4 — More road
 

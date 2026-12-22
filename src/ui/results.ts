@@ -6,6 +6,12 @@ import { formatTime } from './format';
 import type { RaceTiming } from './timing';
 import { resultsView } from './view';
 
+export interface ResultsActions {
+  retry(): void;
+  drivers(): void;
+  title(): void;
+}
+
 /**
  * How the race stood when the player's ended, and it stays that way: rivals still out there keep driving behind it, but
  * rows that shuffled while being read would contradict the place just announced. Their gaps are those on the road.
@@ -22,7 +28,7 @@ export class ResultsScreen {
   private callout: Readout;
   private laps: { row: HTMLElement; time: Readout }[];
 
-  constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, onRetry: () => void, onTitle: () => void) {
+  constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, drivers, title }: ResultsActions) {
     this.screen = el('rr-screen rr-results', root);
     this.headline = new Readout('rr-headline', this.screen);
     this.tagline = new Readout('rr-tagline', this.screen);
@@ -50,8 +56,9 @@ export class ResultsScreen {
     this.callout = new Readout('rr-callout', board);
 
     const prompts = el('rr-prompts', this.screen);
-    prompt(prompts, CAPS.retry, 'RETRY', onRetry);
-    prompt(prompts, CAPS.confirm, 'TITLE', onTitle);
+    prompt(prompts, CAPS.retry, 'RETRY', retry);
+    prompt(prompts, CAPS.confirm, 'DRIVERS', drivers);
+    prompt(prompts, CAPS.back, 'TITLE', title);
 
     bus.on('phase', ({ phase }) => {
       if (phase === 'results') this.fill(game);

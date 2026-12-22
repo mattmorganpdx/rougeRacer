@@ -1,12 +1,11 @@
 import { GameAudio } from './audio/audio';
-import { comet } from './car/specs';
 import { EventBus } from './core/events';
 import { Game } from './core/game';
 import { Input } from './core/input';
 import { startLoop } from './core/loop';
 import { McDirector } from './mc/director';
 import type { KeyValueStore } from './race/records';
-import { RIVALS } from './race/roster';
+import { ROSTER } from './race/roster';
 import { Renderer } from './render/renderer';
 import { buildTrack } from './track/build';
 import { neonBoardwalk } from './track/tracks/neon-boardwalk';
@@ -27,7 +26,7 @@ const uiRoot = document.getElementById('ui') as HTMLElement;
 const bus = new EventBus();
 const input = new Input();
 const track = buildTrack(neonBoardwalk);
-const game = new Game({ track, spec: comet, rivals: RIVALS, bus, store: browserStore() });
+const game = new Game({ track, roster: ROSTER, bus, store: browserStore() });
 const renderer = new Renderer(canvas, track, bus);
 const audio = new GameAudio(bus);
 audio.setTrack(track);
@@ -51,6 +50,7 @@ startLoop(
     if (pressed.pause) game.togglePause();
     if (pressed.retry) game.retry();
     if (pressed.back) game.back();
+    if (pressed.left !== pressed.right) ui.moveHighlight(pressed.left ? -1 : 1);
     // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
     if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
     game.update(dt, car);

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EventBus, type GamePhase } from '../core/events';
-import { RIVALS } from '../race/roster';
+import { rivalsOf } from '../race/roster';
 import { Commentary } from './commentary';
-import { LINES } from './lines';
+import { linesFor } from './lines';
 import { seeded } from './seeded';
 import type { McCaption } from './types';
+
+const RIVALS = rivalsOf('glim');
+const LINES = linesFor('glim');
 
 const DT = 1 / 60;
 
@@ -19,7 +22,7 @@ describe('Commentary', () => {
   const categories = () => heard.map((c) => c.category).filter((c, i, a) => c !== a[i - 1]);
   const lap = (n: number, best = false, final = false) => bus.emit('lap', { lap: n, lapTime: 60, best, fastest: best, final });
   const startRace = () => {
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     bus.emit('phase', { phase: 'racing', previous: 'countdown' });
   };
@@ -38,7 +41,7 @@ describe('Commentary', () => {
     expect(mc.current?.category).toBe('titleIdle');
     run(30);
     expect(heard.length).toBeGreaterThan(2);
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     expect(mc.current).toBeNull();
     heard = [];
@@ -46,8 +49,20 @@ describe('Commentary', () => {
     expect(heard).toEqual([]);
   });
 
+  it('chats on the select screen too, once the highlight has come to rest', () => {
+    bus.emit('phase', { phase: 'select', previous: 'title' });
+    for (let i = 0; i < 10; i++) {
+      bus.emit('gridReset', { player: i % 2 ? 'glim' : 'kit' });
+      bus.emit('driverSelected', { id: i % 2 ? 'glim' : 'kit' });
+      run(1);
+    }
+    expect(heard).toEqual([]);
+    run(3);
+    expect(mc.current?.category).toBe('titleIdle');
+  });
+
   it('calls the countdown once, then the start cuts in', () => {
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     for (const n of [3, 2, 1]) {
       bus.emit('countdown', { n });
@@ -211,7 +226,7 @@ describe('Commentary', () => {
     bus.emit('phase', { phase: 'paused', previous: 'racing' });
     run(20);
     expect(mc.card(mc.current!.who)).toEqual(before);
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'paused' });
     expect(mc.current).toBeNull();
     bus.emit('countdown', { n: 3 });
@@ -219,7 +234,7 @@ describe('Commentary', () => {
   });
 
   it('resumes a paused countdown without starting over', () => {
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     bus.emit('countdown', { n: 3 });
     run(0.5);
@@ -276,7 +291,7 @@ describe('Commentary on the field', () => {
     bus.emit('phase', { phase: 'results', previous: 'racing' });
   };
   const grid = (previous: GamePhase) => {
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous });
     bus.emit('countdown', { n: 3 });
     run(3);
@@ -304,13 +319,15 @@ describe('Commentary on the field', () => {
     mc = new Commentary(bus, { random: seeded(7), total: 9 });
     heard = [];
     mc.onCaption((c) => c && heard.push(c));
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     bus.emit('phase', { phase: 'racing', previous: 'countdown' });
   });
 
   it('introduces the field on a fresh grid, and not again on a retry', () => {
     grid('title');
+    expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
+    grid('select');
     expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
     for (const from of ['results', 'paused'] as const) {
       grid(from);
@@ -321,7 +338,7 @@ describe('Commentary on the field', () => {
   });
 
   it('is not fooled into a retry by pausing the countdown', () => {
-    bus.emit('gridReset', {});
+    bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     bus.emit('phase', { phase: 'paused', previous: 'countdown' });
     bus.emit('phase', { phase: 'countdown', previous: 'paused' });
@@ -438,17 +455,53 @@ describe('Commentary on the field', () => {
     run(6);
     expect(slots()).toEqual(['contact.moxie']);
     mc = new Commentary(bus, { total: 9, lines: { ...LINES, contact: [[{ who: 'synthia', text: '{rival}, {speed}.' }]] } });
+    bus.emit('gridReset', { player: 'glim' });
     hit('glim', 'kit', 10);
     expect(mc.current?.text).toBe('Kit, 36 km/h.');
   });
 
-  it('knows when it was Glim who did the hitting', () => {
+  it('follows whoever is the player', () => {
+    bus.emit('gridReset', { player: 'moxie' });
+    hit('glim', 'kit', 10);
+    bus.emit('racerFinish', { id: 'moxie', position: 1, time: 180 });
+    expect(mc.current).toBeNull();
+    hit('moxie', 'glim', 10, 'moxie');
+    run(6);
+    expect(slots()).toEqual(['contact.own']);
+    place(6, 7, 'glim');
+    run(20);
+    expect(slots()).toEqual(['overtake.glim']);
+  });
+
+  it('never calls another player Glim', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      mc = new Commentary(bus, { random: seeded(seed), total: 9 });
+      mc.onCaption((c) => c && heard.push(c));
+      bus.emit('gridReset', { player: 'razz' });
+      bus.emit('phase', { phase: 'countdown', previous: 'select' });
+      bus.emit('countdown', { n: 3 });
+      run(3);
+      bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+      bus.emit('raceStart', {});
+      run(6);
+      place(1, 2);
+      run(8);
+      bus.emit('glamFull', {});
+      run(8);
+      finish(1, true);
+      run(16);
+    }
+    expect(heard.length).toBeGreaterThan(100);
+    expect(heard.filter((c) => /glim/i.test(c.text))).toEqual([]);
+  });
+
+  it('knows when it was the player who did the hitting', () => {
     hit('glim', 'moxie', 10, 'glim');
     run(20);
-    expect(slots()).toEqual(['contact.glim.misfires']);
+    expect(slots()).toEqual(['contact.own.misfires']);
     hit('glim', 'kit', 10, 'glim');
     run(20);
-    expect(slots()).toEqual(['contact.glim']);
+    expect(slots()).toEqual(['contact.own']);
     hit('glim', 'moxie', 10, null);
     run(20);
     expect(slots()).toEqual(['contact.moxie']);

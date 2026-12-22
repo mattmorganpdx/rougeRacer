@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { CarInput, CarState } from '../car/types';
-import { comet } from '../car/specs';
 import { GRID_OFFSET } from '../race/racers';
-import { RIVALS } from '../race/roster';
+import type { KeyValueStore } from '../race/records';
+import { findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { EventBus, type GameEvents } from './events';
 import { Game } from './game';
+
+const GLIM = findDriver('glim')!;
+const RIVALS = rivalsOf('glim');
 
 const DT = 1 / 60;
 const track = buildTrack(neonBoardwalk);
@@ -31,7 +34,7 @@ function setup() {
   const inputs: CarInput[] = [];
   const game = new Game({
     track,
-    spec: comet,
+    roster: [GLIM],
     bus,
     step: (car, input) => {
       inputs.push(input);
@@ -44,7 +47,7 @@ function setup() {
   return { game, bus, log, inputs, run };
 }
 
-const START = ['title>countdown', 'count 3', 'count 2', 'count 1', 'count 0', 'countdown>racing', 'raceStart'];
+const START = ['title>select', 'select>countdown', 'count 3', 'count 2', 'count 1', 'count 0', 'countdown>racing', 'raceStart'];
 
 describe('Game with rivals', () => {
   /** Rivals sit on the grid unless a test moves them; the player covers a lap in 20 s at full throttle. */
@@ -57,8 +60,7 @@ describe('Game with rivals', () => {
     const buses: (EventBus | undefined)[] = [];
     const game: Game = new Game({
       track,
-      spec: comet,
-      rivals: RIVALS.slice(0, 3),
+      roster: [GLIM, ...RIVALS.slice(0, 3)],
       bus,
       step: (car, input, _spec, _track, _dt, b) => {
         buses.push(b);
@@ -203,10 +205,13 @@ describe('Game with rivals', () => {
 });
 
 describe('Game', () => {
-  it('walks title → countdown → racing → results → title', () => {
+  it('walks title → select → countdown → racing → results → select', () => {
     const { game, log, run } = setup();
     run(1, go);
     expect(game.phase).toBe('title');
+    game.confirm();
+    run(1, go);
+    expect(game.phase).toBe('select');
     game.confirm();
     run(3.1, go);
     expect(game.phase).toBe('racing');
@@ -217,9 +222,13 @@ describe('Game', () => {
     expect(game.records.bestTotal).toBe(game.lastResult?.totalTime);
     run(1);
     game.confirm();
-    expect(game.phase).toBe('title');
-    expect(log).toEqual([...START, 'raceFinish', 'racing>results', 'results>title']);
+    expect(game.phase).toBe('select');
+    expect(game.car.progress).toBe(-GRID_OFFSET);
+    expect(log).toEqual([...START, 'raceFinish', 'racing>results', 'results>select']);
     expect(game.lastResult).not.toBeNull();
+    run(1);
+    game.back();
+    expect(game.phase).toBe('title');
   });
 
   it('holds the car on the grid until GO', () => {
@@ -326,7 +335,7 @@ describe('Game', () => {
     expect(game.phase).toBe('results');
     run(1);
     game.confirm();
-    expect(game.phase).toBe('title');
+    expect(game.phase).toBe('select');
   });
 
   it('takes Retry and Back from the menus, but not from a fumbled Pause', () => {
@@ -380,5 +389,115 @@ describe('Game', () => {
     game.togglePause();
     game.quit();
     expect(log.slice(-2)).toEqual(['showtimeEnd', 'paused>title']);
+  });
+});
+
+describe('Game with a choice of driver', () => {
+  function memoryStore(): KeyValueStore & { data: Map<string, string> } {
+    const data = new Map<string, string>();
+    return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+  }
+
+  function setupCast(store: KeyValueStore | null = null, pick?: string) {
+    const bus = new EventBus();
+    const game: Game = new Game({ track, roster: ROSTER, pick, bus, store, step: (car, input) => void (car === game.car && fakeStep(car, input)) });
+    const log: unknown[] = [];
+    bus.on('gridReset', ({ player }) => log.push(['gridReset', player, game.player.id]));
+    bus.on('driverSelected', ({ id }) => log.push(['driverSelected', id, game.driver.id]));
+    bus.on('phase', ({ phase }) => log.push(phase));
+    const run = (seconds: number, input = idle) => {
+      for (let i = 0; i < Math.round(seconds / DT); i++) game.update(DT, input);
+    };
+    return { game, log, run };
+  }
+
+  it('puts the pick on a new grid, then announces it', () => {
+    const { game, log } = setupCast();
+    expect(game.driver.id).toBe('glim');
+    game.openSelect();
+    const before = game.racers;
+    game.selectDriver('moxie');
+    expect(game.racers).not.toBe(before);
+    expect(game.player).toMatchObject({ id: 'moxie', isPlayer: true, position: 9 });
+    expect(game.player.spec).toBe(findDriver('moxie')!.spec);
+    expect(log).toEqual(['select', ['gridReset', 'moxie', 'moxie'], ['driverSelected', 'moxie', 'moxie']]);
+  });
+
+  it('only takes a pick on the select screen, and only a new one from the roster', () => {
+    const { game, log, run } = setupCast();
+    game.selectDriver('kit');
+    game.openSelect();
+    log.length = 0;
+    game.selectDriver('glim');
+    game.selectDriver('nobody');
+    expect(log).toEqual([]);
+    game.start();
+    game.selectDriver('kit');
+    run(4);
+    game.selectDriver('kit');
+    game.openSelect();
+    expect(game.phase).toBe('racing');
+    expect(game.driver.id).toBe('glim');
+  });
+
+  it('keeps the pick through a retry, a restart, the results and the title', () => {
+    const { game, run } = setupCast();
+    game.openSelect();
+    game.selectDriver('cortina');
+    game.start();
+    run(4);
+    game.togglePause();
+    run(0.4);
+    game.retry();
+    expect(game.phase).toBe('countdown');
+    expect(game.player.id).toBe('cortina');
+    run(3.1 + neonBoardwalk.startTime);
+    expect(game.phase).toBe('results');
+    game.retry();
+    expect(game.player.id).toBe('cortina');
+    run(3.1 + neonBoardwalk.startTime);
+    game.back();
+    expect(game.phase).toBe('title');
+    game.openSelect();
+    expect(game.player.id).toBe('cortina');
+  });
+
+  it('remembers the pick across visits, ahead of the one it is given', () => {
+    const store = memoryStore();
+    const { game } = setupCast(store);
+    game.openSelect();
+    game.selectDriver('shay');
+    expect(setupCast(store, 'rev').game.driver.id).toBe('shay');
+    expect(setupCast(memoryStore(), 'rev').game.driver.id).toBe('rev');
+    for (const key of store.data.keys()) store.data.set(key, 'someone who left');
+    expect(setupCast(store, 'rev').game.driver.id).toBe('rev');
+    expect(setupCast(store).game.driver.id).toBe('glim');
+  });
+
+  it('works without a store that works', () => {
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    const { game } = setupCast({ getItem: blocked, setItem: blocked });
+    game.openSelect();
+    game.selectDriver('kit');
+    expect(game.driver.id).toBe('kit');
+  });
+
+  it.each(ROSTER.map((d) => d.id))('lines the rest up in order in front of %s', (id) => {
+    const { game } = setupCast(null, id);
+    const order = ['razz', 'glim', 'azure', 'moxie', 'rev', 'cortina', 'shay', 'squall', 'kit'];
+    expect(game.player).toMatchObject({ id, position: 9 });
+    expect([...game.racers].sort((a, b) => a.position - b.position).map((r) => r.id)).toEqual([...order.filter((r) => r !== id), id]);
+    expect(game.racers.filter((r) => r.isPlayer)).toHaveLength(1);
+  });
+
+  it('notes who set the records', () => {
+    const { game, run } = setupCast();
+    game.openSelect();
+    game.selectDriver('squall');
+    game.start();
+    run(3.1 + 61, go);
+    expect(game.records).toMatchObject({ bestLapDriver: 'squall', bestTotalDriver: 'squall' });
   });
 });

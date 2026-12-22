@@ -22,6 +22,7 @@ const OPEN = 18000;
 
 const PHASE_MIX: Record<GamePhase, Omit<Mix, 'chorus'>> = {
   title: { music: 0.55, cutoff: OPEN, car: 0, rivals: 0, shimmer: 0, contact: 0 },
+  select: { music: 0.55, cutoff: OPEN, car: 0, rivals: 0, shimmer: 0, contact: 0 },
   // The music drops out under the start lights and comes back in on GO.
   countdown: { music: 0, cutoff: OPEN, car: 1, rivals: 0.6, shimmer: 0, contact: 0 },
   racing: { music: 1, cutoff: OPEN, car: 1, rivals: 1, shimmer: 1, contact: 1 },

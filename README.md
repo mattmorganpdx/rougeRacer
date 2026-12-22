@@ -2,8 +2,8 @@
 
 *Big hair. Bigger slides.*
 
-A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Eight rivals,
-one track, three laps, and a clock that only checkpoints can feed.
+A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Nine drivers to
+pick from, eight rivals, one track, three laps, and a clock that only checkpoints can feed.
 
 ![Glim in eighth, picking a way through the field on Neon Boardwalk](docs/screens/field.png)
 
@@ -16,14 +16,14 @@ pnpm dev
 
 | | Keyboard | Gamepad |
 |---|---|---|
-| Steer | ← → or A D | Left stick or D-pad |
+| Steer, choose a driver | ← → or A D | Left stick or D-pad |
 | Throttle | ↑ or W | RT or A |
 | Brake / reverse | ↓ or S | LT or X |
 | Showtime | Space | B or RB |
 | Pause | Esc or P | Start |
 | Start / continue | Enter or Space | A |
 | Retry (results, pause) | R | Y |
-| Back to title (results, pause) | Backspace | View |
+| Back to title (driver select, results, pause) | Backspace | View |
 | Sound on/off | M | |
 
 **To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
@@ -36,9 +36,10 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | | |
 |---|---|
 | `pnpm check` | Typecheck, unit tests and build. Must pass before a PR. |
-| `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo; with `--seeds` that adds the spread of finishing places and how each rival did. |
+| `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo; with `--seeds` that adds the spread of finishing places and how each rival did. `--as razz` puts the bots in another driver's car. |
+| `pnpm playtest cars` | The good bot in each of the nine cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, three times. Takes about eight minutes and saves screenshots. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, three times, picking drivers on the way. Takes about eight minutes and saves screenshots. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
 | `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels. Give it a folder to get WAVs to listen to. |

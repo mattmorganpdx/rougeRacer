@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createRacers } from '../race/racers';
-import { GLIM, RIVALS } from '../race/roster';
+import { findDriver, rivalsOf } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { bandScale, EASE, PUSH } from './pace';
+
+const GLIM = findDriver('glim')!;
+const RIVALS = rivalsOf('glim');
 
 const track = buildTrack(neonBoardwalk);
 

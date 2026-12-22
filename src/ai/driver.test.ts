@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { resolveContacts } from '../car/contact';
 import { createCar, stepCar } from '../car/physics';
 import { createRacers, type Racer } from '../race/racers';
-import { type DriverDef, GLIM, RIVALS, ROSTER } from '../race/roster';
+import { type DriverDef, findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { createDriver } from './driver';
 import type { AiProfile } from './types';
+
+const GLIM = findDriver('glim')!;
+const RIVALS = rivalsOf('glim');
 
 const track = buildTrack(neonBoardwalk);
 const DT = 1 / 60;

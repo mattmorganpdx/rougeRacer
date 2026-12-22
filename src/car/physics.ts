@@ -135,6 +135,12 @@ function endDrift(car: CarState, spec: CarSpec, clean: boolean, bus?: EventBus):
   bus?.emit('driftEnd', { duration });
 }
 
+/** Radians per second a gripping car turns at `v` m/s, at full lock. */
+export function gripYaw(spec: CarSpec, v: number): number {
+  const pushing = clamp((v / spec.maxSpeed - 2 / 3) * 3, 0, 1);
+  return (spec.steerRate / (1 + v / spec.steerFalloffSpeed)) * (1 - spec.understeer * pushing);
+}
+
 function updateHeading(car: CarState, spec: CarSpec, dt: number): void {
   if (car.drifting) {
     const kick = spec.driftKick * Math.max(0, 1 - car.driftTime / DRIFT_ENTRY_TIME);
@@ -149,9 +155,7 @@ function updateHeading(car: CarState, spec: CarSpec, dt: number): void {
     return;
   }
   const speed = Math.abs(car.speed);
-  const pushing = clamp((speed / spec.maxSpeed - 2 / 3) * 3, 0, 1);
-  const yaw = (spec.steerRate / (1 + speed / spec.steerFalloffSpeed)) * (1 - spec.understeer * pushing);
-  car.heading -= car.steer * yaw * Math.min(1, speed / 5) * Math.sign(car.speed || 1) * dt;
+  car.heading -= car.steer * gripYaw(spec, speed) * Math.min(1, speed / 5) * Math.sign(car.speed || 1) * dt;
 }
 
 function updateVelocity(car: CarState, input: CarInput, spec: CarSpec, dt: number): void {

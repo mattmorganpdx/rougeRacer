@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { DriverDef } from '../race/roster';
-import { bodyGeometry, deepen, HUBS, lampGeometry, LAMPS, markGeometry, wheelGeometry, type Band, type CometColors } from './comet';
+import { type CarColors, type CarModel, carModel } from './car-models';
+import { cometModel, deepen, wheelGeometry } from './comet';
 import { mixHex, type V3 } from './geometry';
 import { PAL } from './palette';
 
-const BANDS: readonly Band[] = ['lumigrams', 'misfires'];
 const LAMP_OFF = 0x8c1238;
 const LAMP_ON = 0xff4a58;
 /** Brake flares never get smaller than this, in radians of view, so braking still shows on a car a few pixels wide. */
@@ -31,7 +31,7 @@ export interface CarPose {
 }
 
 /** The colour a car throws around it: its paint, unless that is too grey to glow. */
-export function glowColor({ body, accent }: CometColors): number {
+export function glowColor({ body, accent }: CarColors): number {
   const channels = [body >> 16, (body >> 8) & 255, body & 255];
   return Math.max(...channels) - Math.min(...channels) > 0x50 ? deepen(body) : accent;
 }
@@ -93,20 +93,28 @@ function auraGeometry(): THREE.BufferGeometry {
   return colored(pos, col, 4);
 }
 
+/** Lamps and marks come in one instanced pair for each kind of model and band. */
+interface Trim {
+  lamps: THREE.InstancedMesh;
+  marks: THREE.InstancedMesh;
+}
+
+const WHEELS = 4;
+
 /** Every car on screen. Only the painted shells are drawn one by one; all the other parts are instanced across the field. */
 export class Fleet {
   readonly group = new THREE.Group();
   private shells: THREE.Mesh[];
-  private lamps: Record<Band, THREE.InstancedMesh>;
-  private marks: Record<Band, THREE.InstancedMesh>;
+  private models: CarModel[];
+  private trims: Trim[] = [];
+  /** Which trim each car wears, and its index within it. */
+  private worn: { trim: Trim; slot: number }[] = [];
   private wheels: THREE.InstancedMesh;
   private shadows: THREE.InstancedMesh;
   private pools: THREE.InstancedMesh;
   private flares: THREE.InstancedMesh;
   private auras: THREE.InstancedMesh;
   private glows: number[];
-  /** Index of each car within its band's lamps and marks. */
-  private bandSlot: number[];
   private materials: THREE.Material[] = [];
   private flareCount = 0;
   private auraCount = 0;
@@ -120,13 +128,13 @@ export class Fleet {
   constructor(private cast: readonly DriverDef[]) {
     const n = cast.length;
     const paint = this.use(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-    this.shells = cast.map((d) => {
-      const mesh = new THREE.Mesh(bodyGeometry(d.colors, d.band), paint);
+    this.models = cast.map((d) => carModel(d.car.body));
+    this.shells = cast.map((d, i) => {
+      const mesh = new THREE.Mesh(this.models[i].shell(d.colors, d.band), paint);
       mesh.matrixAutoUpdate = false;
       return mesh;
     });
     this.glows = cast.map((d) => glowColor(d.colors));
-    this.bandSlot = cast.map((d, i) => cast.slice(0, i).filter((other) => other.band === d.band).length);
 
     const instanced = (geo: THREE.BufferGeometry, material: THREE.Material, count: number) => {
       const mesh = new THREE.InstancedMesh(geo, material, count);
@@ -142,28 +150,34 @@ export class Fleet {
     const lamp = this.use(new THREE.MeshBasicMaterial({ vertexColors: true }));
     const veil = this.use(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     const shade = this.use(new THREE.MeshBasicMaterial({ color: PAL.ink, transparent: true, opacity: 0.55, depthWrite: false }));
-    const perBand = (geometry: (band: Band) => THREE.BufferGeometry) => {
-      const make = (band: Band) => instanced(geometry(band), lamp, cast.filter((d) => d.band === band).length);
-      return { lumigrams: make('lumigrams'), misfires: make('misfires') };
-    };
-    this.lamps = perBand(lampGeometry);
-    this.marks = perBand(markGeometry);
-    this.wheels = instanced(wheelGeometry(), paint, n * HUBS.length);
+    const wearers = new Map<string, number[]>();
+    const kinds = [...new Set(this.models)];
+    cast.forEach(({ band }, i) => {
+      const key = `${kinds.indexOf(this.models[i])} ${band}`;
+      wearers.set(key, [...(wearers.get(key) ?? []), i]);
+    });
+    for (const cars of wearers.values()) {
+      const [model, { band }] = [this.models[cars[0]], cast[cars[0]]];
+      const trim = { lamps: instanced(model.lamps(band), lamp, cars.length), marks: instanced(model.mark(band), lamp, cars.length) };
+      this.trims.push(trim);
+      cars.forEach((car, slot) => (this.worn[car] = { trim, slot }));
+    }
+    this.wheels = instanced(wheelGeometry(), paint, n * WHEELS);
     this.shadows = instanced(new THREE.PlaneGeometry(2.2, 4.3).rotateX(-Math.PI / 2).translate(0, 0.03, 0), shade, n);
     this.pools = instanced(poolGeometry(), light, n);
     const disc = Array.from({ length: 8 }, (_, i): V3 => [Math.sin((i / 4) * Math.PI), Math.cos((i / 4) * Math.PI), 0]);
-    this.flares = instanced(fan([0, 0, 0], disc, [1, 0.35, 0.3], [0, 0, 0]), light, n * LAMPS.length);
+    this.flares = instanced(fan([0, 0, 0], disc, [1, 0.35, 0.3], [0, 0, 0]), light, this.models.reduce((sum, m) => sum + m.lampSpots.length, 0));
     this.auras = instanced(auraGeometry(), veil, n);
     // Every mesh that will be tinted is so from the start: a first tint later on would mean a new shader mid-race.
-    for (const mesh of [...Object.values(this.lamps), this.pools, this.flares, this.auras]) {
+    for (const mesh of [...this.trims.map((t) => t.lamps), this.pools, this.flares, this.auras]) {
       for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, this.color.setHex(0xffffff));
     }
     this.group.add(...this.shells, ...this.instances);
   }
 
   private get instances(): THREE.InstancedMesh[] {
-    const { lamps, marks, wheels, shadows, pools, flares, auras } = this;
-    return [...BANDS.flatMap((b) => [lamps[b], marks[b]]), wheels, shadows, pools, flares, auras];
+    const { trims, wheels, shadows, pools, flares, auras } = this;
+    return [...trims.flatMap((t) => [t.lamps, t.marks]), wheels, shadows, pools, flares, auras];
   }
 
   private use<M extends THREE.Material>(material: M): M {
@@ -184,17 +198,19 @@ export class Fleet {
     body.copy(chassis).multiply(turn.makeRotationFromEuler(euler.set(pose.pitch, 0, pose.roll, 'XYZ')));
     this.shells[i].matrixWorldNeedsUpdate = true;
 
-    const { band } = this.cast[i];
-    const slot = this.bandSlot[i];
-    this.marks[band].setMatrixAt(slot, body);
-    this.lamps[band].setMatrixAt(slot, body);
-    this.lamps[band].setColorAt(slot, color.setHex(pose.braking ? LAMP_ON : LAMP_OFF));
+    const model = this.models[i];
+    const { trim, slot } = this.worn[i];
+    trim.marks.setMatrixAt(slot, body);
+    trim.lamps.setMatrixAt(slot, body);
+    trim.lamps.setColorAt(slot, color.setHex(pose.braking ? LAMP_ON : LAMP_OFF));
 
-    HUBS.forEach((hub, k) => {
-      part.makeRotationFromEuler(euler.set(pose.spin, k < 2 ? pose.steer : 0, 0, 'YXZ')).setPosition(...hub);
-      this.wheels.setMatrixAt(i * HUBS.length + k, part.premultiply(chassis));
+    const size = model.wheelRadius / cometModel.wheelRadius;
+    model.hubs.forEach((hub, k) => {
+      part.makeRotationFromEuler(euler.set(pose.spin, k < 2 ? pose.steer : 0, 0, 'YXZ')).multiply(turn.makeScale(size, size, size)).setPosition(...hub);
+      this.wheels.setMatrixAt(i * WHEELS + k, part.premultiply(chassis));
     });
-    this.shadows.setMatrixAt(i, chassis);
+    part.makeScale(model.halfWidth / cometModel.halfWidth, 1, model.halfLength / cometModel.halfLength);
+    this.shadows.setMatrixAt(i, part.premultiply(chassis));
 
     const flash = pose.showtime > 0.1 && Math.floor(time * 10) % 2 === 1;
     const hue = flash ? this.cast[i].colors.accent : this.glows[i];
@@ -204,9 +220,9 @@ export class Fleet {
     this.pools.setColorAt(i, color.setHex(hue).multiplyScalar(level));
 
     if (pose.braking) {
-      const size = Math.max(0.42, pose.distance * FLARE_ANGLE);
-      for (const lampAt of LAMPS) {
-        part.makeScale(size, size, 1).setPosition(...lampAt);
+      const flare = Math.max(0.42, pose.distance * FLARE_ANGLE);
+      for (const lampAt of model.lampSpots) {
+        part.makeScale(flare, flare, 1).setPosition(...lampAt);
         this.flares.setMatrixAt(this.flareCount++, part.premultiply(body));
       }
     }

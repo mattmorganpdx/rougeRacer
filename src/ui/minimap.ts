@@ -35,12 +35,15 @@ function svg(tag: string, className: string, parent: Element, attributes: Record
 
 export class MiniMap {
   private project: (x: number, z: number) => MapPoint;
+  private root: SVGElement;
   private dots = new Map<string, { node: SVGElement; at: string }>();
+  /** The field the dots were last drawn for. */
+  private field: GameView['racers'] | null = null;
 
-  constructor(parent: HTMLElement, track: Track, racers: GameView['racers']) {
+  constructor(parent: HTMLElement, track: Track) {
     const centre = track.samples.map((s) => s.pos);
     this.project = mapProjection(centre, SIZE, MARGIN);
-    const root = svg('svg', 'rr-map', parent, { viewBox: `0 0 ${SIZE} ${SIZE}` });
+    const root = (this.root = svg('svg', 'rr-map', parent, { viewBox: `0 0 ${SIZE} ${SIZE}` }));
     const outline = centre
       .filter((_, i) => i % STRIDE === 0)
       .map(({ x, z }) => this.project(x, z))
@@ -53,10 +56,14 @@ export class MiniMap {
     const { x, y } = this.project(pos.x, pos.z);
     const [dx, dy] = [-right.x * 4, -right.z * 4];
     svg('line', 'rr-map-start', root, { x1: x - dx, y1: y - dy, x2: x + dx, y2: y + dy });
+  }
 
+  private drawDots(racers: GameView['racers']): void {
+    for (const { node } of this.dots.values()) node.remove();
+    this.dots.clear();
     // The player is first in the field and has to be drawn last to end up on top.
     for (const { id, driver, isPlayer } of [...racers].reverse()) {
-      const node = svg('circle', isPlayer ? 'rr-dot rr-dot-me' : 'rr-dot', root, {
+      const node = svg('circle', isPlayer ? 'rr-dot rr-dot-me' : 'rr-dot', this.root, {
         r: isPlayer ? 5 : 3,
         fill: cssColor(driver.colors.body),
         stroke: isPlayer ? '#fff' : cssColor(driver.colors.accent),
@@ -66,6 +73,10 @@ export class MiniMap {
   }
 
   update(racers: GameView['racers']): void {
+    if (racers !== this.field) {
+      this.field = racers;
+      this.drawDots(racers);
+    }
     for (const { id, car } of racers) {
       const dot = this.dots.get(id);
       if (!dot) continue;

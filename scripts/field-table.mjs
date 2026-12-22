@@ -9,7 +9,7 @@ export function fieldTable(runs, solo) {
   const n = runs.length;
   const places = Array.from({ length: total }, (_, i) => runs.filter((r) => r.position === i + 1).length);
   const contacts = runs.flatMap((r) => r.field.contacts);
-  const withPlayer = contacts.filter((c) => c.a === 'glim').length;
+  const withPlayer = contacts.filter((c) => c.a === runs[0].field.racers[0].id).length;
   const laps = sum(runs.map((r) => sum(r.field.racers.slice(1).map((c) => c.laps.length))));
   const rivals = runs.flatMap((r) => r.field.racers.slice(1));
   const out = [

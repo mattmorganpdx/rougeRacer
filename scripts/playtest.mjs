@@ -1,6 +1,8 @@
 // Race the bots in Node, far faster than real time: `pnpm playtest [profile...] [--trace] [--seeds N] [--rivals]`
 // profiles: clean, grip, sloppy (default: all). --trace prints speed along the lap. --seeds races each N times with different luck.
 // --rivals puts the bots in the full field instead of solo; with --seeds it reports how the field got on too.
+// --as <driver> puts the bots in that driver's car, default glim; the rest of the cast are the rivals.
+// `pnpm playtest cars [--seeds N] [--rivals]` has the clean bot drive each of the nine and compares them.
 // `pnpm playtest field [--seeds N]` races the AI drivers with one of them in the player's seat; each seed shuffles the grid.
 import { createServer } from 'vite';
 import { fieldTable } from './field-table.mjs';
@@ -15,16 +17,17 @@ const { PROFILES } = await load('/src/dev/bot.ts');
 const { playtest } = await load('/src/dev/playtest.ts');
 const { raceField, shuffledGrid } = await load('/src/dev/field-race.ts');
 const { reseeded, soloLaps } = await load('/src/dev/field-watch.ts');
-const { RIVALS } = await load('/src/race/roster.ts');
+const { ROSTER, findDriver, rivalsOf } = await load('/src/race/roster.ts');
 const { trackDefs } = await load('/src/track/tracks/index.ts');
 const { buildTrack } = await load('/src/track/build.ts');
 const { findCorners } = await load('/src/track/inspect.ts');
 const { zoneAt } = await load('/src/track/query.ts');
-const { comet } = await load('/src/car/specs.ts');
 await vite.close();
 
 const track = buildTrack(trackDefs[0]);
-const rivals = flag('--rivals') ? RIVALS : [];
+const me = findDriver(flag('--as') ? args[args.indexOf('--as') + 1] : 'glim');
+if (!me) throw new Error(`--as takes one of ${ROSTER.map((d) => d.id).join(', ')}`);
+const rivals = flag('--rivals') ? rivalsOf(me.id) : [];
 const solo = new Map(rivals.map((r) => [r.id, soloLaps(track, r)]));
 const names = args.filter((a) => a in PROFILES);
 const list = (values, digits = 1) => values.map((v) => v.toFixed(digits)).join('  ');
@@ -56,7 +59,7 @@ function show(r) {
 /** Seconds each driver takes through every corner tight enough to drift, with Showtime off so only the cornering counts. */
 function compareCorners() {
   const time = (name) => {
-    const { reached } = playtest(track, comet, { ...PROFILES[name], showtimeDelay: null });
+    const { reached } = playtest(track, me, { ...PROFILES[name], showtimeDelay: null });
     const at = (s) => reached.find((t, i) => i >= s / track.sampleSpacing && t !== undefined);
     return (c) => at(c.to + 25) - at(c.from - 25);
   };
@@ -68,7 +71,7 @@ function compareCorners() {
 }
 
 function showField(seed) {
-  const r = raceField(track, shuffledGrid(RIVALS, seed));
+  const r = raceField(track, shuffledGrid(ROSTER, seed));
   const { outcome, position, total } = r.result;
   console.log(`\nFIELD, grid ${seed}  player ${outcome} P${position} of ${total}, ${r.contacts.length} contacts, ${r.places.length} changes of place`);
   for (const c of [...r.racers].sort((a, b) => (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity))) {
@@ -79,13 +82,43 @@ function showField(seed) {
 
 /** Average wall time of one step of the whole race, with every car driven by the AI. */
 function stepCost() {
-  raceField(track, RIVALS);
+  raceField(track, ROSTER);
   const from = performance.now();
-  const { racers } = raceField(track, RIVALS);
+  const { racers } = raceField(track, ROSTER);
   const steps = Math.max(...racers.map((r) => r.finishTime)) * 60;
   return (performance.now() - from) / steps;
 }
 
+/** The clean bot in every car: solo laps, or with `--rivals` how it does against the other eight. */
+function compareCars() {
+  const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+  console.log(`\nCLEAN bot, ${seeds} race${seeds > 1 ? 's' : ''} ${flag('--rivals') ? 'in the field' : 'alone'} in each car`);
+  console.log('  driver   car            speed accel handl drift  best lap  mean lap  mean total  walls  drifts  showtimes' + (flag('--rivals') ? '  mean place  won  top three' : ''));
+  for (const d of ROSTER) {
+    const others = flag('--rivals') ? rivalsOf(d.id) : [];
+    const runs = Array.from({ length: seeds }, (_, i) => playtest(track, d, { ...PROFILES.clean, seed: i + 1 }, reseeded(others, i)));
+    const { name, ratings } = d.car;
+    const share = (f) => `${Math.round((100 * runs.filter(f).length) / seeds)}%`;
+    const cells = [
+      Math.min(...runs.flatMap((r) => r.laps)).toFixed(2).padStart(9),
+      mean(runs.flatMap((r) => r.laps)).toFixed(2).padStart(9),
+      mean(runs.map((r) => r.total)).toFixed(2).padStart(11),
+      mean(runs.map((r) => r.walls.length)).toFixed(1).padStart(6),
+      mean(runs.map((r) => r.drifts.length)).toFixed(1).padStart(7),
+      mean(runs.map((r) => r.showtimes)).toFixed(1).padStart(10),
+    ];
+    if (flag('--rivals')) {
+      cells.push(mean(runs.map((r) => r.position)).toFixed(1).padStart(11), share((r) => r.position === 1).padStart(4), share((r) => r.position <= 3).padStart(10));
+    }
+    const late = runs.filter((r) => r.outcome !== 'finish').length;
+    console.log(`  ${d.id.padEnd(8)} ${name.padEnd(13)} ${Object.values(ratings).map((v) => String(v).padStart(5)).join(' ')} ${cells.join(' ')}${late ? `  ${late} out of time` : ''}`);
+  }
+}
+
+if (args.includes('cars')) {
+  compareCars();
+  process.exit();
+}
 if (args.includes('field')) {
   for (let seed = 0; seed < seeds; seed++) showField(seed);
   console.log(`\nOne step of the nine-car race takes ${stepCost().toFixed(3)} ms on average`);
@@ -94,10 +127,10 @@ if (args.includes('field')) {
 for (const name of names.length ? names : Object.keys(PROFILES)) {
   const profile = PROFILES[name];
   if (seeds === 1) {
-    show(playtest(track, comet, profile, rivals));
+    show(playtest(track, me, profile, rivals));
     continue;
   }
-  const runs = Array.from({ length: seeds }, (_, i) => playtest(track, comet, { ...profile, seed: i + 1 }, reseeded(rivals, i)));
+  const runs = Array.from({ length: seeds }, (_, i) => playtest(track, me, { ...profile, seed: i + 1 }, reseeded(rivals, i)));
   const range = (values, digits = 1) => {
     const v = values.filter((x) => x !== undefined).sort((a, b) => a - b);
     return v.length ? `${v[0].toFixed(digits)} / ${v[v.length >> 1].toFixed(digits)} / ${v[v.length - 1].toFixed(digits)}` : '-';

@@ -1,6 +1,6 @@
 import type { EventBus, GamePhase } from '../core/events';
-import { GLIM, ROSTER } from '../race/roster';
-import { fillLine, LINES } from './lines';
+import { findDriver } from '../race/roster';
+import { fillLine, linesFor } from './lines';
 import { PlaceFight, type PlaceNews } from './place-fight';
 import type { McBeat, McCaption, McCard, McCategory, McFacts, McLine, McSlot, McSpeaker } from './types';
 
@@ -77,7 +77,7 @@ const PLACE_CATEGORIES: McCategory[] = ['lead', 'leadLost', 'topThree', 'lastPla
 /** From this many places at once, it was a crowd and not one rival. */
 const CROWD = 3;
 
-const bandOf = (id: string | null) => ROSTER.find((d) => d.id === id)?.band;
+const bandOf = (id: string | null) => findDriver(id)?.band;
 
 const TITLE_FIRST_IDLE = 3;
 const TITLE_IDLE_GAP = 9;
@@ -94,6 +94,7 @@ export interface CommentaryOptions {
   laps?: number;
   /** Cars in the race. Default 1: a solo race, called as a time trial. */
   total?: number;
+  /** Instead of the line bank, whoever the player is. */
   lines?: Record<McSlot, McBeat[]>;
 }
 
@@ -119,7 +120,10 @@ export class Commentary {
   private readonly random: () => number;
   private readonly laps: number;
   private readonly total: number;
-  private readonly lines: Record<McSlot, McBeat[]>;
+  /** What there is to say with this player. */
+  private lines: Record<McSlot, McBeat[]>;
+  /** Id of the player's driver, as of the last grid; null before the first. */
+  private player: string | null = null;
 
   private now = 0;
   /** null until the game announces a phase or any racing happens. */
@@ -151,12 +155,21 @@ export class Commentary {
     this.random = options.random ?? Math.random;
     this.laps = options.laps ?? 3;
     this.total = options.total ?? 1;
-    this.lines = options.lines ?? LINES;
+    this.lines = options.lines ?? linesFor(null);
     this.place = this.total;
     const field = this.total > 1;
 
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
-    bus.on('gridReset', () => this.resetRace());
+    bus.on('gridReset', ({ player }) => {
+      if (player !== this.player && !options.lines) {
+        this.lines = linesFor(player);
+        this.bags.clear();
+      }
+      this.player = player;
+      this.resetRace();
+    });
+    // Moving along the line-up cuts the chatter off each time, so let it settle before starting again.
+    bus.on('driverSelected', () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
     bus.on('countdown', ({ n }) => {
       if (n === 3) this.cueRace('countdown', field ? (this.retry ? 'retry' : 'grid') : undefined);
     });
@@ -202,12 +215,12 @@ export class Commentary {
       this.fight.change(change, this.dropQueued(PLACE_CATEGORIES));
     });
     bus.on('contact', ({ a, b, speed, by }) => {
-      if (a !== GLIM.id || speed < CONTACT_REMARK_SPEED) return;
-      const hers = bandOf(b) === 'misfires' ? 'glim.misfires' : 'glim';
-      this.cueRace('contact', by === GLIM.id ? hers : b, { rival: b, speed });
+      if (a !== this.player || speed < CONTACT_REMARK_SPEED) return;
+      const own = bandOf(b) === 'misfires' ? 'own.misfires' : 'own';
+      this.cueRace('contact', by === a ? own : b, { rival: b, speed });
     });
     bus.on('racerFinish', ({ id, position: place }) => {
-      if (id === GLIM.id) return;
+      if (id === this.player) return;
       if (place === 1) this.cueRace('rivalWin', bandOf(id), { rival: id });
       else this.cueRace('rivalHome', undefined, { rival: id, place });
     });
@@ -262,22 +275,23 @@ export class Commentary {
     const news = this.fight.update(dt);
     if (news) this.callPlace(news);
 
-    if (!this.playing && this.onTitle() && this.now >= this.idleAt) this.cue('titleIdle');
+    if (!this.playing && this.inMenus() && this.now >= this.idleAt) this.cue('titleIdle');
 
     this.advance(dt);
     this.pump();
   }
 
-  private onTitle(): boolean {
-    return this.phase === null || this.phase === 'title';
+  /** Before a race: the title and select screens. */
+  private inMenus(): boolean {
+    return this.phase === null || this.phase === 'title' || this.phase === 'select';
   }
 
   private onPhase(phase: GamePhase, previous: GamePhase): void {
     this.phase = phase;
-    if (phase === 'title') {
+    if (phase === 'title' || phase === 'select') {
       this.idleAt = this.now + TITLE_FIRST_IDLE;
     } else if (phase === 'countdown') {
-      if (this.newGrid) this.retry = previous !== 'title';
+      if (this.newGrid) this.retry = previous === 'results' || previous === 'paused';
       this.newGrid = false;
     } else if (phase === 'results') {
       this.drifting = false;
@@ -319,14 +333,14 @@ export class Commentary {
   }
 
   private cueRace(category: McCategory, variant?: string | null, facts?: McFacts): void {
-    if (this.phase === 'title' || this.phase === 'results') return;
+    if (this.phase === 'title' || this.phase === 'select' || this.phase === 'results') return;
     this.phase ??= 'racing';
     this.cue(category, variant, facts);
   }
 
   /** Endings may arrive on either side of the switch to the results phase. */
   private cueEnding(category: McCategory, variant?: string, facts?: McFacts): void {
-    if (this.phase === 'title') return;
+    if (this.phase === 'title' || this.phase === 'select') return;
     this.phase ??= 'racing';
     this.queue = [];
     this.fight.clear();

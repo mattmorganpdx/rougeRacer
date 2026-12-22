@@ -21,7 +21,7 @@
 
 .rr-hud, .rr-screen { position: absolute; inset: 0; display: none; }
 [data-phase='countdown'] .rr-hud, [data-phase='racing'] .rr-hud, [data-phase='paused'] .rr-hud { display: block; }
-[data-phase='title'] .rr-title, [data-phase='results'] .rr-results, [data-phase='paused'] .rr-pause { display: flex; }
+[data-phase='title'] .rr-title, [data-phase='select'] .rr-select, [data-phase='results'] .rr-results, [data-phase='paused'] .rr-pause { display: flex; }
 [data-phase='paused'] .rr-hud * { animation-play-state: paused !important; }
 
 /* Shared pieces */
@@ -135,6 +135,41 @@
 .rr-title-track { text-align: center; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); }
 .rr-title-format { margin: 0.1em 0 0.2em; text-align: center; font-size: 1.15em; text-shadow: 0.1em 0.1em 0 var(--ink); }
 .rr-title-best .rr-row { font-size: 0.9em; }
+.rr-record-driver { flex: 1; color: var(--yellow); }
+
+/* Driver select: the cast along the top, the car in the middle, its numbers between the MC cards. */
+
+.rr-select { padding: 0.6em 0 0.7em; box-sizing: border-box; background: linear-gradient(#1a0833d0, #1a083399 24%, transparent 34% 62%, #1a083399); }
+.rr-select .rr-headline { font-size: 2.2em; }
+.rr-cast { display: flex; flex-direction: column; gap: 0.45em; margin-top: 0.7em; }
+.rr-cast-row { display: flex; align-items: center; gap: 0.5em; }
+.rr-cast-row > .rr-label { width: 8.6em; text-align: right; }
+.rr-cast-row[data-band='lumigrams'] > .rr-label { color: #ff8cc4; }
+.rr-cast-row[data-band='misfires'] > .rr-label { color: var(--misfires); }
+.rr-cast-card {
+  position: relative;
+  box-sizing: border-box;
+  width: 8.6em;
+  padding: 0.25em 0.4em 0.3em 1.7em;
+  text-align: left;
+  background: #1a0833d9;
+  border: 0.14em solid #ffffff40;
+  transform: skewX(-9deg);
+  text-shadow: 0.1em 0.1em 0 var(--ink);
+}
+.rr-cast-card .rr-chip { position: absolute; left: 0; top: 0; bottom: 0; }
+.rr-cast-car { font-size: 0.6em; color: var(--cyan); white-space: nowrap; }
+.rr-cast-card.rr-picked { color: var(--ink); background: var(--yellow); border-color: #fff; text-shadow: none; box-shadow: 0.2em 0.2em 0 var(--ink); }
+.rr-picked .rr-cast-car { color: inherit; }
+.rr-select-foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 0.7em; }
+.rr-stats { width: 15em; padding: 0.35em 0.9em 0.45em; }
+.rr-stats-name { text-align: center; font-size: 1.3em; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-stats-name + .rr-label { text-align: center; }
+.rr-stat { align-items: center; margin-top: 0.15em; }
+.rr-pips { display: flex; gap: 0.2em; }
+.rr-pip { width: 1.15em; height: 0.6em; background: #1a0833; }
+.rr-pip.rr-lit { background: var(--pink); }
+.rr-select .rr-prompts { font-size: 0.8em; }
 
 /* Race HUD */
 
@@ -444,6 +479,9 @@
   .rr-laps, .rr-totals { flex: 1; }
   .rr-laps { padding: 0 0 0 1.6em; border-top: 0; border-left: 0.12em solid #35e6ff66; }
   .rr-pause .rr-field { width: 35em; }
+  .rr-cast-row { flex-wrap: wrap; justify-content: center; max-width: 30em; }
+  .rr-cast-row > .rr-label { width: 100%; text-align: center; }
+  .rr-select { padding-bottom: calc(2.6vh + 150px); }
   .rr-pause { flex-direction: column; align-items: center; justify-content: flex-start; gap: 1.4em; }
 }
 

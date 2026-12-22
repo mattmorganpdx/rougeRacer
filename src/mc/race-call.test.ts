@@ -10,7 +10,7 @@ const gate = (t: number, index: number) => at(t, 'checkpoint', { index, bonus: 2
 
 /** Ninth to third: six passes, two contacts, a place lost to Razz and won back. Times are seconds from GO. */
 const SCRIPTED_RACE: TimedEvent[] = [
-  at(-3, 'gridReset', {}),
+  at(-3, 'gridReset', { player: 'glim' }),
   at(-3, 'phase', { phase: 'countdown', previous: 'title' }),
   at(-3, 'countdown', { n: 3 }),
   at(0, 'phase', { phase: 'racing', previous: 'countdown' }),

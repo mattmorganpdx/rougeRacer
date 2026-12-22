@@ -1,4 +1,5 @@
 import type { CarState } from '../car/types';
+import type { EngineStyle } from './car-tone';
 import { CarVoice } from './car-voice';
 import type { Hit } from './contact-hit';
 import { Instruments, gatedImpulse, type Outs } from './instruments';
@@ -204,7 +205,7 @@ export class AudioRig {
     this.rivals.update(now, player, rivals);
   }
 
-  updateCar(now: number, car: Readonly<CarState>, throttle: number): void {
-    this.car.update(now, car, throttle);
+  updateCar(now: number, car: Readonly<CarState>, throttle: number, style: EngineStyle): void {
+    this.car.update(now, car, throttle, style);
   }
 }

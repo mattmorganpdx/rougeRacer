@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createCar } from '../car/physics';
 import { createRacers, type Racer } from '../race/racers';
-import { GLIM, RIVALS } from '../race/roster';
+import { findDriver, rivalsOf } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { racingLine } from './line';
 import { passingSide, Traffic, type TrafficPlan } from './traffic';
 import type { AiProfile } from './types';
+
+const GLIM = findDriver('glim')!;
+const RIVALS = rivalsOf('glim');
 
 const track = buildTrack(neonBoardwalk);
 const middle = racingLine(track, 2.3, 0);

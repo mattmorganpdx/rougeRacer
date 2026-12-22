@@ -21,14 +21,15 @@ export class Tower {
   private ticker: Readout;
   private tick = -1;
   private place = 0;
+  /** The field the rows were last marked up for. */
+  private field: GameView['racers'] | null = null;
 
   constructor(bus: EventBus, parent: HTMLElement, { racers }: GameView) {
     this.root = el('rr-tower', parent);
     this.root.hidden = racers.length < 2;
     this.root.style.setProperty('--rows', String(racers.length));
-    for (const { id, driver, isPlayer } of racers) {
+    for (const { id, driver } of racers) {
       const root = el('rr-tower-row', this.root);
-      root.classList.toggle('rr-me', isPlayer);
       root.dataset.band = driver.band;
       const position = new Readout('rr-tower-pos', root);
       const chip = el('rr-chip', root);
@@ -39,11 +40,10 @@ export class Tower {
     }
     this.ticker = new Readout('rr-ticker', this.root);
 
-    const names = new Map(racers.filter((r) => !r.isPlayer).map((r) => [r.id, r.driver.name]));
     bus.on('racerFinish', ({ id, position }) => {
-      const name = names.get(id);
-      if (!name) return;
-      this.ticker.set(`${name} finished ${ordinal(position)}`.toUpperCase());
+      const racer = this.field?.find((r) => r.id === id);
+      if (!racer || racer.isPlayer) return;
+      this.ticker.set(`${racer.driver.name} finished ${ordinal(position)}`.toUpperCase());
       replay(this.ticker.el, 'rr-flash');
     });
     bus.on('gridReset', () => this.ticker.el.classList.remove('rr-flash'));
@@ -54,6 +54,11 @@ export class Tower {
    * too, so that the two always agree.
    */
   update({ racers, player, race }: GameView, place: number, timing: RaceTiming): void {
+    if (racers !== this.field) {
+      this.field = racers;
+      this.tick = -1;
+      for (const { id, isPlayer } of racers) this.rows.get(id)?.root.classList.toggle('rr-me', isPlayer);
+    }
     if (this.root.hidden || player.position !== place) return;
     const tick = Math.floor(race.elapsed * REFRESH_RATE);
     if (tick === this.tick && place === this.place) return;

@@ -74,7 +74,7 @@ export function createRacers(track: Track, player: DriverDef, rivals: readonly D
       driver,
       spec: driver.spec,
       car,
-      isPlayer: driver === player,
+      isPlayer: driver.id === player.id,
       input: { throttle: 0, brake: 0, steer: 0, showtime: false },
       position: slot + 1,
       lap: 1,

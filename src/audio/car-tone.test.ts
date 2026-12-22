@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { comet } from '../car/specs';
-import { RIVALS } from '../race/roster';
+import { findDriver, ROSTER } from '../race/roster';
 import { engineStyle, engineTone, inferThrottle, nextGear, squealLevel } from './car-tone';
 
 describe('gears', () => {
@@ -53,16 +53,16 @@ describe('engineTone', () => {
 });
 
 describe('engineStyle', () => {
-  const style = (id: string) => engineStyle(RIVALS.find((r) => r.id === id)!.spec);
+  const style = (id: string) => engineStyle(findDriver(id)!.spec);
 
   it('makes the heavy car lower and fuller than the light one', () => {
     expect(style('moxie').pitch).toBeLessThan(style('kit').pitch * 0.85);
     expect(style('moxie').sub).toBeGreaterThan(style('kit').sub * 2);
   });
 
-  it('gives every rival a sound of their own', () => {
-    const styles = RIVALS.map((r) => engineStyle(r.spec));
-    expect(new Set(styles.map((s) => JSON.stringify(s))).size).toBe(RIVALS.length);
+  it('gives every car a sound of their own', () => {
+    const styles = ROSTER.map((r) => engineStyle(r.spec));
+    expect(new Set(styles.map((s) => JSON.stringify(s))).size).toBe(ROSTER.length);
     for (const s of styles) {
       expect(s.pitch).toBeGreaterThan(0.7);
       expect(s.pitch).toBeLessThan(1.3);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comet } from '../car/specs';
-import { RIVALS } from '../race/roster';
+import { findDriver, rivalsOf } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { PROFILES, type BotProfile } from './bot';
@@ -8,8 +7,10 @@ import { reseeded } from './field-watch';
 import { playtest } from './playtest';
 
 const track = buildTrack(neonBoardwalk);
+const glim = findDriver('glim')!;
+const RIVALS = rivalsOf('glim');
 const races = (profile: BotProfile, count: number) =>
-  Array.from({ length: count }, (_, i) => playtest(track, comet, { ...profile, seed: i + 1 }));
+  Array.from({ length: count }, (_, i) => playtest(track, glim, { ...profile, seed: i + 1 }));
 
 /** Guards the feel targets: if a handling, track or clock change trips these, `pnpm playtest --seeds 30` shows by how much. */
 describe('balance on Neon Boardwalk', () => {
@@ -41,7 +42,7 @@ describe('balance on Neon Boardwalk', () => {
 /** Guards how the rivals race; `pnpm playtest --rivals --seeds 20` has the whole picture. */
 describe('the rivals on Neon Boardwalk', () => {
   const field = (profile: BotProfile, count: number) =>
-    Array.from({ length: count }, (_, i) => playtest(track, comet, { ...profile, seed: i + 1 }, reseeded(RIVALS, i)));
+    Array.from({ length: count }, (_, i) => playtest(track, glim, { ...profile, seed: i + 1 }, reseeded(RIVALS, i)));
   const clean = field(PROFILES.clean, 4);
   const grip = field(PROFILES.grip, 2);
   const sloppy = field(PROFILES.sloppy, 4);

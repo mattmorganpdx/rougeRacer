@@ -37,7 +37,7 @@ export type McCategory =
   | 'rivalHome';
 
 type Misfire = 'razz' | 'moxie' | 'squall' | 'cortina';
-type Bandmate = 'kit' | 'azure' | 'shay' | 'rev';
+type Lumigram = 'glim' | 'kit' | 'azure' | 'shay' | 'rev';
 
 /**
  * A set of interchangeable beats: a category's general ones, or `category.variant` for a particular rival or situation.
@@ -48,13 +48,13 @@ export type McSlot =
   | 'countdown.grid'
   | 'countdown.retry'
   | 'raceStart.field'
-  | `overtake.${Misfire | Bandmate}`
-  | `overtaken.${Misfire | Bandmate}`
+  | `overtake.${Misfire | Lumigram}`
+  | `overtaken.${Misfire | Lumigram}`
   | 'leadLost.misfires'
   | 'bestLap.fastest'
   | `contact.${Misfire}`
-  | 'contact.glim'
-  | 'contact.glim.misfires'
+  | 'contact.own'
+  | 'contact.own.misfires'
   | 'rivalWin.misfires'
   | 'finish.win'
   | 'finish.podium'
