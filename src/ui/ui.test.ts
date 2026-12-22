@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, PAD } from '../core/bindings';
 import type { RaceResult } from '../race/race';
 import { CAPS } from './dom';
-import { clockParts, formatTime, NO_TIME, ordinal, speedKmh } from './format';
+import { clockParts, formatGap, formatGapShort, formatTime, NO_TIME, ordinal, speedKmh } from './format';
 import { glamMode, resultsView } from './view';
 
 describe('formatTime', () => {
@@ -17,6 +17,18 @@ describe('formatTime', () => {
 describe('ordinal', () => {
   it('gets the suffix right', () => {
     expect([1, 2, 3, 4, 9, 11, 12, 13, 21].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '9th', '11th', '12th', '13th', '21st']);
+  });
+});
+
+describe('gaps', () => {
+  it('goes to minutes only once it would round to one', () => {
+    expect(formatGap(3.456)).toBe('+3.46');
+    expect(formatGap(59.994)).toBe('+59.99');
+    expect(formatGap(59.996)).toBe(`+1'00.00"`);
+  });
+
+  it('drops the tenths from ten seconds up', () => {
+    expect([0, 3.44, 9.94, 9.96, 34.6].map(formatGapShort)).toEqual(['0.0s', '3.4s', '9.9s', '10s', '35s']);
   });
 });
 
@@ -63,9 +75,16 @@ describe('resultsView', () => {
     expect(view.callout).toBe('NEW RECORD!');
   });
 
-  it('shows the place, except after a solo race', () => {
-    expect(resultsView(finish, 3).place).toBe('3rd / 9');
-    expect(resultsView({ ...finish, position: 1, total: 1 }, 3).place).toBeNull();
+  it('has a headline for each kind of ending', () => {
+    const lines = (changes: Partial<RaceResult>) => {
+      const { headline, tagline } = resultsView({ ...finish, ...changes }, 3);
+      return [headline, tagline];
+    };
+    expect(lines({ position: 1 })).toEqual(['YOU WIN!', "TONIGHT'S HEADLINE ACT"]);
+    expect(lines({ position: 3 })).toEqual(['PODIUM!', '3RD OF 9']);
+    expect(lines({ position: 4 })).toEqual(['FINISH!', '4TH OF 9']);
+    expect(lines({ position: 1, outcome: 'timeUp' })).toEqual(["THAT'S A WRAP!", 'OUT OF TIME IN 1ST OF 9']);
+    expect(lines({ position: 1, total: 1 })).toEqual(['FINISH!', null]);
   });
 
   it('calls out a lap record on its own', () => {

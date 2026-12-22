@@ -9,10 +9,24 @@ export function formatTime(seconds: number | null): string {
   return `${m}'${s}"`;
 }
 
+/** 3.456 → +3.46, and +1'05.43" from a minute up */
+export function formatGap(seconds: number): string {
+  return Math.round(seconds * 100) < 6000 ? `+${seconds.toFixed(2)}` : `+${formatTime(seconds)}`;
+}
+
+/** For the running order: 3.456 → 3.5s, 34.56 → 35s */
+export function formatGapShort(seconds: number): string {
+  return `${seconds.toFixed(Math.round(seconds * 10) < 100 ? 1 : 0)}s`;
+}
+
 /** 1 → 1st */
 export function ordinal(n: number): string {
+  return `${n}${ordinalSuffix(n)}`;
+}
+
+export function ordinalSuffix(n: number): string {
   const teen = n % 100 > 10 && n % 100 < 14;
-  return `${n}${(!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
+  return (!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th';
 }
 
 /** The checkpoint clock, split so the tenths can be set smaller. Rounds up: 0.0 only appears when time is really out. */

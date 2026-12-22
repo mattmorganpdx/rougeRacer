@@ -5,6 +5,7 @@ import { el } from './dom';
 import { Hud } from './hud';
 import { PauseScreen } from './pause';
 import { ResultsScreen } from './results';
+import { RaceTiming } from './timing';
 import { TitleScreen } from './title';
 import './ui.css';
 
@@ -18,6 +19,7 @@ export interface SoundControl {
 
 /** Every screen, built once. Which of them shows is decided in CSS from `data-phase` on the root. */
 export class GameUi {
+  private timing = new RaceTiming();
   private title: TitleScreen;
   private hud: Hud;
   private pause: PauseScreen;
@@ -29,13 +31,12 @@ export class GameUi {
     private sound: SoundControl,
   ) {
     const ui = el('rr-ui', root);
-    const { def } = game.track;
     const start = () => game.start();
     const quit = () => game.quit();
-    this.hud = new Hud(bus, ui, def.checkpoints.length);
-    this.title = new TitleScreen(ui, def.name, start);
-    new ResultsScreen(bus, ui, game, start, quit);
-    this.pause = new PauseScreen(ui, {
+    this.hud = new Hud(bus, ui, game, this.timing);
+    this.title = new TitleScreen(ui, game, start);
+    new ResultsScreen(bus, ui, game, this.timing, start, quit);
+    this.pause = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),
       restart: start,
       quit,
@@ -49,6 +50,9 @@ export class GameUi {
     if (dataset.device !== device) dataset.device = device;
     const sound = this.sound.unlocked ? 'on' : 'locked';
     if (dataset.sound !== sound) dataset.sound = sound;
+    const { phase, racers, race } = this.game;
+    // Only these: behind the results the rivals drive on, but `elapsed` has stopped.
+    if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
     this.pause.update(this.sound.muted);
     this.title.update(this.game);
     this.hud.update(this.game);

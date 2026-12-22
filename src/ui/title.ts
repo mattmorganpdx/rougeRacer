@@ -12,9 +12,10 @@ const CONTROLS: [caps: Caps, label: string][] = [
 ];
 
 export class TitleScreen {
-  private best: Readout;
+  private bestLap: Readout;
+  private bestTotal: Readout;
 
-  constructor(root: HTMLElement, trackName: string, onStart: () => void) {
+  constructor(root: HTMLElement, { track, racers }: GameView, onStart: () => void) {
     const screen = el('rr-screen rr-title', root);
     screen.appendChild(logo());
     el('rr-tagline', screen, 'BIG HAIR. BIGGER SLIDES.');
@@ -33,13 +34,19 @@ export class TitleScreen {
     el('rr-unlock', screen, 'CLICK OR PRESS A KEY FOR SOUND');
 
     const card = el('rr-plate rr-title-best', screen);
-    el('rr-label', card, trackName.toUpperCase());
-    const row = el('rr-row', card);
-    el('rr-label', row, 'BEST LAP');
-    this.best = new Readout('rr-time', row);
+    const { name, laps } = track.def;
+    el('rr-title-track', card, name.toUpperCase());
+    el('rr-title-format', card, `${racers.length > 1 ? `${racers.length} CARS · ` : ''}${laps} LAPS`);
+    const lapRow = el('rr-row', card);
+    el('rr-label', lapRow, 'BEST LAP');
+    this.bestLap = new Readout('rr-time', lapRow);
+    const totalRow = el('rr-row', card);
+    el('rr-label', totalRow, 'BEST RACE');
+    this.bestTotal = new Readout('rr-time', totalRow);
   }
 
   update(game: GameView): void {
-    this.best.set(formatTime(game.records.bestLap));
+    this.bestLap.set(formatTime(game.records.bestLap));
+    this.bestTotal.set(formatTime(game.records.bestTotal));
   }
 }

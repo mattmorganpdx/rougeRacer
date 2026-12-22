@@ -2,14 +2,17 @@ import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
 import { LOW_TIME } from '../race/race';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
-import { clockParts, formatTime, speedKmh } from './format';
-import { type GlamMode, glamMode, placeText } from './view';
+import { clockParts, formatTime, ordinalSuffix, speedKmh } from './format';
+import { MiniMap } from './minimap';
+import type { RaceTiming } from './timing';
+import { Tower } from './tower';
+import { type GlamMode, glamMode } from './view';
 
 const GLAM_LABEL: Record<GlamMode, string> = { charging: 'GLAM', ready: 'SHOWTIME', showtime: 'SHOWTIME!' };
 
 /**
- * The race overlay. Laps and place top-left, clock top-centre, speed top-right and the Glam Meter bottom-centre:
- * the bottom corners belong to the MC cards.
+ * The race overlay. Place and running order down the left, clock top-centre, speed, laps and map down the right and the
+ * Glam Meter bottom-centre: the bottom corners belong to the MC cards.
  */
 export class Hud {
   private lapPlate: HTMLElement;
@@ -17,8 +20,15 @@ export class Hud {
   private lapTime: Readout;
   private best: Readout;
 
-  private placePlate: HTMLElement;
-  private place: Readout;
+  private placeRoot: HTMLElement;
+  private placeNumber: Readout;
+  private placeSuffix: Readout;
+  /** The last place announced. `Racer.position` flickers when cars run side by side. */
+  private place = 0;
+  /** The field that `place` is about. */
+  private field: GameView['racers'] | null = null;
+  private tower: Tower;
+  private map: MiniMap;
 
   private clock: HTMLElement;
   private clockWhole: Readout;
@@ -45,11 +55,25 @@ export class Hud {
   constructor(
     bus: EventBus,
     root: HTMLElement,
-    private checkpoints: number,
+    game: GameView,
+    private timing: RaceTiming,
   ) {
     const hud = el('rr-hud', root);
+    const left = el('rr-side rr-side-left', hud);
+    const right = el('rr-side rr-side-right', hud);
 
-    this.lapPlate = el('rr-plate rr-lap', hud);
+    this.placeRoot = el('rr-place', left);
+    this.placeRoot.hidden = game.racers.length < 2;
+    this.placeNumber = new Readout('rr-place-number', this.placeRoot);
+    this.placeSuffix = new Readout('rr-place-suffix', this.placeRoot);
+    el('rr-place-total', this.placeRoot, `/${game.racers.length}`);
+    this.tower = new Tower(bus, left, game);
+
+    this.speedPlate = el('rr-plate rr-speed', right);
+    this.speed = new Readout('rr-speed-value', this.speedPlate);
+    el('rr-label', this.speedPlate, 'KM/H');
+
+    this.lapPlate = el('rr-plate rr-lap', right);
     const lapRow = el('rr-row', this.lapPlate);
     el('rr-label', lapRow, 'LAP');
     this.lap = new Readout('rr-lap-count', lapRow);
@@ -60,8 +84,7 @@ export class Hud {
     el('rr-label', bestRow, 'BEST');
     this.best = new Readout('rr-time', bestRow);
 
-    this.placePlate = el('rr-plate rr-place', hud);
-    this.place = new Readout('rr-place-value', this.placePlate);
+    this.map = new MiniMap(right, game.track, game.racers);
 
     this.clock = el('rr-clock', hud);
     const face = el('rr-clock-face', this.clock);
@@ -73,10 +96,6 @@ export class Hud {
     this.bannerTitle = new Readout('rr-banner-title', this.banner);
     this.bannerTime = new Readout('rr-banner-time', this.banner);
     this.bannerNote = new Readout('rr-banner-note', this.banner);
-
-    this.speedPlate = el('rr-plate rr-speed', hud);
-    this.speed = new Readout('rr-speed-value', this.speedPlate);
-    el('rr-label', this.speedPlate, 'KM/H');
 
     this.glam = el('rr-glam', hud);
     const head = el('rr-glam-head', this.glam);
@@ -91,8 +110,10 @@ export class Hud {
     const lamps = el('rr-lamps', this.count);
     for (let i = 0; i < 3; i++) el('rr-lamp', lamps);
 
+    const { checkpoints } = game.track.def;
     bus.on('gridReset', () => this.clearFlashes());
-    bus.on('checkpoint', ({ index, bonus }) => this.onCheckpoint(index, bonus));
+    bus.on('position', ({ position, previous }) => this.onPosition(position, position < previous));
+    bus.on('checkpoint', ({ index, bonus }) => this.onCheckpoint(index === checkpoints.length, bonus));
     bus.on('lap', ({ lap, lapTime, best }) => this.flash(`LAP ${lap}`, formatTime(lapTime), best ? 'NEW BEST!' : ''));
   }
 
@@ -103,9 +124,12 @@ export class Hud {
     this.lapTime.set(formatTime(race.lapTime));
     this.best.set(formatTime(game.records.bestLap));
 
-    const place = placeText(game.player.position, game.racers.length);
-    this.place.set(place ?? '');
-    this.placePlate.hidden = place === null;
+    if (this.field !== game.racers) {
+      this.field = game.racers;
+      this.setPlace(game.player.position);
+    }
+    this.tower.update(game, this.place, this.timing);
+    this.map.update(game.racers);
 
     const { whole, tenth } = clockParts(race.clock);
     this.clockWhole.set(whole);
@@ -138,11 +162,24 @@ export class Hud {
     replay(this.countText.el, 'rr-pop');
   }
 
-  private onCheckpoint(index: number, bonus: number): void {
+  private setPlace(position: number): void {
+    this.place = position;
+    this.placeNumber.set(String(position));
+    this.placeSuffix.set(ordinalSuffix(position).toUpperCase());
+    this.placeRoot.classList.toggle('rr-leading', position === 1);
+  }
+
+  private onPosition(position: number, gained: boolean): void {
+    this.setPlace(position);
+    this.placeRoot.classList.remove('rr-gained', 'rr-lost');
+    replay(this.placeRoot, gained ? 'rr-gained' : 'rr-lost');
+  }
+
+  private onCheckpoint(startLine: boolean, bonus: number): void {
     this.bonus.set(`+${bonus}`);
     replay(this.bonus.el, 'rr-flash');
     // At the start line the lap split has the banner.
-    if (index < this.checkpoints) this.flash('CHECKPOINT', '', '');
+    if (!startLine) this.flash('CHECKPOINT', '', '');
   }
 
   private flash(title: string, time: string, note: string): void {
@@ -156,5 +193,6 @@ export class Hud {
   private clearFlashes(): void {
     this.banner.classList.remove('rr-flash');
     this.bonus.el.classList.remove('rr-flash');
+    this.placeRoot.classList.remove('rr-gained', 'rr-lost');
   }
 }
