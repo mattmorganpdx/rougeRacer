@@ -1,0 +1,288 @@
+/* Everything is sized in em from this one font size, so the whole overlay scales with the window. */
+.rr-ui {
+  --pink: #ff2e93;
+  --cyan: #35e6ff;
+  --yellow: #ffe14d;
+  --violet: #7a2cd6;
+  --ink: #1a0833;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font: italic 900 min(1.6667vw, 2.963vh, 40px) / 1.1 'Arial Black', 'Archivo Black', Impact, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rr-hud, .rr-screen { position: absolute; inset: 0; display: none; }
+[data-phase='countdown'] .rr-hud, [data-phase='racing'] .rr-hud, [data-phase='paused'] .rr-hud { display: block; }
+[data-phase='title'] .rr-title, [data-phase='results'] .rr-results, [data-phase='paused'] .rr-pause { display: flex; }
+[data-phase='paused'] .rr-hud * { animation-play-state: paused !important; }
+
+/* Shared pieces */
+
+.rr-plate {
+  position: relative;
+  box-sizing: border-box;
+  background:
+    repeating-linear-gradient(transparent 0 2px, #0a033055 2px 4px),
+    linear-gradient(100deg, #2a0f6ed9, #0b2a5ec0);
+  border: 0.16em solid var(--cyan);
+  box-shadow: 0.28em 0.28em 0 var(--ink);
+  transform: skewX(-9deg);
+  animation: rr-shimmer 2.3s steps(1) infinite;
+}
+/* The plate is slanted already; its text supplies the rest of the lean. */
+.rr-label { font-size: 0.72em; letter-spacing: 0.06em; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); white-space: nowrap; }
+.rr-time { white-space: nowrap; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; }
+.rr-row-best .rr-time { color: var(--yellow); }
+
+.rr-key {
+  display: inline-block;
+  padding: 0.12em 0.5em 0.16em;
+  font-style: normal;
+  font-size: 0.8em;
+  color: var(--ink);
+  background: #fff;
+  border-radius: 0.25em;
+  box-shadow: 0 0.18em 0 #b9a6e0, 0.18em 0.36em 0 var(--ink);
+}
+
+.rr-button {
+  pointer-events: auto;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.rr-headline {
+  font-size: 4em;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--yellow);
+  -webkit-text-stroke: 0.09em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.05em 0.05em 0 var(--ink), 0.09em 0.09em 0 var(--pink), 0.13em 0.13em 0 var(--ink);
+  transform: rotate(-3deg);
+  white-space: nowrap;
+}
+.rr-tagline {
+  padding: 0.25em 1em;
+  color: var(--ink);
+  background: var(--cyan);
+  box-shadow: 0.25em 0.25em 0 var(--ink);
+  transform: skewX(-12deg) rotate(-3deg);
+}
+
+.rr-prompts { display: flex; gap: 1em; }
+.rr-prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.45em 1em;
+  background: var(--pink);
+  border: 0.16em solid #fff;
+  box-shadow: 0.28em 0.28em 0 var(--ink);
+  transform: skewX(-9deg);
+  text-shadow: 0.12em 0.12em 0 var(--ink);
+}
+.rr-prompt .rr-key { text-shadow: none; }
+.rr-prompt:hover { background: var(--violet); }
+
+/* Title */
+
+.rr-screen { flex-direction: column; align-items: center; }
+.rr-title {
+  padding-top: 0.9em;
+  background: linear-gradient(#1a083399, #1a083333 45%, #1a0833b0);
+}
+.rr-logo { width: 32.5em; height: auto; flex: none; overflow: visible; animation: rr-land 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.rr-burst { transform-box: fill-box; transform-origin: center; animation: rr-spin 40s linear infinite; }
+.rr-twinkle { transform-box: fill-box; transform-origin: center; animation: rr-twinkle 2.1s ease-in-out infinite; }
+.rr-twinkle:nth-child(2) { animation-delay: -0.8s; }
+.rr-twinkle:nth-child(3) { animation-delay: -1.5s; }
+.rr-title .rr-tagline { margin-top: 0.1em; font-size: 0.95em; }
+.rr-start {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 0.75em;
+  font-size: 1.9em;
+  text-shadow: 0.06em 0.06em 0 var(--ink), 0.12em 0.12em 0 var(--pink), 0.18em 0.18em 0 var(--ink);
+  animation: rr-blink 1.1s steps(1) infinite;
+}
+.rr-start .rr-key { font-size: 0.45em; text-shadow: none; }
+.rr-controls { display: flex; gap: 1.6em; margin-top: 1.5em; font-size: 0.85em; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-control { display: flex; align-items: center; gap: 0.4em; }
+.rr-control .rr-key { text-shadow: none; }
+.rr-tip { margin-top: 0.8em; font-size: 0.85em; color: var(--yellow); text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-title-best { position: absolute; bottom: 0.9em; width: 16em; padding: 0.4em 0.9em; }
+
+/* Race HUD */
+
+.rr-lap { position: absolute; top: 1em; left: 1.4em; width: 13em; padding: 0.35em 0.8em 0.45em; }
+.rr-lap .rr-row:not(:first-child) { font-size: 0.95em; }
+.rr-lap-count { font-size: 1.9em; line-height: 1; text-shadow: 0.09em 0.09em 0 var(--ink), 0.14em 0.14em 0 var(--pink); }
+.rr-final .rr-lap-count { color: var(--yellow); }
+
+.rr-speed { position: absolute; top: 1em; right: 1.4em; display: flex; align-items: baseline; justify-content: flex-end; gap: 0.4em; width: 10.5em; padding: 0.3em 0.8em 0.35em; border-color: var(--pink); }
+.rr-speed-value { font-size: 2.9em; line-height: 1; text-shadow: 0.06em 0.06em 0 var(--ink), 0.1em 0.1em 0 var(--pink); }
+.rr-boost .rr-speed-value { color: var(--yellow); }
+.rr-boost { border-color: var(--yellow); }
+
+.rr-clock { position: absolute; top: 0.6em; left: 50%; width: 10em; margin-left: -5em; }
+.rr-clock-face {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  height: 4.4em;
+  box-sizing: border-box;
+  padding-top: 0.55em;
+  background: var(--pink);
+  clip-path: polygon(0 18%, 9% 18%, 12% 0, 20% 14%, 80% 14%, 88% 0, 91% 18%, 100% 18%, 94% 50%, 100% 82%, 91% 82%, 88% 100%, 80% 86%, 20% 86%, 12% 100%, 9% 82%, 0 82%, 6% 50%);
+}
+.rr-clock { filter: drop-shadow(0.25em 0.25em 0 var(--ink)); }
+.rr-clock-whole { font-size: 3em; line-height: 1; text-shadow: 0.07em 0.07em 0 var(--ink); }
+.rr-clock-tenth { font-size: 1.4em; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-low .rr-clock-face { animation: rr-alarm 0.5s steps(1) infinite; }
+.rr-bonus { position: absolute; left: 100%; top: 0.35em; margin-left: 0.1em; font-size: 2.1em; color: var(--yellow); text-shadow: 0.08em 0.08em 0 var(--ink); opacity: 0; }
+
+.rr-banner {
+  position: absolute;
+  top: 4.4em;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.6em;
+  font-size: 1.35em;
+  text-shadow: 0.08em 0.08em 0 var(--ink), 0.14em 0.14em 0 var(--ink);
+  opacity: 0;
+}
+.rr-banner > :empty { display: none; }
+.rr-banner-title { color: var(--cyan); }
+.rr-banner-note { padding: 0 0.4em; color: var(--ink); background: var(--yellow); text-shadow: none; transform: skewX(-9deg); }
+.rr-flash { animation: rr-flash 2.2s both; }
+
+.rr-glam { position: absolute; bottom: 1.1em; left: 50%; width: 17em; margin-left: -8.5em; }
+.rr-glam-head { display: flex; align-items: center; justify-content: center; gap: 0.5em; height: 1.7em; }
+.rr-glam-label { letter-spacing: 0.06em; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-glam-key { display: none; }
+.rr-glam-tube {
+  height: 1.25em;
+  overflow: hidden;
+  background: #1a0833d0;
+  border: 0.16em solid #fff;
+  box-shadow: 0.28em 0.28em 0 var(--ink);
+  transform: skewX(-20deg);
+}
+.rr-glam-fill {
+  height: 100%;
+  background:
+    linear-gradient(#ffffff99 0 25%, transparent 25%),
+    repeating-linear-gradient(90deg, transparent 0 1.45em, #1a083366 1.45em 1.6em),
+    linear-gradient(90deg, var(--violet), var(--pink) 55%, var(--yellow));
+}
+.rr-glam[data-mode='ready'] .rr-glam-key { display: block; animation: rr-press 0.5s steps(1) infinite; }
+.rr-glam[data-mode='ready'] .rr-glam-label, .rr-glam[data-mode='showtime'] .rr-glam-label { color: var(--yellow); }
+.rr-glam[data-mode='ready'] .rr-glam-tube { border-color: var(--yellow); animation: rr-glow 0.5s steps(1) infinite; }
+.rr-glam[data-mode='showtime'] .rr-glam-tube { border-color: var(--cyan); }
+.rr-glam[data-mode='showtime'] .rr-glam-fill {
+  background:
+    linear-gradient(#ffffff99 0 25%, transparent 25%),
+    repeating-linear-gradient(110deg, var(--pink) 0 1.2em, var(--yellow) 1.2em 2.4em, var(--cyan) 2.4em 3.6em);
+}
+
+.rr-spark {
+  position: absolute;
+  bottom: -0.1em;
+  width: 1.5em;
+  height: 1.5em;
+  background: #fff;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  display: none;
+  animation: rr-twinkle 0.8s ease-in-out infinite;
+}
+.rr-glam[data-mode='ready'] .rr-spark, .rr-glam[data-mode='showtime'] .rr-spark { display: block; }
+.rr-spark:nth-of-type(3) { left: 0; }
+.rr-spark:nth-of-type(4) { left: 24%; bottom: 0.7em; animation-delay: -0.5s; }
+.rr-spark:nth-of-type(5) { left: 48%; animation-delay: -0.2s; }
+.rr-spark:nth-of-type(6) { left: 70%; bottom: 0.8em; animation-delay: -0.65s; }
+.rr-spark:nth-of-type(7) { left: 92%; animation-delay: -0.35s; }
+
+/* 3-2-1: three stage lights over the number */
+
+.rr-count { position: absolute; top: 7.2em; left: 0; right: 0; display: flex; flex-direction: column-reverse; align-items: center; }
+.rr-count[data-n=''], [data-phase='paused'] .rr-count { display: none; }
+.rr-count-text {
+  font-size: 8em;
+  line-height: 1;
+  color: var(--yellow);
+  -webkit-text-stroke: 0.08em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.04em 0.04em 0 var(--ink), 0.07em 0.07em 0 var(--pink), 0.1em 0.1em 0 var(--ink);
+}
+.rr-count[data-n='0'] .rr-count-text { font-size: 5.2em; margin-top: 0.15em; }
+.rr-pop { animation: rr-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.rr-lamps { display: flex; gap: 0.7em; }
+.rr-lamp {
+  width: 2em;
+  height: 2em;
+  background: #4a2a78;
+  clip-path: polygon(50% 0, 63% 34%, 100% 37%, 71% 60%, 81% 97%, 50% 76%, 19% 97%, 29% 60%, 0 37%, 37% 34%);
+}
+[data-n='3'] .rr-lamp:nth-child(1), [data-n='2'] .rr-lamp:nth-child(-n + 2), [data-n='1'] .rr-lamp { background: var(--pink); }
+[data-n='0'] .rr-lamp { background: var(--cyan); }
+
+/* Results and pause */
+
+.rr-results, .rr-pause { background: #1a0833a6; }
+.rr-results { padding-top: 2em; gap: 1.5em; }
+.rr-results .rr-headline { animation: rr-land 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.rr-results[data-outcome='timeUp'] .rr-headline { color: #fff; }
+.rr-board { display: flex; gap: 2em; width: 35em; padding: 1em 1.6em; }
+.rr-laps, .rr-totals { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.35em; }
+.rr-laps { padding-right: 2em; border-right: 0.12em solid #35e6ff66; }
+.rr-lap-row { font-size: 1.15em; }
+.rr-fastest .rr-time, .rr-fastest .rr-label { color: var(--yellow); }
+.rr-total { font-size: 2em; line-height: 1; text-shadow: 0.07em 0.07em 0 var(--ink), 0.12em 0.12em 0 var(--pink); }
+.rr-callout {
+  position: absolute;
+  top: -1.5em;
+  right: -1.5em;
+  padding: 0.5em 0.9em;
+  color: var(--ink);
+  background: var(--yellow);
+  border: 0.14em solid var(--ink);
+  box-shadow: 0.2em 0.2em 0 var(--pink);
+  transform: skewX(9deg) rotate(7deg);
+  animation: rr-stamp 0.35s 0.45s cubic-bezier(0.3, 0, 0.6, 1) backwards;
+}
+.rr-callout[hidden] { display: none; }
+.rr-pause { justify-content: center; gap: 1.3em; padding-bottom: 5em; box-sizing: border-box; }
+
+@keyframes rr-shimmer { 0% { opacity: 1; } 44% { opacity: 0.88; } 48% { opacity: 1; } 79% { opacity: 0.93; } 82% { opacity: 1; } }
+@keyframes rr-blink { 0% { opacity: 1; } 65% { opacity: 0.15; } }
+@keyframes rr-spin { to { transform: rotate(360deg); } }
+@keyframes rr-twinkle { 0%, 100% { transform: scale(0.25); opacity: 0.4; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes rr-land { from { transform: scale(1.5) rotate(4deg); opacity: 0; } }
+@keyframes rr-pop { from { transform: scale(2); opacity: 0; } }
+@keyframes rr-stamp { from { transform: scale(3) rotate(-10deg); opacity: 0; } }
+@keyframes rr-press { 0% { transform: none; } 50% { transform: translateY(0.18em); } }
+@keyframes rr-glow { 0% { background-color: #1a0833d0; } 50% { background-color: var(--pink); } }
+@keyframes rr-alarm { 0% { background: #ffe14d; } 50% { background: #e3122f; } }
+@keyframes rr-flash { 0% { opacity: 0; transform: translateY(-0.6em) scale(1.3); } 9%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes rr-hold { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-ui *, .rr-ui *::before { animation: none !important; }
+  /* The flashes are information, so they still appear; they just don't move. */
+  .rr-ui .rr-flash { animation: rr-hold 2.2s both !important; }
+}
