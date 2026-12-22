@@ -1,0 +1,282 @@
+import { describe, expect, it } from 'vitest';
+import { createCar, stepCar } from '../car/physics';
+import { comet } from '../car/specs';
+import type { CarInput } from '../car/types';
+import { buildTrack } from '../track/build';
+import { type Action, DEFAULT_BINDINGS, PAD } from './bindings';
+import { Input, type Pad } from './input';
+import { rampSteer, stickCurve, triggerCurve } from './input-curves';
+
+const DT = 1 / 60;
+
+interface PadState {
+  x?: number;
+  buttons?: Record<number, number>;
+  mapping?: GamepadMappingType;
+}
+
+function pad({ x = 0, buttons = {}, mapping = 'standard' }: PadState = {}): Pad {
+  return {
+    mapping,
+    axes: [x, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, (_, i) => ({ value: buttons[i] ?? 0, pressed: (buttons[i] ?? 0) > 0.1 })),
+  };
+}
+
+function setup(options: { bindings?: typeof DEFAULT_BINDINGS } = {}) {
+  const target = new EventTarget();
+  const slots: (Pad | null)[] = [null, null, null, null];
+  const input = new Input({ target, pads: () => slots, ...options });
+  const key = (type: 'keydown' | 'keyup', code: string, repeat = false) =>
+    target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code, repeat }));
+  return {
+    slots,
+    input,
+    down: (code: string, repeat = false) => key('keydown', code, repeat),
+    up: (code: string) => key('keyup', code),
+    blur: () => target.dispatchEvent(new Event('blur')),
+    /** Read for `steps` steps and return the last frame. */
+    read(steps = 1) {
+      for (let i = 1; i < steps; i++) input.read(DT);
+      return input.read(DT);
+    },
+  };
+}
+
+describe('curves', () => {
+  it('ignores stick drift, reaches full lock early and is finer near the centre', () => {
+    expect(stickCurve(0.15)).toBe(0);
+    expect(stickCurve(0.95)).toBe(1);
+    expect(stickCurve(1)).toBe(1);
+    expect(stickCurve(0.55)).toBeCloseTo(0.354, 3);
+  });
+
+  it('leaves triggers linear past a small deadzone', () => {
+    expect(triggerCurve(0.05)).toBe(0);
+    expect(triggerCurve(0.525)).toBeCloseTo(0.5);
+    expect(triggerCurve(1)).toBe(1);
+  });
+});
+
+describe('rampSteer', () => {
+  const stepsTo = (from: number, target: number) => {
+    let steer = from;
+    let steps = 0;
+    while (Math.abs(steer - target) > 1e-9 && steps < 100) {
+      steer = rampSteer(steer, target, DT);
+      steps++;
+    }
+    return steps;
+  };
+
+  it('is faster to centre than to lock', () => {
+    expect(stepsTo(0, 1)).toBe(6);
+    expect(stepsTo(1, 0)).toBe(4);
+    expect(stepsTo(-1, 0)).toBe(4);
+  });
+
+  it('unwinds at the centring speed, then winds on, when reversed', () => {
+    // 0.1 takes 1/160 s to unwind; the remaining 1/60 - 1/160 s winds on at 10 per second.
+    expect(rampSteer(0.1, -1, DT)).toBeCloseTo(-(DT - 1 / 160) * 10);
+    expect(stepsTo(1, -1)).toBeLessThan(stepsTo(1, 0) + stepsTo(0, -1) + 1);
+  });
+
+  it('stops at a partial target from either side', () => {
+    expect(stepsTo(0, 0.5)).toBeLessThan(100);
+    expect(stepsTo(1, 0.5)).toBeLessThan(100);
+  });
+});
+
+describe('default bindings', () => {
+  const keyboard: [string, Action][] = Object.entries(DEFAULT_BINDINGS).flatMap(([action, { keys }]) =>
+    keys.map((code): [string, Action] => [code, action as Action]),
+  );
+
+  const active = (frame: ReturnType<Input['read']>): Action[] => [
+    ...(frame.car.steer < 0 ? (['left'] as const) : []),
+    ...(frame.car.steer > 0 ? (['right'] as const) : []),
+    ...(frame.car.throttle > 0 ? (['throttle'] as const) : []),
+    ...(frame.car.brake > 0 ? (['brake'] as const) : []),
+    ...(frame.car.showtime ? (['showtime'] as const) : []),
+    ...(['confirm', 'pause', 'back'] as const).filter((action) => frame.pressed[action]),
+  ];
+
+  it.each(keyboard)('key %s triggers %s', (code, action) => {
+    const t = setup();
+    t.down(code);
+    expect(active(t.read())).toContain(action);
+  });
+
+  // GDD §3.4, spelled out so that a change to the table has to be deliberate.
+  it.each<[string, PadState, Action[]]>([
+    ['stick left', { x: -1 }, ['left']],
+    ['stick right', { x: 1 }, ['right']],
+    ['d-pad left', { buttons: { 14: 1 } }, ['left']],
+    ['d-pad right', { buttons: { 15: 1 } }, ['right']],
+    ['RT', { buttons: { 7: 1 } }, ['throttle']],
+    ['A', { buttons: { 0: 1 } }, ['throttle', 'confirm']],
+    ['LT', { buttons: { 6: 1 } }, ['brake']],
+    ['X', { buttons: { 2: 1 } }, ['brake']],
+    ['B', { buttons: { 1: 1 } }, ['showtime']],
+    ['RB', { buttons: { 5: 1 } }, ['showtime']],
+    ['Start', { buttons: { 9: 1 } }, ['pause']],
+    ['View', { buttons: { 8: 1 } }, ['back']],
+  ])('pad %s', (_name, state, actions) => {
+    const t = setup();
+    t.slots[0] = pad(state);
+    expect(active(t.read())).toEqual(actions);
+  });
+
+  it('can be replaced, including after a round trip through JSON', () => {
+    const bindings = { ...DEFAULT_BINDINGS, throttle: { keys: ['KeyI'], pad: [PAD.B] } };
+    const t = setup({ bindings: JSON.parse(JSON.stringify(bindings)) });
+    t.down('ArrowUp');
+    expect(t.read().car.throttle).toBe(0);
+    t.down('KeyI');
+    expect(t.read().car.throttle).toBe(1);
+  });
+});
+
+describe('driving', () => {
+  it('ramps keys and d-pad but passes the stick straight through', () => {
+    const t = setup();
+    t.down('ArrowRight');
+    expect(t.read().car.steer).toBeCloseTo(1 / 6);
+    expect(t.read(5).car.steer).toBeCloseTo(1);
+    t.up('ArrowRight');
+    expect(t.read(4).car.steer).toBeCloseTo(0);
+    t.slots[0] = pad({ buttons: { 14: 1 } });
+    expect(t.read().car.steer).toBeCloseTo(-1 / 6);
+    t.slots[0] = pad({ x: 1 });
+    expect(t.read().car.steer).toBe(1);
+  });
+
+  it('cancels opposite keys and reads triggers as analog', () => {
+    const t = setup();
+    t.down('ArrowLeft');
+    t.down('KeyD');
+    t.slots[0] = pad({ buttons: { 7: 0.525, 6: 0.05 } });
+    expect(t.read(10).car).toMatchObject({ steer: 0, throttle: expect.closeTo(0.5), brake: 0 });
+  });
+
+  it('lets go of everything on blur', () => {
+    const t = setup();
+    t.down('ArrowUp');
+    t.down('Enter');
+    t.blur();
+    const frame = t.read();
+    expect(frame.car.throttle).toBe(0);
+    expect(frame.pressed.confirm).toBe(false);
+  });
+});
+
+describe('pads coming and going', () => {
+  it('takes the strongest of several pads, in any slot', () => {
+    const t = setup();
+    t.slots[1] = pad({ x: 0.05 });
+    t.slots[3] = pad({ x: -1, buttons: { 7: 1 } });
+    expect(t.read().car).toMatchObject({ steer: -1, throttle: 1 });
+  });
+
+  it('releases the controls when a pad is unplugged mid-corner', () => {
+    const t = setup();
+    t.slots[0] = pad({ x: 1, buttons: { 7: 1 } });
+    t.read();
+    t.slots[0] = null;
+    expect(t.read().car).toMatchObject({ steer: 0, throttle: 0 });
+  });
+
+  it('ignores devices without the standard mapping and pads with missing parts', () => {
+    const t = setup();
+    t.slots[0] = pad({ x: 1, buttons: { 0: 1 }, mapping: '' });
+    t.slots[1] = { mapping: 'standard', axes: [], buttons: [] };
+    const frame = t.read();
+    expect(frame.car).toEqual({ steer: 0, throttle: 0, brake: 0, showtime: false });
+    expect(frame.pressed.confirm).toBe(false);
+  });
+
+  it('works where the Gamepad API does not exist', () => {
+    const input = new Input({ target: new EventTarget() });
+    expect(input.read(DT).car.throttle).toBe(0);
+  });
+});
+
+describe('menu actions', () => {
+  it('fires once per key press, ignoring auto-repeat', () => {
+    const t = setup();
+    t.down('Escape');
+    expect(t.read().pressed.pause).toBe(true);
+    t.down('Escape', true);
+    expect(t.read().pressed.pause).toBe(false);
+    t.up('Escape');
+    t.down('Escape');
+    expect(t.read().pressed.pause).toBe(true);
+  });
+
+  it('keeps a key tapped between two reads', () => {
+    const t = setup();
+    t.down('Enter');
+    t.up('Enter');
+    expect(t.read().pressed.confirm).toBe(true);
+    expect(t.read().pressed.confirm).toBe(false);
+  });
+
+  it('fires once per pad press', () => {
+    const t = setup();
+    const start = pad({ buttons: { 9: 1 } });
+    t.slots[0] = start;
+    expect(t.read().pressed.pause).toBe(true);
+    expect(t.read(30).pressed.pause).toBe(false);
+    t.slots[0] = pad();
+    t.read();
+    t.slots[0] = start;
+    expect(t.read().pressed.pause).toBe(true);
+  });
+});
+
+describe('drifting from the keyboard', () => {
+  const track = buildTrack({
+    id: 'test',
+    name: 'Test',
+    laps: 1,
+    defaultWidth: 1600,
+    startTime: 60,
+    checkpointBonus: 0,
+    checkpoints: [],
+    nodes: [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 1000 },
+      { x: 0, y: 0, z: 2000 },
+      { x: 1000, y: 0, z: 2500 },
+      { x: 1000, y: 0, z: -500 },
+      { x: 0, y: 0, z: -500 },
+    ],
+  });
+
+  /** Steps from pressing steer (as the throttle goes back on after a lift) to the drift, and the angle half a second in. */
+  function drift(read: () => CarInput) {
+    const car = createCar(track, 20);
+    car.vx = Math.sin(car.heading) * 45;
+    car.vz = Math.cos(car.heading) * 45;
+    car.speed = 45;
+    stepCar(car, { throttle: 0, brake: 0, steer: 0, showtime: false }, comet, track, DT);
+    let entry = -1;
+    for (let i = 0; i < 30; i++) {
+      stepCar(car, read(), comet, track, DT);
+      if (car.drifting && entry < 0) entry = i;
+    }
+    return { entry, angle: car.driftAngle };
+  }
+
+  it('starts within 50 ms of snapped steering and reaches nearly the same angle', () => {
+    const t = setup();
+    t.down('ArrowUp');
+    t.down('ArrowRight');
+    const ramped = drift(() => t.read().car);
+    const snapped = drift(() => ({ throttle: 1, brake: 0, steer: 1, showtime: false }));
+    expect(snapped.entry).toBe(0);
+    expect(ramped.entry).toBeGreaterThanOrEqual(0);
+    expect(ramped.entry * DT).toBeLessThanOrEqual(0.05);
+    expect(ramped.angle / snapped.angle).toBeGreaterThan(0.9);
+  });
+});

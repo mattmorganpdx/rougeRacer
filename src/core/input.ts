@@ -1,35 +1,115 @@
 import type { CarInput } from '../car/types';
+import { type Action, type Bindings, DEFAULT_BINDINGS, type MenuAction, type PadAxis, type PadButton } from './bindings';
+import { rampSteer, stickCurve, triggerCurve } from './input-curves';
 
-const KEYS = {
-  left: ['ArrowLeft', 'KeyA'],
-  right: ['ArrowRight', 'KeyD'],
-  throttle: ['ArrowUp', 'KeyW'],
-  brake: ['ArrowDown', 'KeyS'],
-  showtime: ['Space'],
-} as const;
+/** The part of the browser's `Gamepad` that is read. */
+export type Pad = Pick<Gamepad, 'mapping' | 'axes'> & { readonly buttons: readonly Pick<GamepadButton, 'pressed' | 'value'>[] };
 
+export interface InputFrame {
+  /** Held controls, for the physics. */
+  car: CarInput;
+  /** Menu actions pressed since the previous read. */
+  pressed: Readonly<Record<MenuAction, boolean>>;
+}
+
+export interface InputOptions {
+  /** Source of `keydown`, `keyup` and `blur`. */
+  target?: EventTarget;
+  /** Polled on every read, so pads can come and go at any time. */
+  pads?: () => readonly (Pad | null)[];
+  bindings?: Bindings;
+}
+
+/** Browsers without the API lack the method; an embedding page that forbids gamepads makes it throw. */
+function browserPads(): readonly (Pad | null)[] {
+  try {
+    return navigator.getGamepads?.() ?? [];
+  } catch {
+    return [];
+  }
+}
+
+const isButton = (control: PadAxis | PadButton): control is PadButton => 'button' in control;
+
+/** Keyboard and every connected pad, merged: the strongest input for each action wins. */
 export class Input {
   private down = new Set<string>();
+  private newKeys = new Set<string>();
+  private padHeld = new Set<MenuAction>();
+  private digitalSteer = 0;
+  private pollPads: () => readonly (Pad | null)[];
+  private bindings: Bindings;
 
-  constructor(target: Window = window) {
-    target.addEventListener('keydown', (e) => {
+  constructor({ target = window, pads = browserPads, bindings = DEFAULT_BINDINGS }: InputOptions = {}) {
+    this.pollPads = pads;
+    this.bindings = bindings;
+    target.addEventListener('keydown', (event) => {
+      const e = event as KeyboardEvent;
+      if (!e.repeat) this.newKeys.add(e.code);
       this.down.add(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
-    target.addEventListener('keyup', (e) => this.down.delete(e.code));
-    target.addEventListener('blur', () => this.down.clear());
+    target.addEventListener('keyup', (e) => this.down.delete((e as KeyboardEvent).code));
+    target.addEventListener('blur', () => {
+      this.down.clear();
+      this.newKeys.clear();
+    });
   }
 
-  private held(action: keyof typeof KEYS): boolean {
-    return KEYS[action].some((code) => this.down.has(code));
-  }
-
-  read(): CarInput {
-    return {
-      steer: (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0),
-      throttle: this.held('throttle') ? 1 : 0,
-      brake: this.held('brake') ? 1 : 0,
-      showtime: this.held('showtime'),
+  /** Call exactly once per fixed step, in every phase: it advances the steering ramp and consumes presses. */
+  read(dt: number): InputFrame {
+    // Only the standard mapping says which button is which.
+    const pads = this.pollPads().filter((pad): pad is Pad => pad?.mapping === 'standard');
+    const frame = {
+      car: {
+        steer: this.steer(pads, dt),
+        throttle: Math.max(this.key('throttle'), this.button(pads, 'throttle'), this.axis(pads, 'throttle')),
+        brake: Math.max(this.key('brake'), this.button(pads, 'brake'), this.axis(pads, 'brake')),
+        showtime: this.key('showtime') > 0 || this.padDown(pads, 'showtime'),
+      },
+      pressed: {
+        confirm: this.press(pads, 'confirm'),
+        pause: this.press(pads, 'pause'),
+        back: this.press(pads, 'back'),
+      },
     };
+    this.newKeys.clear();
+    return frame;
+  }
+
+  private steer(pads: Pad[], dt: number): number {
+    const digital = (action: Action) => Math.max(this.key(action), this.button(pads, action));
+    this.digitalSteer = rampSteer(this.digitalSteer, digital('right') - digital('left'), dt);
+    const analog = this.axis(pads, 'right') - this.axis(pads, 'left');
+    return Math.abs(analog) > Math.abs(this.digitalSteer) ? analog : this.digitalSteer;
+  }
+
+  private key(action: Action): number {
+    return this.bindings[action].keys.some((code) => this.down.has(code)) ? 1 : 0;
+  }
+
+  private button(pads: Pad[], action: Action): number {
+    const values = pads.flatMap((pad) => this.bindings[action].pad.filter(isButton).map((c) => pad.buttons[c.button]?.value ?? 0));
+    return triggerCurve(Math.max(0, ...values));
+  }
+
+  private axis(pads: Pad[], action: Action): number {
+    const values = pads.flatMap((pad) =>
+      this.bindings[action].pad.flatMap((c) => (isButton(c) ? [] : [(pad.axes[c.axis] ?? 0) * c.direction])),
+    );
+    return stickCurve(Math.max(0, ...values));
+  }
+
+  private padDown(pads: Pad[], action: Action): boolean {
+    const deflected = this.axis(pads, action) > 0.5;
+    return deflected || pads.some((pad) => this.bindings[action].pad.some((c) => isButton(c) && pad.buttons[c.button]?.pressed));
+  }
+
+  private press(pads: Pad[], action: MenuAction): boolean {
+    const held = this.padDown(pads, action);
+    const padPress = held && !this.padHeld.has(action);
+    if (held) this.padHeld.add(action);
+    else this.padHeld.delete(action);
+    return padPress || this.bindings[action].keys.some((code) => this.newKeys.has(code));
   }
 }

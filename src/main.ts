@@ -38,16 +38,13 @@ const mc = new McDirector(bus, uiRoot);
 uiRoot.dataset.phase = game.phase;
 bus.on('phase', ({ phase }) => (uiRoot.dataset.phase = phase));
 
-// Placeholder menu keys until the UI and gamepad issues land.
-window.addEventListener('keydown', (e) => {
-  if (e.repeat) return;
-  if (e.code === 'Enter' || e.code === 'Space') game.confirm();
-  if (e.code === 'Escape' || e.code === 'KeyP') game.togglePause();
-});
-
 startLoop(
   (dt) => {
-    game.update(dt, input.read());
+    const { car, pressed } = input.read(dt);
+    if (pressed.confirm) game.confirm();
+    if (pressed.pause) game.togglePause();
+    if (pressed.back) game.quit();
+    game.update(dt, car);
     if (game.phase !== 'paused') mc.update(dt);
   },
   () => {
