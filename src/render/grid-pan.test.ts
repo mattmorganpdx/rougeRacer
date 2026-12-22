@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { comet } from '../car/specs';
 import { createRacers } from '../race/racers';
 import { findDriver, rivalsOf } from '../race/roster';
 import { buildTrack } from '../track/build';
@@ -11,7 +12,7 @@ const RIVALS = rivalsOf('glim');
 
 const track = buildTrack(neonBoardwalk);
 const [player, ...rivals] = createRacers(track, GLIM, RIVALS).map((r) => r.car);
-const chase = { ...new ChaseCamera(track).update(player, 0, 1 / 60, rivals, true) };
+const chase = { ...new ChaseCamera(track).update(player, comet.maxSpeed, 0, 1 / 60, rivals, true) };
 
 describe('gridPan', () => {
   it('has handed over to the chase view before GO', () => {

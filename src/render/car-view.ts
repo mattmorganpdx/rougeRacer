@@ -21,7 +21,7 @@ export class CarView {
   };
   private lastSpeed = 0;
 
-  constructor(private model: Pick<CarModel, 'halfLength' | 'halfWidth' | 'wheelRadius'>) {}
+  constructor(private model: Pick<CarModel, 'halfLength' | 'halfWidth' | 'wheelRadius' | 'hubs'>) {}
 
   /** The car is about to jump back to the grid. */
   reset(): void {
@@ -31,6 +31,16 @@ export class CarView {
   /** World position of a point given in the car's frame (x left, y up, z forward). */
   at(x: number, y: number, z: number): THREE.Vector3 {
     return new THREE.Vector3(x, y, z).applyMatrix4(this.pose.root);
+  }
+
+  /** World position of the road under a rear tyre: `side` 0 or 1, `back` metres behind the hub. */
+  rearTyre(side: number, back: number): THREE.Vector3 {
+    const [x, , z] = this.model.hubs[2 + side];
+    return this.at(x, 0.2, z - back);
+  }
+
+  get halfLength(): number {
+    return this.model.halfLength;
   }
 
   update(car: CarState, track: Track, braking: boolean, eye: THREE.Vector3, dt: number): void {

@@ -104,7 +104,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'hatchback',
     spec: minuet,
-    ai: { pace: 0.32, aggression: 0.4, drift: 0.5, line: 0.8, erratic: 0.4, defend: 0, station: -170, seed: 9 },
+    ai: { pace: 0.23, aggression: 0.4, drift: 0.5, line: 0.8, erratic: 0.4, defend: 0, station: -170, seed: 9 },
     grid: 9,
   }),
   driver({
@@ -118,7 +118,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'tourer',
     spec: bluenote,
-    ai: { pace: 0.6, aggression: 0.5, drift: 0.2, line: 1, erratic: 0.1, defend: 0, station: 30, seed: 3 },
+    ai: { pace: 0.47, aggression: 0.5, drift: 0.2, line: 1, erratic: 0.1, defend: 0, station: 36, seed: 3 },
     grid: 3,
   }),
   driver({
@@ -132,7 +132,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'fastback',
     spec: sashay,
-    ai: { pace: 0.32, aggression: 0.3, drift: 1, line: 1, erratic: 0.1, defend: 0, station: -85, seed: 7 },
+    ai: { pace: 0.35, aggression: 0.3, drift: 1, line: 1, erratic: 0.1, defend: 0, station: -85, seed: 7 },
     grid: 7,
   }),
   driver({
@@ -146,7 +146,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'muscle',
     spec: kickdrum,
-    ai: { pace: 0.48, aggression: 0.6, drift: 0.4, line: 0.85, erratic: 0.2, defend: 0, station: -130, seed: 5 },
+    ai: { pace: 0.39, aggression: 0.6, drift: 0.4, line: 0.85, erratic: 0.2, defend: 0, station: -130, seed: 5 },
     grid: 5,
   }),
   driver({
@@ -160,7 +160,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'supercar',
     spec: tantrum,
-    ai: { pace: 0.89, aggression: 1, drift: 0.6, line: 0.85, erratic: 0.7, defend: 0.3, station: 100, seed: 2 },
+    ai: { pace: 0.89, aggression: 1, drift: 0.6, line: 0.85, erratic: 0.7, defend: 0.3, station: 112, seed: 2 },
     grid: 1,
   }),
   driver({
@@ -188,7 +188,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'saloon',
     spec: drizzle,
-    ai: { pace: 0.6, aggression: 0.1, drift: 0.6, line: 0.9, erratic: 0.1, defend: 0, station: -65, seed: 8 },
+    ai: { pace: 0.56, aggression: 0.1, drift: 0.6, line: 0.9, erratic: 0.1, defend: 0, station: -65, seed: 8 },
     grid: 8,
   }),
   driver({
@@ -202,7 +202,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'finned',
     spec: duchess,
-    ai: { pace: 0.34, aggression: 0.7, drift: 1, line: 0.9, erratic: 1, defend: 0.2, station: 50, seed: 6 },
+    ai: { pace: 0.28, aggression: 0.7, drift: 1, line: 0.9, erratic: 1, defend: 0.2, station: 58, seed: 6 },
     grid: 6,
   }),
 ];

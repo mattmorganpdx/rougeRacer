@@ -14,8 +14,6 @@ export interface CameraPose {
   fov: number;
 }
 
-/** m/s at which the view is widest. */
-export const TOP_SPEED = 58;
 const DISTANCE = 6.2;
 const HEIGHT = 2.5;
 const WALL_MARGIN = 0.7;
@@ -63,14 +61,14 @@ export class ChaseCamera {
     this.last = null;
   }
 
-  /** `others` are the cars to keep out of. `onGrid` stands back for the start. */
-  update(car: CarState, showtime: number, dt: number, others: readonly Pick<CarState, 'x' | 'z'>[] = [], onGrid = false): CameraPose {
+  /** The view is widest at `topSpeed`, m/s. `others` are the cars to keep out of. `onGrid` stands back for the start. */
+  update(car: CarState, topSpeed: number, showtime: number, dt: number, others: readonly Pick<CarState, 'x' | 'z'>[] = [], onGrid = false): CameraPose {
     const target = car.heading + slipAngle(car) * SLIP_FOLLOW;
     const jumped = !this.last || Math.hypot(car.x - this.last.x, car.z - this.last.z) > TELEPORT;
     this.last = { x: car.x, z: car.z };
-    const speed = Math.max(0, car.speed);
-    const fov = 60 + Math.min(1, speed / TOP_SPEED) * 14 + showtime * 14;
-    const back = DISTANCE - Math.min(1, speed / TOP_SPEED) * 0.5 + showtime * 0.5;
+    const pace = Math.min(1, Math.max(0, car.speed) / topSpeed);
+    const fov = 60 + pace * 14 + showtime * 14;
+    const back = DISTANCE - pace * 0.5 + showtime * 0.5;
     if (jumped) {
       this.angle = target;
       this.fov = fov;

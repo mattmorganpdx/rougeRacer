@@ -112,7 +112,8 @@ function batch(shapes: readonly THREE.BufferGeometry[], material: THREE.Material
 
 /**
  * Every car on screen. No two shells, lamps or marks are the same shape, so those are batched; the parts all cars share
- * are instanced.
+ * are instanced. Each driver keeps the same seat however the field is ordered, so changing who the player is, or what they
+ * wear, costs no more than a coat of paint.
  */
 export class Fleet {
   readonly group = new THREE.Group();
@@ -137,8 +138,13 @@ export class Fleet {
   private turn = new THREE.Matrix4();
   private euler = new THREE.Euler();
 
-  constructor(private cast: readonly DriverDef[]) {
+  private cast: DriverDef[];
+  private seats: ReadonlyMap<string, number>;
+
+  constructor(drivers: readonly DriverDef[]) {
+    const cast = (this.cast = [...drivers]);
     const n = cast.length;
+    this.seats = new Map(cast.map((d, i) => [d.id, i]));
     const paint = this.use(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     this.models = cast.map((d) => carModel(d.car.body));
     this.shells = batch(cast.map((d, i) => this.models[i].shell(d.colors, d.band)), paint);
@@ -173,6 +179,21 @@ export class Fleet {
     this.group.add(this.shells, this.lit, ...this.instances);
   }
 
+  /** Repaints whoever is dressed differently. False if they are not the drivers it was built for. */
+  dress(drivers: readonly DriverDef[]): boolean {
+    if (drivers.length !== this.cast.length || !drivers.every((d) => this.seats.has(d.id))) return false;
+    for (const driver of drivers) {
+      const i = this.seats.get(driver.id)!;
+      if (this.cast[i].colors === driver.colors) continue;
+      this.cast[i] = driver;
+      this.glows[i] = glowColor(driver.colors);
+      const shell = this.models[i].shell(driver.colors, driver.band);
+      this.shells.setGeometryAt(i, shell);
+      shell.dispose();
+    }
+    return true;
+  }
+
   private get instances(): THREE.InstancedMesh[] {
     const { wheels, shadows, pools, flares, auras } = this;
     return [wheels, shadows, pools, flares, auras];
@@ -189,7 +210,9 @@ export class Fleet {
   }
 
   /** `aura` lets Showtime put a star round the car, which would be in the way on the car the camera follows. */
-  place(i: number, pose: CarPose, time: number, aura: boolean): void {
+  place(id: string, pose: CarPose, time: number, aura: boolean): void {
+    const i = this.seats.get(id);
+    if (i === undefined) return;
     const { chassis, body, part, turn, euler, color } = this;
     chassis.copy(pose.root).multiply(turn.makeRotationY(pose.yaw));
     body.copy(chassis).multiply(turn.makeRotationFromEuler(euler.set(pose.pitch, 0, pose.roll, 'XYZ')));

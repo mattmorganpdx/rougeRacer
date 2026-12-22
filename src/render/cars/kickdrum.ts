@@ -52,7 +52,8 @@ export const kickdrum = modelOf({
     g.box([0, 0.36, 2.26], [1.8, 0.12, 0.12], PAL.steel);
     pair(g, [0.92, 0.93, 0.16], [0.14, 0.12, 0.14], trim);
     tailStripe(g, 0.58, -2.22, 0.9, paint);
-    g.box([0, 1.02, -2.1], [1.84, 0.1, 0.22], wing);
+    // Not in the second colour: a bright bar across the tail is how to know the Sashay from behind.
+    g.box([0, 1.02, -2.1], [1.84, 0.1, 0.22], PAL.ink);
     arches(g, HUBS, 0.48, [0.97, 1.04]);
   },
 });

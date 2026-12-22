@@ -54,9 +54,9 @@ describe('the camera', () => {
     ['21:9', 21 / 9],
   ])('keeps every car between the panels all the way round at %s', (_, aspect) => {
     const { min, max } = swept(aspect);
-    expect(min.x).toBeGreaterThan(-0.147);
-    expect(max.x).toBeLessThan(0.212);
-    expect(max.x - min.x).toBeGreaterThan(aspect > 16 / 9 ? 0.24 : 0.32);
+    expect(min.x).toBeGreaterThan(-0.17);
+    expect(max.x).toBeLessThan(0.217);
+    expect(max.x - min.x).toBeGreaterThan(aspect > 16 / 9 ? 0.27 : 0.36);
     expect(min.y).toBeGreaterThan(-0.24);
     expect(max.y).toBeLessThan(0.2);
   });

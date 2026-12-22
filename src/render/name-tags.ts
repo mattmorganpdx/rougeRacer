@@ -30,14 +30,14 @@ export class NameTags {
   private levels: THREE.BufferAttribute;
   private uniforms = { map: { value: null as THREE.Texture | null }, screen: { value: new THREE.Vector2(1, 1) }, time: { value: 0 } };
   private level: number[];
-  /** Place painted on each tag. */
-  private painted: number[];
+  /** Whose tag each was last painted as, and in what place. */
+  private painted: { driver: DriverDef | null; position: number }[];
   private at = new THREE.Vector3();
 
   /** Room for `count` cars, one tag each. */
   constructor(count: number) {
     this.level = Array(count).fill(0);
-    this.painted = Array(count).fill(0);
+    this.painted = Array.from({ length: count }, () => ({ driver: null, position: 0 }));
     this.pixels = new Uint8Array(TAG_WIDTH * TAG_HEIGHT * 4 * count);
     this.texture = new THREE.DataTexture(this.pixels, TAG_WIDTH, TAG_HEIGHT * count);
     this.uniforms.map.value = this.texture;
@@ -105,7 +105,7 @@ export class NameTags {
     this.level.fill(0);
   }
 
-  /** `cars` in the same order every time. With `on` false, any tags showing fade away. */
+  /** `cars` in the same order every time, until a `reset`. With `on` false, any tags showing fade away. */
   update(cars: readonly Tagged[], on: boolean, camera: THREE.PerspectiveCamera, screen: { width: number; height: number }, time: number, dt: number): void {
     const { at } = this;
     const focal = (camera.projectionMatrix.elements[5] * screen.height) / 2;
@@ -134,7 +134,7 @@ export class NameTags {
       for (let k = 0; k < 4; k++) this.levels.setX(i * 4 + k, this.level[i]);
       if (this.level[i] === 0) return;
       any = true;
-      if (this.painted[i] !== position) this.paint(i, driver, position);
+      if (this.painted[i].position !== position || this.painted[i].driver !== driver) this.paint(i, driver, position);
     });
     this.mesh.visible = any;
     this.anchors.needsUpdate = this.levels.needsUpdate = true;
@@ -142,7 +142,8 @@ export class NameTags {
     this.uniforms.time.value = time;
   }
 
-  private paint(i: number, { name, colors, band }: DriverDef, position: number): void {
+  private paint(i: number, driver: DriverDef, position: number): void {
+    const { name, colors, band } = driver;
     const size = TAG_WIDTH * TAG_HEIGHT * 4;
     paintTag(this.pixels.subarray(i * size, (i + 1) * size), {
       place: String(position),
@@ -150,7 +151,7 @@ export class NameTags {
       paint: colors.body,
       border: band === 'misfires' ? PAL.hotPink : PAL.cyan,
     });
-    this.painted[i] = position;
+    this.painted[i] = { driver, position };
     this.texture.needsUpdate = true;
   }
 

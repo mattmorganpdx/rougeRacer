@@ -52,9 +52,16 @@ describe('gearboxes on Neon Boardwalk', () => {
 
   it('a well-shifted manual is a little faster', () => {
     const saved = 1 - drive(PROFILES.grip).total / automatic.total;
-    expect(saved).toBeGreaterThan(0.01);
-    expect(saved).toBeLessThan(0.02);
+    expect(saved).toBeGreaterThan(0.005);
+    expect(saved).toBeLessThan(0.015);
   });
+
+  it('a first-timer who changes gear late still usually sees the flag, in the cars that need the most care', () => {
+    const runs = ['shay', 'cortina', 'razz'].flatMap((id) =>
+      Array.from({ length: 4 }, (_, i) => playtest(track, findDriver(id)!, { ...PROFILES.sloppy, seed: i + 1 }, [], 'manual')),
+    );
+    expect(runs.filter((r) => r.outcome === 'finish').length).toBeGreaterThanOrEqual(9);
+  }, 30_000);
 
   it('one that is never shifted is much slower but still gets home', () => {
     const [clean] = races(PROFILES.clean, 1);

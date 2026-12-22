@@ -1,14 +1,16 @@
 import type { CarInput, CarSpec, CarState } from './types';
 
 /** Pull in the right gear, against an automatic's 1. The reward for changing gear yourself. */
-const STRONG = 1.12;
+const STRONG = 1.08;
 /** What a manual makes of `maxSpeed`: an automatic loses this much in its own workings. */
-const FREE = 1.025;
-/** Pull in a gear far too high or far too low. Enough to get round to the flag on. */
+const FREE = 1.015;
+/** Pull in a gear far too high, which is what being slow to change down after a corner gets: a nudge, not a disaster. */
+const LUGGING = 0.6;
+/** Pull in a gear far too low. Enough to get round to the flag on. */
 const WEAK = 0.25;
 /** Revs, as a fraction of the gear's top speed, at which it has bogged right down, and from which it pulls properly. */
-const BOGGED = 0.35;
-const IN_BAND = 0.68;
+const BOGGED = 0.3;
+const IN_BAND = 0.62;
 /** Revs at which there is nothing more to come. Between 1 and this the pull falls away. */
 const BLOWN = 1.25;
 /** Seconds without drive while a gear goes in. */
@@ -27,7 +29,7 @@ export function gearPull(car: Pick<CarState, 'gear' | 'shifting'>, spec: Pick<Ca
   const revs = Math.abs(speed) / spec.gears[car.gear - 1];
   // There is no lower gear than first to be in.
   const low = car.gear === 1 ? 1 : ramp(revs, BOGGED, IN_BAND);
-  return WEAK + (STRONG - WEAK) * Math.min(low, 1 - ramp(revs, 1, BLOWN));
+  return Math.min(LUGGING + (STRONG - LUGGING) * low, STRONG - (STRONG - WEAK) * ramp(revs, 1, BLOWN));
 }
 
 /** The speed the car would settle at, m/s, before any Showtime. */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildTrack } from '../track/build';
-import { CAR_HALF_LENGTH, resolveContacts } from './contact';
+import { resolveContacts } from './contact';
 import { createCar, stepCar } from './physics';
-import { comet } from './specs';
+import { comet, duchess, minuet } from './specs';
 import type { CarState } from './types';
 
 /** Straight along +z from the start line. */
@@ -28,6 +28,7 @@ function body(ahead: number, right: number, speed: number, mass = 1, yaw = 0) {
   car.speed = speed;
   return { car, spec: { ...comet, mass } };
 }
+const pick = ({ halfWidth, halfLength }: typeof comet) => ({ halfWidth, halfLength });
 const momentum = (bodies: { car: CarState; spec: { mass: number } }[]) => bodies.reduce((sum, b) => sum + b.spec.mass * b.car.vz, 0);
 const energy = (bodies: { car: CarState; spec: { mass: number } }[]) =>
   bodies.reduce((sum, b) => sum + b.spec.mass * (b.car.vx ** 2 + b.car.vz ** 2), 0);
@@ -37,7 +38,7 @@ const settle = (bodies: ReturnType<typeof body>[], steps = 60) => {
 
 describe('car contact', () => {
   it('leaves cars alone that do not touch', () => {
-    const bodies = [body(0, 0, 50), body(2 * CAR_HALF_LENGTH + 0.01, 0, 20), body(0, 2 * comet.halfWidth + 0.01, 40)];
+    const bodies = [body(0, 0, 50), body(2 * comet.halfLength + 0.01, 0, 20), body(0, 2 * comet.halfWidth + 0.01, 40)];
     const before = structuredClone(bodies);
     expect(resolveContacts(bodies, track)).toEqual([]);
     expect(bodies).toEqual(before);
@@ -53,8 +54,22 @@ describe('car contact', () => {
     expect(behind.car.vz).toBeGreaterThan(40);
     expect(momentum([behind, front])).toBeCloseTo(p);
     expect(energy([behind, front])).toBeLessThanOrEqual(e);
-    expect(front.car.progress - behind.car.progress + 4).toBeCloseTo(2 * CAR_HALF_LENGTH, 1);
+    expect(front.car.progress - behind.car.progress + 4).toBeCloseTo(2 * comet.halfLength, 1);
     expect(front.car.speed).toBeCloseTo(front.car.vz, 1);
+  });
+
+  it('happens where the bodies meet, whatever the two of them measure', () => {
+    const [short, long] = [body(0, 0, 40), body(4, 0, 40)];
+    short.spec = { ...short.spec, ...pick(minuet) };
+    long.spec = { ...long.spec, ...pick(duchess) };
+    const reach = minuet.halfLength + duchess.halfLength;
+    expect(reach).toBeCloseTo(4.05);
+    settle([short, long]);
+    expect(long.car.progress - short.car.progress + 4).toBeCloseTo(reach, 2);
+    const beside = [body(0, 0, 40), body(0, 1.8, 40)];
+    beside[0].spec = { ...beside[0].spec, ...pick(minuet) };
+    beside[1].spec = { ...beside[1].spec, ...pick(minuet) };
+    expect(resolveContacts(beside, track)).toEqual([]);
   });
 
   it('pushes cars apart sideways without turning them', () => {

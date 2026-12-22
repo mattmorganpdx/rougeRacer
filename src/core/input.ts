@@ -8,7 +8,7 @@ export type Pad = Pick<Gamepad, 'mapping' | 'axes'> & { readonly buttons: readon
 export interface InputFrame {
   /** For the physics: held controls, and a gear change on the step it is pressed. */
   car: CarInput;
-  /** Pressed since the previous read. Directions fire once per push however long they are held, and drive the car as well. */
+  /** Pressed since the previous read, or before it if the same key was pressed twice. Directions fire once per push however long they are held, and drive the car as well. */
   pressed: Readonly<Record<PressAction, boolean>>;
 }
 
@@ -55,7 +55,8 @@ function squareUp(pad: Pad, held: boolean): Pad {
 /** Keyboard and every connected pad, merged: the strongest input for each action wins. */
 export class Input {
   private down = new Set<string>();
-  private newKeys = new Set<string>();
+  /** Presses still to be reported, by key: two that land in one slow frame are two presses. */
+  private newKeys = new Map<string, number>();
   private padHeld = new Set<Action>();
   private digitalSteer = 0;
   private lastDevice: InputDevice = 'keyboard';
@@ -67,7 +68,7 @@ export class Input {
     this.bindings = bindings;
     target.addEventListener('keydown', (event) => {
       const e = event as KeyboardEvent;
-      if (!e.repeat) this.newKeys.add(e.code);
+      if (!e.repeat) this.newKeys.set(e.code, (this.newKeys.get(e.code) ?? 0) + 1);
       this.lastDevice = 'keyboard';
       this.down.add(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -109,7 +110,10 @@ export class Input {
         transmission: this.press(pads, 'transmission'),
       },
     };
-    this.newKeys.clear();
+    for (const [code, count] of this.newKeys) {
+      if (count > 1) this.newKeys.set(code, count - 1);
+      else this.newKeys.delete(code);
+    }
     return frame;
   }
 

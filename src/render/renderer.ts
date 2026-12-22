@@ -9,7 +9,7 @@ import { attractPose } from './attract-camera';
 import { CarFx, type FxCar } from './car-fx';
 import { carModel } from './car-models';
 import { CarView } from './car-view';
-import { ChaseCamera, TOP_SPEED, type CameraPose } from './chase-camera';
+import { ChaseCamera, type CameraPose } from './chase-camera';
 import { applyDebugView, lineupPose, readDebugView, type DebugView } from './debug';
 import { TrackField } from './field';
 import { Fleet, glowColor } from './fleet';
@@ -67,8 +67,9 @@ export class Renderer {
   private phase: GamePhase = 'title';
   /** Seconds since the phase last changed. */
   private phaseTime = 0;
-  /** Seconds into the countdown. */
-  private gridTime = 0;
+  /** Seconds since the 3 of the countdown, which comes a little after the phase begins; null until then. */
+  private gridTime: number | null = null;
+  private pausedOnGrid = false;
   private boosting = false;
   private shake = 0;
   private internalHeight = INTERNAL_HEIGHT;
@@ -133,14 +134,15 @@ export class Renderer {
     this.showcase = new Showcase(field, sun);
     this.scene.add(this.showcase.group);
 
-    bus.on('phase', ({ phase }) => {
+    bus.on('phase', ({ phase, previous }) => {
       this.phase = phase;
+      this.pausedOnGrid = phase === 'paused' && previous === 'countdown';
       this.phaseTime = 0;
       if (phase === 'select') this.showcase.restart();
     });
     bus.on('gridReset', () => this.reset());
     // Keeps the pan across the grid in step with the clock when frames are slow.
-    bus.on('countdown', ({ n }) => (this.gridTime = Math.max(this.gridTime, 3 - n)));
+    bus.on('countdown', ({ n }) => (this.gridTime = Math.max(this.gridTime ?? 0, 3 - n)));
     bus.on('checkpoint', ({ index }) => this.gates[index]?.hit());
     bus.on('wallHit', ({ speed }) => this.onWallHit(speed));
     bus.on('contact', ({ a, b, speed }) => this.onContact(a, b, speed));
@@ -174,7 +176,8 @@ export class Renderer {
     this.showcase.restart();
     this.tags?.reset();
     this.boosting = false;
-    this.shake = this.gridTime = 0;
+    this.shake = 0;
+    this.gridTime = null;
     for (const view of this.views) view.reset();
   }
 
@@ -193,7 +196,8 @@ export class Renderer {
     const dt = this.frameTime();
     this.time += dt;
     const field = this.debug ? applyDebugView(this.debug, racers, this.track) : racers;
-    const [{ car }, ...rivals] = field;
+    const [player, ...rivals] = field;
+    const { car } = player;
     const { fleet, tags } = this.build(field);
 
     if (car.showtime > 0 && !this.boosting) this.overlay.burst();
@@ -212,13 +216,17 @@ export class Renderer {
       const braking = i === 0 ? Math.max(brake, input?.brake ?? 0) > 0.05 : brake >= PEDAL_ON;
       this.views[i].update(racer.car, this.track, braking, this.camera.position, dt);
       if (i === 0 && showcase.group.visible) showcase.update(this.views[0].pose, racer.driver.band, dt);
-      fleet.place(i, this.views[i].pose, this.time, i > 0);
+      fleet.place(racer.id, this.views[i].pose, this.time, i > 0);
     });
     fleet.end();
     const { showtime } = this.views[0].pose;
     this.lightTunnel(car, dt);
     this.key.position.set(...(showcase.group.visible ? showcase.light : this.lightDir));
-    this.placeCamera(car, rivals, showtime, dt);
+    if (showcase.group.visible) {
+      this.key.intensity = showcase.brightness.key;
+      this.hemi.intensity = showcase.brightness.hemi;
+    }
+    this.placeCamera(player, rivals, showtime, dt);
     this.fx.emit([...this.drawn.values()], dt);
 
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
@@ -233,7 +241,7 @@ export class Renderer {
     const tagged = rivals.map(({ driver, position }, i) => ({ driver, position, root: this.views[i + 1].pose.root }));
     tags.update(tagged, racing && !this.debug?.lineup, this.camera, this.renderer.getSize(this.size), this.time, dt);
 
-    const rush = Math.max(0, (car.speed / TOP_SPEED - 0.8) / 0.2);
+    const rush = Math.max(0, (car.speed / player.spec.maxSpeed - 0.8) / 0.2);
     this.overlay.update(this.time, dt, showtime, Math.min(1, rush), this.camera.aspect);
 
     this.renderer.info.reset();
@@ -243,14 +251,19 @@ export class Renderer {
     if (this.debug) Object.assign(globalThis, { __renderStats: this.stats });
   }
 
-  /** Models, views and tags for these racers. The cast can only change between races, so they are kept until it does. */
+  /**
+   * Models, views and tags for these racers, kept until the cast changes, which is only between races. The same outfit is
+   * always the same object, so comparing objects also catches a change of livery.
+   */
   private build(racers: readonly Readonly<Racer>[]): { fleet: Fleet; tags: NameTags } {
     const cast = racers.map((r) => r.driver);
     let { fleet, tags } = this;
-    if (!fleet || !tags || cast.length !== this.cast.length || cast.some((d, i) => d !== this.cast[i])) {
-      const old = [fleet, tags];
+    if (cast.length !== this.cast.length || cast.some((d, i) => d !== this.cast[i])) {
       this.cast = cast;
       this.views = cast.map((d) => new CarView(carModel(d.car.body)));
+    }
+    if (!fleet || !tags || !fleet.dress(cast)) {
+      const old = [fleet, tags];
       this.fleet = fleet = new Fleet(cast);
       this.tags = tags = new NameTags(Math.max(1, cast.length - 1));
       this.scene.add(fleet.group, tags.mesh);
@@ -272,10 +285,10 @@ export class Renderer {
     this.hemi.intensity = 2.7 * (1 - this.tunnel) + this.tunnel * (1.5 + 1.4 * pulse);
   }
 
-  private placeCamera(car: CarState, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): void {
+  private placeCamera(player: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): void {
     this.phaseTime += dt;
-    if (this.phase === 'countdown') this.gridTime += dt;
-    const p = this.cameraPose(car, rivals, showtime, dt);
+    if (this.phase === 'countdown' && this.gridTime !== null) this.gridTime += dt;
+    const p = this.cameraPose(player, rivals, showtime, dt);
     const t = this.time * 60;
     const shake = this.shake + showtime * 0.025;
     this.camera.position.set(
@@ -292,15 +305,15 @@ export class Renderer {
     this.camera.updateMatrixWorld();
   }
 
-  private cameraPose(car: CarState, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): CameraPose {
+  private cameraPose({ car, spec }: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): CameraPose {
     if (this.debug?.lineup) return lineupPose(this.debug, this.track);
     const parked = this.debug?.at != null;
     if (this.phase === 'title' && !parked) return attractPose(this.track, this.phaseTime, car.s);
     if (this.showcase.group.visible) return this.showcase.view(this.camera.aspect);
     // A pause during the countdown must not end the grid view.
-    const onGrid = this.phase === 'countdown' || (this.phase === 'paused' && this.gridTime > 0 && this.gridTime < 3);
-    const chase = this.chase.update(car, showtime, dt, rivals.map((r) => r.car), onGrid && !parked);
-    return onGrid && !parked ? gridPan(this.track, this.gridTime, car.s, chase) : chase;
+    const onGrid = this.phase === 'countdown' || this.pausedOnGrid;
+    const chase = this.chase.update(car, spec.maxSpeed, showtime, dt, rivals.map((r) => r.car), onGrid && !parked);
+    return onGrid && !parked ? gridPan(this.track, this.gridTime ?? 0, car.s, chase) : chase;
   }
 
   private onWallHit(speed: number): void {

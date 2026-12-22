@@ -115,9 +115,9 @@ export class ResultsScreen {
     this.total.set(formatTime(lastResult.totalTime));
     this.best.set(formatTime(lastResult.bestLap));
     this.records.lap.time.set(formatTime(records.bestLap));
-    this.records.lap.driver.set(holder(roster, records.bestLapDriver));
+    this.records.lap.driver.set(holder(roster, records.bestLapDriver, records.bestLapManual));
     this.records.total.time.set(formatTime(records.bestTotal));
-    this.records.total.driver.set(holder(roster, records.bestTotalDriver));
+    this.records.total.driver.set(holder(roster, records.bestTotalDriver, records.bestTotalManual));
     this.callout.set(view.callout ?? '');
     this.callout.el.hidden = view.callout === null;
     this.laps.forEach(({ row, time }, i) => {

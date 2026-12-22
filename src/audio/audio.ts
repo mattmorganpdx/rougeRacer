@@ -55,6 +55,7 @@ export class GameAudio {
 
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
     bus.on('countdown', ({ n }) => this.sting(n > 0 ? 'countdown' : 'go'));
+    for (const moved of ['driverSelected', 'liverySelected'] as const) bus.on(moved, () => this.sting('move'));
     bus.on('raceStart', () => this.rig?.startMusic(this.now() + 0.03));
     bus.on('checkpoint', () => this.sting('checkpoint'));
     bus.on('lap', ({ best, final }) => {

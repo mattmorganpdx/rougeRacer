@@ -1,5 +1,6 @@
-// Plays the built game in headless Chrome, start to finish and in real time (about eight minutes):
-//   title -> select -> race -> results -> retry -> race -> results -> select -> race as a Misfire in a manual -> time up -> title
+// Plays the built game in headless Chrome, start to finish and in real time (about nine minutes):
+//   title -> select -> race as Glim -> results -> retry, abandoned -> title -> select -> race as Rev -> results -> select
+//   -> race as Moxie in a manual -> time up -> title
 // `pnpm e2e [shotDir]`. The driving is recorded by the bots, faster than real time, and replayed step for step, first as key presses and
 // then on a pretend gamepad, so lap times on screen must match the recording. Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
@@ -18,6 +19,7 @@ const { ROSTER } = await vite.ssrLoadModule('/src/race/roster.ts');
 const { trackDefs } = await vite.ssrLoadModule('/src/track/tracks/index.ts');
 const { buildTrack } = await vite.ssrLoadModule('/src/track/build.ts');
 const track = buildTrack(trackDefs[0]);
+const [GLIM, REV] = ['glim', 'rev'].map((id) => ROSTER.find((d) => d.id === id));
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
 const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -33,7 +35,7 @@ async function record() {
     const paths = ['/src/dev/bot.ts', '/src/dev/playtest.ts', '/src/track/tracks/index.ts', '/src/track/build.ts', '/src/race/roster.ts'];
     const [{ PROFILES }, { playtest }, { trackDefs }, { buildTrack }, { findDriver, rivalsOf }] = await Promise.all(paths.map((p) => import(p)));
     const track = buildTrack(trackDefs[0]);
-    return [PROFILES.clean, PROFILES.sloppy].map((profile) => playtest(track, findDriver('glim'), profile, rivalsOf('glim')));
+    return [['glim', PROFILES.clean], ['rev', PROFILES.sloppy]].map(([id, profile]) => playtest(track, findDriver(id), profile, rivalsOf(id)));
   });
   await page.close();
   await vite.close();
@@ -212,12 +214,12 @@ async function choose(driver, press) {
   expect('lit pips', await page.evaluate(() => document.querySelectorAll('.rr-stats .rr-lit').length), Object.values(ROSTER[at].car.ratings).reduce((a, b) => a + b));
 }
 
-async function checkResults(label, run) {
-  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: ROSTER.length }, ROSTER[0]));
+async function checkResults(label, run, driver) {
+  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: ROSTER.length }, driver));
   expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
   const field = await text('.rr-results .rr-field-row[data-band]');
   expect(`${label} cars classified`, field.length, ROSTER.length);
-  expect(`${label} player's row`, (await text('.rr-results .rr-me'))[0], (row) => row === field[run.position - 1] && row.startsWith(`${run.position}GLIM`));
+  expect(`${label} player's row`, (await text('.rr-results .rr-me'))[0], (row) => row === field[run.position - 1] && row.startsWith(`${run.position}${driver.name.toUpperCase()}`));
   if (run.position > 1) expect(`${label} place`, (await text('.rr-results .rr-tagline'))[0], (s) => s.includes(`${ordinal(run.position).toUpperCase()} OF ${ROSTER.length}`));
   const laps = await text('.rr-results .rr-lap-row .rr-time');
   expect(`${label} laps`, laps.join(' '), track.def.laps === run.laps.length ? run.laps.map(formatTime).join(' ') : (s) => run.laps.every((t) => s.includes(formatTime(t))));
@@ -293,25 +295,39 @@ const took = await page.evaluate((s) => ({ seconds: (performance.now() - s.t) / 
 console.log(`      ${(took.frames / took.seconds).toFixed(0)} fps, race took ${took.seconds.toFixed(0)}s of real time for ${clean.total.toFixed(0)}s of racing`);
 await page.waitForTimeout(900);
 await shot('10-results');
-await checkResults('race 1', clean);
+await checkResults('race 1', clean, GLIM);
 const earned = (run) => (run.position === 1 ? ['tour', 'encore'] : ['tour']);
 expect('liveries earned', await prizes(), earned(clean).map((id) => nameOf('Glim', id)).join(', '));
 await page.waitForTimeout(3000);
 await shot('10-results-unlock');
-const best = ROSTER[0].liveries.find((l) => l.id === earned(clean).at(-1)).name;
+const best = GLIM.liveries.find((l) => l.id === earned(clean).at(-1)).name;
 await until((name) => window.__e2e.captions.some((c) => c.phase === 'results' && c.text.includes(name)), best, 30);
 expect('the MCs bring up the livery', (await page.evaluate(() => window.__e2e.captions)).at(-1).text, (s) => s.includes(best));
 expect('sound is running', await page.evaluate(() => window.__e2e.audio.state()), 'running');
 expect('loudest sample', await page.evaluate(() => window.__e2e.audio.peak), (v) => v > 0.2 && v < 0.99);
 expect('chorus layer came in', await page.evaluate(() => window.__e2e.audio.chorus), (n) => n > 0);
 
-console.log('\nRace 2: sloppy, gamepad, retried from the results with Y');
-await drive(sloppy.keys, 'pad');
+console.log('\nA retry from the results with Y, abandoned');
+await drive([], 'pad');
 await tap(3);
 await reach('countdown');
 expect('HUD starts clean', await page.evaluate(() => document.querySelectorAll('.rr-hud .rr-flash').length), 0);
 await page.waitForTimeout(300);
 await shot('11-retry-grid');
+await reach('racing');
+await tap(9);
+await reach('paused');
+await rest(0.5);
+await tap(8);
+await reach('title');
+await rest(0.5);
+
+console.log('\nRace 2: sloppy, as Rev, gamepad');
+await tap(0);
+await reach('select');
+await choose('REV', () => tap(15));
+await drive(sloppy.keys, 'pad');
+await tap(0);
 await reach('racing');
 // The wheel keeps turning towards a held key while paused, so to stay on the recording pause where the keys are settled.
 const settled = sloppy.keys.findIndex((k, i) => i > 600 && sloppy.keys.slice(i - 20, i + 20).every((other) => other === k));
@@ -332,13 +348,13 @@ if (low) {
 await reach('results', RACE_TIMEOUT);
 await rest(1.2);
 await shot('15-results-sloppy');
-await checkResults('race 2', sloppy);
-expect('nothing earned twice', await prizes(), earned(sloppy).filter((id) => !earned(clean).includes(id)).map((id) => nameOf('Glim', id)).join(', '));
+await checkResults('race 2', sloppy, REV);
+expect('liveries earned', await prizes(), earned(sloppy).map((id) => nameOf('Rev', id)).join(', '));
 await tap(0);
 await reach('select');
-expect('livery until asked', await livery(), nameOf('Glim', 'house'));
-expect('liveries still locked', await padlocks(), 2 - earned(clean).length);
-await dress(() => tap(13), 'Glim', 'tour');
+expect('livery until asked', await livery(), nameOf('Rev', 'house'));
+expect('liveries still locked', await padlocks(), 2 - earned(sloppy).length);
+await dress(() => tap(13), 'Rev', 'tour');
 await page.waitForTimeout(1500);
 await shot('15-select-livery');
 
@@ -396,8 +412,10 @@ await reach('select');
 expect('pick remembered on the next visit', await picked(), 'MOXIE');
 expect('transmission remembered', await transmission(), 'MANUAL');
 expect('a locked livery is not kept', await livery(), nameOf('Moxie', 'house'));
+await choose('REV', () => page.keyboard.press('ArrowRight'));
+expect('livery remembered', await livery(), nameOf('Rev', 'tour'));
 await choose('GLIM', () => page.keyboard.press('ArrowRight'));
-expect('livery remembered', await livery(), nameOf('Glim', 'tour'));
+expect('liveries earned remembered', await padlocks(), 2 - earned(clean).length);
 
 await browser.close();
 await server.close();

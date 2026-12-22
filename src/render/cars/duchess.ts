@@ -37,7 +37,7 @@ export const duchess = modelOf({
     glint(g, CABIN[0], CABIN[1]);
     for (const s of SIDES) {
       const [inner, outer] = s > 0 ? [0.8, 0.94] : [-0.94, -0.8];
-      plate(g, [[-0.7, 0.76], [-2.42, 0.56], [-2.54, 1.42], [-2.3, 1.36]], inner, outer, wing, s * 0.15);
+      plate(g, [[-0.7, 0.76], [-2.42, 0.56], [-2.54, 1.42], [-2.3, 1.36]], inner, outer, wing, s * 0.2);
     }
     bonnetMark(g, band, paint, [2.0, 0.835], [1.2, 0.85], 0.33);
     roundLamps(g, [0.42, 0.68], 0.66, 2.39, 0.1);

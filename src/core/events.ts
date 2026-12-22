@@ -30,7 +30,7 @@ export interface GameEvents {
    * it. A `locked` one is only being tried on: they will race in the last one they chose that is theirs.
    */
   liverySelected: { driver: string; livery: LiveryId; locked: boolean };
-  /** n = 3, 2, 1, then 0 for GO. */
+  /** n = 3, 2, 1, then 0 for GO. From the select screen the 3 comes `TITLE_CARD` seconds into the `countdown` phase, otherwise at once. */
   countdown: { n: number };
   raceStart: Record<string, never>;
   /**

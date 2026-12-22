@@ -66,8 +66,10 @@ export interface CarSpec {
 
   /** Relative to the Comet's 1. Only matters in contact with other cars: heavier gives way less. */
   mass: number;
-  /** Metres from centre to side, for contact with walls and other cars. */
+  /** Metres from centre to side, for contact with walls and other cars. The same as the drawn body's. */
   halfWidth: number;
+  /** Metres from centre to bumper, for contact with other cars. Walls take no notice of it. The same as the drawn body's. */
+  halfLength: number;
   /** Fraction of the into-the-wall speed that is bounced back. */
   wallBounce: number;
   /** m/s of along-the-wall speed lost per m/s of into-the-wall speed in a hit. */
