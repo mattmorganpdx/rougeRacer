@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_BINDINGS, PAD } from '../core/bindings';
 import type { RaceResult } from '../race/race';
+import { CAPS } from './dom';
 import { clockParts, formatTime, NO_TIME, speedKmh } from './format';
 import { glamMode, resultsView } from './view';
 
@@ -76,5 +78,15 @@ describe('resultsView', () => {
       3,
     );
     expect(view.laps.some((l) => l.best)).toBe(false);
+  });
+});
+
+describe('key caps', () => {
+  const KEY: Record<string, string> = { '↑': 'ArrowUp', '↓': 'ArrowDown', SPACE: 'Space', ENTER: 'Enter', ESC: 'Escape', BKSP: 'Backspace', R: 'KeyR' };
+
+  it.each(['throttle', 'brake', 'showtime', 'confirm', 'pause', 'back', 'retry'] as const)('%s is labelled as it is bound', (action) => {
+    const { keys, pad } = CAPS[action];
+    for (const key of keys) expect(DEFAULT_BINDINGS[action].keys).toContain(KEY[key]);
+    for (const button of pad) expect(DEFAULT_BINDINGS[action].pad).toContain(PAD[button as keyof typeof PAD]);
   });
 });

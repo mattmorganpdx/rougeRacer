@@ -112,20 +112,21 @@ export class Race {
   private completeLap(): void {
     const st = this.state;
     const lapTime = st.elapsed - this.lapStart;
-    const best = this.records.submitLap(lapTime);
+    const standing = this.records.current.bestLap;
+    const record = this.records.submitLap(lapTime);
     const final = st.lap >= st.laps;
     const bestLap = Math.min(st.bestLap ?? Infinity, lapTime);
-    this.lapRecord ||= best;
+    this.lapRecord ||= record;
     st.bestLap = bestLap;
     st.lapTimes = [...st.lapTimes, lapTime];
     st.finished = final;
-    this.bus.emit('lap', { lap: st.lap, lapTime, best, final });
+    this.bus.emit('lap', { lap: st.lap, lapTime, best: record && standing !== null, final });
 
     if (final) {
       st.clock = Math.max(0, st.clock);
-      const record = this.records.submitTotal(st.elapsed);
-      this.result = this.buildResult('finish', record);
-      this.bus.emit('raceFinish', { totalTime: st.elapsed, bestLap, record });
+      const totalRecord = this.records.submitTotal(st.elapsed);
+      this.result = this.buildResult('finish', totalRecord);
+      this.bus.emit('raceFinish', { totalTime: st.elapsed, bestLap, record: totalRecord });
     } else {
       this.lapStart = st.elapsed;
       st.lapTime = 0;

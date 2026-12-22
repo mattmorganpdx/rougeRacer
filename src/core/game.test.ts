@@ -39,7 +39,7 @@ function setup() {
   const run = (seconds: number, input = idle) => {
     for (let i = 0; i < Math.round(seconds / DT); i++) game.update(DT, input);
   };
-  return { game, log, inputs, run };
+  return { game, bus, log, inputs, run };
 }
 
 const START = ['title>countdown', 'count 3', 'count 2', 'count 1', 'count 0', 'countdown>racing', 'raceStart'];
@@ -169,6 +169,49 @@ describe('Game', () => {
     run(1);
     game.confirm();
     expect(game.phase).toBe('title');
+  });
+
+  it('takes Retry and Back from the menus, but not from a fumbled Pause', () => {
+    const { game, run } = setup();
+    game.start();
+    run(4, go);
+    game.retry();
+    game.back();
+    expect(game.phase).toBe('racing');
+    game.togglePause();
+    game.back();
+    game.retry();
+    expect(game.phase).toBe('paused');
+    run(0.4);
+    game.retry();
+    expect(game.phase).toBe('countdown');
+    game.togglePause();
+    run(0.4);
+    game.back();
+    expect(game.phase).toBe('title');
+  });
+
+  it('announces each new grid, before the phase it leads to', () => {
+    const { game, bus, log, run } = setup();
+    bus.on('gridReset', () => log.push('gridReset'));
+    game.start();
+    expect(log.slice(0, 2)).toEqual(['gridReset', 'title>countdown']);
+    run(4, go);
+    game.togglePause();
+    game.togglePause();
+    expect(log.filter((l) => l === 'gridReset')).toHaveLength(1);
+  });
+
+  it('ends a drift and Showtime with the race, and announces nothing from the rollout', () => {
+    const { game, bus, log, run } = setup();
+    bus.on('driftEnd', () => log.push('driftEnd'));
+    game.start();
+    run(4, go);
+    Object.assign(game.car, { drifting: true, driftTime: 1, showtime: 2 });
+    game.race.clock = 0;
+    run(DT);
+    expect(log.slice(-4)).toEqual(['timeUp', 'driftEnd', 'showtimeEnd', 'racing>results']);
+    expect(game.car).toMatchObject({ drifting: false, showtime: 0 });
   });
 
   it('ends Showtime when a boosting car is discarded', () => {

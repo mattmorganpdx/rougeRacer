@@ -1,6 +1,6 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
-import { el, prompt, Readout } from './dom';
+import { CAPS, el, prompt, Readout } from './dom';
 import { formatTime } from './format';
 import { resultsView } from './view';
 
@@ -39,8 +39,8 @@ export class ResultsScreen {
     this.callout = new Readout('rr-callout', board);
 
     const prompts = el('rr-prompts', this.screen);
-    prompt(prompts, null, 'RETRY', onRetry);
-    prompt(prompts, 'ENTER', 'TITLE', onTitle);
+    prompt(prompts, CAPS.retry, 'RETRY', onRetry);
+    prompt(prompts, CAPS.confirm, 'TITLE', onTitle);
 
     bus.on('phase', ({ phase }) => {
       if (phase === 'results') this.fill(game);

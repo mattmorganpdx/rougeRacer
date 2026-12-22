@@ -9,6 +9,8 @@ import type { StingerName } from './stingers';
 
 const PUMP_MS = 30;
 const WALL_HIT_GAP = 0.12;
+/** How long a browser may take to start the sound after a gesture. */
+const WAKE_MS = 300;
 
 /** Connects the game to the sound graph: browser gestures, events in, and the per-frame car state. */
 export class GameAudio {
@@ -24,10 +26,12 @@ export class GameAudio {
   private lastSpeed = 0;
   private lastTime = 0;
   private lastWallHit = -1;
+  private gestureAt = -Infinity;
+  private hasRun = false;
 
   constructor(bus: EventBus) {
     // Browsers only allow sound after a gesture, and may take it away again, so keep listening.
-    for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, () => this.wake(), true);
+    for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, () => this.wake(true), true);
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.setMuted(!this.settings.muted);
     });
@@ -51,7 +55,7 @@ export class GameAudio {
     bus.on('raceFinish', ({ record }) => this.sting(record ? 'record' : 'finish'));
     bus.on('wallHit', ({ speed }) => {
       const now = this.now();
-      if (now - this.lastWallHit < WALL_HIT_GAP) return;
+      if (!this.listening || now - this.lastWallHit < WALL_HIT_GAP) return;
       this.lastWallHit = now;
       this.rig?.wallHit(now, speed);
     });
@@ -111,15 +115,31 @@ export class GameAudio {
     return this.ctx?.currentTime ?? 0;
   }
 
-  private wake(): void {
+  /** Whether the browser has allowed sound yet. */
+  get unlocked(): boolean {
+    return this.ctx?.state === 'running' || this.hasRun;
+  }
+
+  /**
+   * Ask the browser for sound. It only says yes after a gesture it recognises. A key or click always is; a gamepad
+   * button is not one everywhere, so call this on pad presses too but expect to be refused.
+   */
+  wake(gesture = false): void {
+    if (gesture) this.gestureAt = performance.now();
     if (!this.ctx) {
-      this.ctx = new AudioContext();
-      this.rig = new AudioRig(this.ctx);
+      const ctx = (this.ctx = new AudioContext());
+      ctx.addEventListener('statechange', () => (this.hasRun ||= ctx.state === 'running'));
+      this.rig = new AudioRig(ctx);
       this.rig.setMaster(0, this.masterLevel());
       if (this.phase !== 'countdown') this.rig.startMusic(0.1);
       setInterval(() => this.rig?.pump(this.now()), PUMP_MS);
     }
     if (this.ctx.state !== 'running') void this.ctx.resume();
+  }
+
+  /** Cues sent to a stopped clock would all sound at once when it starts, so allow only those the unlocking press set off. */
+  private get listening(): boolean {
+    return this.ctx?.state === 'running' || performance.now() - this.gestureAt < WAKE_MS;
   }
 
   private onPhase(phase: GamePhase, previous: GamePhase): void {
@@ -133,7 +153,7 @@ export class GameAudio {
   }
 
   private sting(name: StingerName): void {
-    this.rig?.sting(this.now(), name);
+    if (this.listening) this.rig?.sting(this.now(), name);
   }
 
   private masterLevel(): number {

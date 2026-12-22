@@ -175,6 +175,20 @@ describe('drift', () => {
     expect(Math.abs(car.driftAngle)).toBeLessThan(0.02);
   });
 
+  it('comes out where the car was going, not where it was pointing', () => {
+    const car = carAt(open, 50);
+    enterDrift(car, 1, open);
+    drive(car, 1, press({ throttle: 1, steer: 1 }), open);
+    const angle = car.driftAngle;
+    const course = () => Math.atan2(car.vx, car.vz);
+    const before = course();
+    drive(car, 1.5, press({ throttle: 1 }), open);
+    const swing = Math.abs(Math.atan2(Math.sin(course() - before), Math.cos(course() - before)));
+    expect(angle).toBeGreaterThan(0.5);
+    // Includes what the path keeps turning while the wheel unwinds.
+    expect(swing).toBeLessThan(angle * 0.75);
+  });
+
   it('counter-steering reduces the angle', () => {
     const car = carAt(open, 50);
     enterDrift(car, 1, open);
@@ -195,6 +209,17 @@ describe('Glam and Showtime', () => {
     drive(car, 15, press({ throttle: 1, steer: 1 }), open, bus);
     expect(car.glam).toBe(1);
     expect(log.filter((e) => e === 'glamFull')).toHaveLength(1);
+  });
+
+  it('banks a full meter: a wall hit no longer takes any', () => {
+    const bus = new EventBus();
+    const log = record(bus);
+    const car = carAt(straight, 50);
+    car.glam = 1;
+    car.heading -= 0.5;
+    drive(car, 1, press({ throttle: 1 }), straight, bus);
+    expect(log).toContain('wallHit');
+    expect(car.glam).toBe(1);
   });
 
   it('does not fire on a part-full meter', () => {
@@ -251,6 +276,13 @@ describe('walls', () => {
     expect(ground(car)).toBeGreaterThan(8);
   });
 
+  it('leaning on a wall at full lock costs speed without grinding to a crawl', () => {
+    const car = carAt(straight, 50);
+    drive(car, 5, press({ throttle: 1, steer: 1 }), straight);
+    expect(ground(car)).toBeGreaterThan(comet.maxSpeed * 0.5);
+    expect(ground(car)).toBeLessThan(comet.maxSpeed * 0.8);
+  });
+
   it('recovers quickly from a fast, steep hit', () => {
     const car = carAt(straight, 45);
     car.heading -= 1.2;
@@ -258,7 +290,7 @@ describe('walls', () => {
     car.vz = Math.cos(car.heading) * 45;
     drive(car, 2.5, press({ throttle: 1 }), straight);
     expect(car.progress).toBeGreaterThan(15);
-    expect(car.speed).toBeGreaterThan(18);
+    expect(car.speed).toBeGreaterThan(16);
   });
 
   it('never escapes or overspeeds over ten minutes of random input', () => {

@@ -113,7 +113,7 @@ Arcade, not sim. Automatic gearbox in MLP.
   back on the throttle** → rear steps out. During a drift the car rotates
   faster than it changes direction, loses very little speed, and can be
   steered and counter-steered. Straightening the wheel or running out of angle
-  ends it; the car snaps back in line with a small exit kick.
+  ends it; the nose snaps back to the direction of travel with a small exit kick.
 - **Walls**: scrub speed and bounce you back; no spin-outs, no damage. The
   punishment is lost time, never lost control.
 - **Off-line penalty**: none in MLP (track is walled).
@@ -121,7 +121,7 @@ Arcade, not sim. Automatic gearbox in MLP.
 ### 3.3 Glam Meter & Showtime
 
 - Drifting fills the Glam Meter (faster at higher slip angle and speed).
-  Wall hits drain a chunk.
+  Wall hits drain a chunk, until it is full: a full meter is banked.
 - Full meter → press **Showtime**: ~3 s of boosted top speed and acceleration,
   SYNTHIA floods the track with holographic stars, music lifts into its chorus
   layer, Rex loses his mind.
@@ -138,6 +138,8 @@ Arcade, not sim. Automatic gearbox in MLP.
 | Pause | Esc / P | Start |
 | Confirm (menus) | Enter / Space | A |
 | Back (menus) | Backspace | View |
+| Retry (results, pause) | R | Y |
+| Sound on/off | M | — |
 
 Touch controls are post-MLP.
 

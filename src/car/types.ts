@@ -39,6 +39,8 @@ export interface CarSpec {
   driftGrip: number;
   /** Replaces `gripKeep` while drifting. */
   driftKeep: number;
+  /** How fast the nose swings back into line once the wheel is released, 1/s. Higher = straighter exits. */
+  driftAlign: number;
   /** Hard limit on the slide angle, radians. The car cannot spin past it. */
   driftMaxAngle: number;
   /** The drift ends when the slide angle falls below this, radians. */
@@ -48,7 +50,7 @@ export interface CarSpec {
 
   /** Glam per second at driftMaxAngle and maxSpeed. */
   glamRate: number;
-  /** Glam lost per wall hit. */
+  /** Glam lost per wall hit, unless the meter is full. */
   glamWallLoss: number;
   /** Seconds of boost from a full meter. */
   showtimeDuration: number;
@@ -61,8 +63,10 @@ export interface CarSpec {
   halfWidth: number;
   /** Fraction of the into-the-wall speed that is bounced back. */
   wallBounce: number;
-  /** m/s of along-the-wall speed lost per m/s of into-the-wall speed. */
+  /** m/s of along-the-wall speed lost per m/s of into-the-wall speed in a hit. */
   wallScrub: number;
+  /** The same for leaning on a wall, which happens afresh every step. */
+  wallDrag: number;
   /** How fast a nose pointing into a wall is turned along it, 1/s. */
   wallAlign: number;
 }

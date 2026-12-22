@@ -1,4 +1,5 @@
 import type { EventBus } from '../core/events';
+import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
 import type { CarInput, CarSpec, CarState } from './types';
 
@@ -8,7 +9,7 @@ const STEER_SMOOTHING = 10;
 const PEDAL_ON = 0.3;
 /** Steering beyond this can start a drift. */
 const DRIFT_STEER = 0.4;
-/** Steering below this counts as straightening up and lets the tyres bite. */
+/** Steering below this counts as straightening up. */
 const STRAIGHT_STEER = 0.25;
 /** Seconds the rear takes to step out: the kick fades over it and the drift cannot end for lack of angle. */
 const DRIFT_ENTRY_TIME = 0.35;
@@ -135,6 +136,10 @@ function updateHeading(car: CarState, spec: CarSpec, dt: number): void {
     // Approaching the limit fades out yaw that would push past it, so the car can never spin.
     const angle = car.driftAngle * Math.sign(yaw);
     car.heading -= yaw * clamp((spec.driftMaxAngle - angle) / 0.15, 0, 1) * dt;
+    // Let go of the wheel and the nose comes back to the path. The path must not swing out to the nose, or
+    // every exit would hook a slide's worth further into the corner.
+    const letGo = 1 - Math.min(1, Math.abs(car.steer) / STRAIGHT_STEER);
+    car.heading += car.driftAngle * spec.driftAlign * letGo * dt;
     return;
   }
   const speed = Math.abs(car.speed);
@@ -154,8 +159,7 @@ function updateVelocity(car: CarState, input: CarInput, spec: CarSpec, dt: numbe
   let grip = spec.grip;
   let keep = spec.gripKeep;
   if (car.drifting) {
-    const holding = clamp(Math.abs(car.steer) / STRAIGHT_STEER, 0, 1);
-    grip += (spec.driftGrip * (2 - input.throttle) - grip) * holding;
+    grip = spec.driftGrip * (2 - input.throttle);
     keep = spec.driftKeep;
   }
   const slideAfter = slide * Math.exp(-grip * dt);
@@ -207,7 +211,7 @@ function collideWalls(car: CarState, spec: CarSpec, track: Track, dt: number, bu
   car.progress += ds;
   car.s = p.s;
   car.lateral = p.lateral;
-  car.y = p.sample.pos.y;
+  car.y = surfaceY(p.sample, p.lateral);
 }
 
 /** Bounce and scrub off a wall whose outward normal is (nx, nz). */
@@ -217,14 +221,16 @@ function hitWall(car: CarState, spec: CarSpec, nx: number, nz: number, bus?: Eve
   const tx = car.vx - nx * into;
   const tz = car.vz - nz * into;
   const along = Math.hypot(tx, tz);
-  const scrub = along > 0 ? Math.max(0, 1 - (spec.wallScrub * into) / along) : 0;
+  const friction = into > WALL_HIT_SPEED ? spec.wallScrub : spec.wallDrag;
+  const scrub = along > 0 ? Math.max(0, 1 - (friction * into) / along) : 0;
   car.vx = tx * scrub - nx * into * spec.wallBounce;
   car.vz = tz * scrub - nz * into * spec.wallBounce;
 
   if (into > WALL_HIT_SPEED && car.wallCooldown === 0) {
     car.wallCooldown = WALL_HIT_COOLDOWN;
     if (car.drifting) endDrift(car, spec, false, bus);
-    if (car.showtime === 0) addGlam(car, -spec.glamWallLoss, bus);
+    // A full meter is banked: losing Showtime between earning it and reaching for the button feels like a bug.
+    if (car.showtime === 0 && car.glam < 1) addGlam(car, -spec.glamWallLoss, bus);
     bus?.emit('wallHit', { speed: into });
   }
 }

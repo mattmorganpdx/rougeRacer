@@ -28,13 +28,17 @@ const input = new Input();
 const track = buildTrack(neonBoardwalk);
 const game = new Game({ track, spec: comet, bus, store: browserStore() });
 const renderer = new Renderer(canvas, track, bus);
-const ui = new GameUi(bus, uiRoot, game);
 const audio = new GameAudio(bus);
-const mc = new McDirector(bus, uiRoot);
+audio.setTrack(track);
+const ui = new GameUi(bus, uiRoot, game, audio);
+const mc = new McDirector(bus, uiRoot, { laps: track.def.laps });
 
-// For CSS and scripts/shot.mjs.
+// For CSS, scripts/shot.mjs and scripts/e2e.mjs.
 uiRoot.dataset.phase = game.phase;
 bus.on('phase', ({ phase }) => (uiRoot.dataset.phase = phase));
+
+// Keys released in another window are never reported, so the car would drive on without its driver.
+window.addEventListener('blur', () => game.pause());
 
 /** From the latest step: `input.read` consumes presses, so rendering must not call it. */
 let brake = 0;
@@ -44,14 +48,18 @@ startLoop(
     const { car, pressed } = input.read(dt);
     if (pressed.confirm) game.confirm();
     if (pressed.pause) game.togglePause();
-    if (pressed.back) game.quit();
+    if (pressed.retry) game.retry();
+    if (pressed.back) game.back();
+    // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
+    if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
     game.update(dt, car);
     brake = car.brake;
+    audio.setThrottle(car.throttle);
     if (game.phase !== 'paused') mc.update(dt);
   },
   () => {
     renderer.render(game.car, { brake });
-    ui.update();
+    ui.update(input.device);
     audio.update(game.car);
   },
 );

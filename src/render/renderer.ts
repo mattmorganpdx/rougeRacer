@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { CarInput, CarState } from '../car/types';
-import type { EventBus } from '../core/events';
+import type { EventBus, GamePhase } from '../core/events';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
-import { ChaseCamera, slipAngle } from './chase-camera';
+import { attractPose } from './attract-camera';
+import { ChaseCamera, slipAngle, TOP_SPEED } from './chase-camera';
 import { Comet } from './comet';
 import { applyDebugView, readDebugView, type DebugView } from './debug';
 import { TrackField } from './field';
@@ -18,7 +19,6 @@ import { FOG_FAR, FOG_NEAR, Sea, Sky } from './sky';
 
 const INTERNAL_HEIGHT = 270;
 const SECTORS = 14;
-const TOP_SPEED = 62;
 /** Drawn size of the car, for keeping it out of the walls. */
 const HALF_LENGTH = 2.1;
 const HALF_WIDTH = 0.95;
@@ -49,7 +49,9 @@ export class Renderer {
 
   private time = 0;
   private lastFrame: number | null = null;
-  private paused = false;
+  private phase: GamePhase = 'title';
+  /** Seconds since the title screen came up. */
+  private titleTime = 0;
   private boosting = false;
   /** 0..1, eased towards whether Showtime is on. */
   private showtime = 0;
@@ -61,17 +63,16 @@ export class Renderer {
   private dive = 0;
   private internalHeight = INTERNAL_HEIGHT;
 
-  /** With a `bus`, wall hits shake the camera, checkpoint gates flare, and effects hold still while paused. */
   constructor(
     private canvas: HTMLCanvasElement,
     private track: Track,
-    bus?: EventBus,
+    bus: EventBus,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;
-    this.debug = readDebugView(window.location.search);
+    this.debug = import.meta.env.DEV ? readDebugView(window.location.search) : null;
 
     const field = (this.field = new TrackField(track));
     this.chase = new ChaseCamera(track);
@@ -119,9 +120,13 @@ export class Renderer {
     );
     if (this.wheel) this.scene.add(this.wheel.group);
 
-    bus?.on('phase', ({ phase }) => (this.paused = phase === 'paused'));
-    bus?.on('checkpoint', ({ index }) => this.gates[index]?.hit());
-    bus?.on('wallHit', ({ speed }) => this.onWallHit(speed));
+    bus.on('phase', ({ phase }) => {
+      this.phase = phase;
+      this.titleTime = 0;
+    });
+    bus.on('gridReset', () => this.reset());
+    bus.on('checkpoint', ({ index }) => this.gates[index]?.hit());
+    bus.on('wallHit', ({ speed }) => this.onWallHit(speed));
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -144,11 +149,20 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
   }
 
+  /** The car is about to jump back to the grid: leave the last race's effects behind and cut the camera. */
+  private reset(): void {
+    this.chase.snap();
+    this.particles.clear();
+    this.overlay.clear();
+    this.boosting = false;
+    this.showtime = this.shake = this.lean = this.dive = this.lastSpeed = 0;
+  }
+
   private frameTime(): number {
     const now = performance.now();
     const dt = this.lastFrame === null ? 0 : Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    return this.paused ? 0 : dt;
+    return this.phase === 'paused' ? 0 : dt;
   }
 
   /** Draw one frame. `input.brake` lights the brake lamps. */
@@ -232,7 +246,9 @@ export class Renderer {
   }
 
   private placeCamera(car: CarState, dt: number): void {
-    const p = this.chase.update(car, this.showtime, dt);
+    this.titleTime += dt;
+    const attract = this.phase === 'title' && this.debug?.at == null;
+    const p = attract ? attractPose(this.track, this.titleTime) : this.chase.update(car, this.showtime, dt);
     const t = this.time * 60;
     const shake = this.shake + this.showtime * 0.025;
     this.camera.position.set(

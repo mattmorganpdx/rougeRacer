@@ -2,7 +2,7 @@ import type { CarState } from '../car/types';
 import type { Track } from '../track/types';
 
 /**
- * URL switches for looking at the renderer without driving there, e.g. for `pnpm shot`:
+ * URL switches for looking at the renderer without driving there, e.g. for `pnpm shot`. Dev server only:
  *   ?view=0.35          park the drawn car at that fraction of the lap
  *   ?fx=drift|showtime|brake|hit  fake that state on the drawn car
  * They only change what is drawn; the simulation never sees them.

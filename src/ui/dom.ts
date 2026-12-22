@@ -41,10 +41,34 @@ export function button(className: string, parent: HTMLElement, onClick: () => vo
   return node;
 }
 
-/** `[KEY] label`; the key cap is left out when there is no key for the action. */
-export function prompt(parent: HTMLElement, key: string | null, label: string, onClick: () => void): HTMLButtonElement {
+/** What to print on the key and on the pad button for an action. Must match `DEFAULT_BINDINGS`. */
+export interface Caps {
+  keys: string[];
+  /** Left out when the pad has no button for it. */
+  pad?: string[];
+}
+
+export const CAPS = {
+  steer: { keys: ['←', '→'], pad: ['STICK'] },
+  throttle: { keys: ['↑'], pad: ['RT'] },
+  brake: { keys: ['↓'], pad: ['LT'] },
+  showtime: { keys: ['SPACE'], pad: ['B'] },
+  confirm: { keys: ['ENTER'], pad: ['A'] },
+  pause: { keys: ['ESC'], pad: ['START'] },
+  back: { keys: ['BKSP'], pad: ['VIEW'] },
+  retry: { keys: ['R'], pad: ['Y'] },
+  mute: { keys: ['M'] },
+} satisfies Record<string, Caps>;
+
+/** Both sets of caps; CSS shows the one for the device last used, from `data-device` on the root. */
+export function keyCaps(parent: HTMLElement, { keys, pad = [] }: Caps): void {
+  for (const key of keys) el('rr-key rr-for-keyboard', parent, key);
+  for (const key of pad) el('rr-key rr-for-pad', parent, key);
+}
+
+/** `[KEY] label` */
+export function prompt(parent: HTMLElement, caps: Caps, label: string, onClick: () => void): Readout {
   const node = button('rr-prompt', parent, onClick);
-  if (key) el('rr-key', node, key);
-  el('rr-prompt-label', node, label);
-  return node;
+  keyCaps(node, caps);
+  return new Readout('rr-prompt-label', node, label);
 }

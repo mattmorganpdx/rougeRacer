@@ -1,0 +1,283 @@
+// Plays the built game in headless Chrome, start to finish and in real time (about eight minutes):
+//   title -> race -> results -> retry -> race -> results -> title -> race -> time up -> title
+// `pnpm e2e [shotDir]`. The driving is recorded in Node by the bots and replayed step for step, first as key presses and
+// then on a pretend gamepad, so lap times on screen must match the recording. Fails on any page error or surprise.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { createServer, preview } from 'vite';
+
+const shotDir = process.argv[2] ?? 'shots';
+mkdirSync(shotDir, { recursive: true });
+
+const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
+const load = (path) => vite.ssrLoadModule(path);
+const { PROFILES } = await load('/src/dev/bot.ts');
+const { playtest } = await load('/src/dev/playtest.ts');
+const { trackDefs } = await load('/src/track/tracks/index.ts');
+const { buildTrack } = await load('/src/track/build.ts');
+const { comet } = await load('/src/car/specs.ts');
+const { formatTime } = await load('/src/ui/format.ts');
+await vite.close();
+const track = buildTrack(trackDefs[0]);
+const clean = playtest(track, comet, PROFILES.clean);
+const sloppy = playtest(track, comet, PROFILES.sloppy);
+
+const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
+const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const problems = [];
+/** Software rendering grumbles. */
+const EXPECTED = /GPU stall|GL Driver/;
+
+async function openGame({ soundNeedsKey = false } = {}) {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  page.on('pageerror', (e) => problems.push(`page error: ${e}`));
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !EXPECTED.test(m.text()) && problems.push(`console: ${m.text()}`));
+
+  await page.addInitScript(() => {
+    const CODES = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
+    const BUTTONS = [14, 15, 7, 6, 1];
+    const phase = () => document.getElementById('ui')?.dataset.phase;
+    const e2e = (window.__e2e = {
+      /** Keys to hold on each step of the race, and how. */
+      drive: { keys: [], device: 'keyboard' },
+      step: 0,
+      /** Simulation steps since the page loaded, in any phase. */
+      polls: 0,
+      /** Pad buttons to tap on the next step. */
+      taps: [],
+      captions: [],
+      frames: 0,
+      worstFrame: 0,
+      audio: { state: () => 'none', peak: 0, chorus: 0 },
+    });
+
+    // The game polls pads exactly once per simulation step, which makes this the place to press buttons in step with it.
+    let held = 0;
+    let last = '';
+    navigator.getGamepads = () => {
+      e2e.polls++;
+      const now = phase();
+      if (now === 'racing' && last === 'countdown') e2e.step = 0;
+      last = now;
+      const taps = e2e.taps.splice(0);
+      // Pausing takes effect before that step's physics, and resuming does too.
+      const pause = taps.includes(9);
+      const driving = now === 'racing' ? !pause : now === 'paused' && pause;
+      const bits = driving ? (e2e.drive.keys[e2e.step++] ?? 0) : now === 'racing' || now === 'paused' ? held : 0;
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ value: taps.includes(i) ? 1 : 0, pressed: taps.includes(i) }));
+      const keyboard = e2e.drive.device === 'keyboard';
+      for (let i = 0; i < CODES.length; i++) {
+        const on = (bits >> i) & 1;
+        if (keyboard && on !== ((held >> i) & 1)) window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: CODES[i] }));
+        if (!keyboard && on) buttons[BUTTONS[i]] = { value: 1, pressed: true };
+      }
+      held = bits;
+      return keyboard ? [] : [{ mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
+    };
+
+    let previous = 0;
+    const count = (t) => {
+      e2e.frames++;
+      if (previous) e2e.worstFrame = Math.max(e2e.worstFrame, t - previous);
+      previous = t;
+      requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
+
+    document.addEventListener('DOMContentLoaded', () => {
+      new MutationObserver(() => {
+        const text = document.querySelector('.mc-live')?.textContent;
+        if (text && e2e.captions.at(-1)?.text !== text) e2e.captions.push({ phase: phase(), step: e2e.step, text });
+      }).observe(document.getElementById('ui'), { subtree: true, childList: true, characterData: true });
+    });
+
+    // Listen to what reaches the speakers.
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to === this.context.destination) {
+        const meter = this.context.createAnalyser();
+        meter.fftSize = 32768;
+        const samples = new Float32Array(meter.fftSize);
+        connect.call(this, meter);
+        e2e.audio.state = () => this.context.state;
+        setInterval(() => {
+          meter.getFloatTimeDomainData(samples);
+          for (const v of samples) e2e.audio.peak = Math.max(e2e.audio.peak, Math.abs(v));
+        }, 600);
+      }
+      return connect.call(this, to, ...rest);
+    };
+    const target = AudioParam.prototype.setTargetAtTime;
+    AudioParam.prototype.setTargetAtTime = function (value, at, constant) {
+      // Only the chorus layer coming in uses this time constant.
+      if (value === 1 && constant === 0.015) e2e.audio.chorus++;
+      return target.call(this, value, at, constant);
+    };
+  });
+  if (soundNeedsKey) {
+    // Playwright's own calls count as user gestures, so a browser that refuses sound has to be acted out.
+    await page.addInitScript(() => {
+      let allowed = false;
+      window.addEventListener('keydown', () => (allowed = true), true);
+      window.AudioContext = class extends AudioContext {
+        get state() {
+          return allowed ? super.state : 'suspended';
+        }
+        resume() {
+          return allowed ? super.resume() : new Promise(() => {});
+        }
+      };
+    });
+  }
+  await page.goto(server.resolvedUrls.local[0]);
+  return page;
+}
+let page = await openGame({ soundNeedsKey: true });
+
+const expect = (what, actual, wanted) => {
+  const ok = typeof wanted === 'function' ? wanted(actual) : actual === wanted;
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}: ${JSON.stringify(actual)}`);
+  if (!ok) problems.push(`${what}: got ${JSON.stringify(actual)}${typeof wanted === 'function' ? '' : `, wanted ${JSON.stringify(wanted)}`}`);
+};
+const shot = (name) => page.screenshot({ path: join(shotDir, `${name}.png`) });
+const phase = () => page.evaluate(() => document.getElementById('ui').dataset.phase);
+const reach = (name, seconds = 10) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: seconds * 1000 });
+const until = (fn, arg, seconds = 300) => page.waitForFunction(fn, arg, { timeout: seconds * 1000, polling: 30 });
+const atStep = (n) => until((n) => window.__e2e.step >= n || document.getElementById('ui').dataset.phase === 'results', n);
+const drive = (keys, device) => page.evaluate((d) => (window.__e2e.drive = d), { keys, device });
+const tap = (button) => page.evaluate((b) => window.__e2e.taps.push(b), button);
+const text = (selector) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((n) => n.offsetParent).map((n) => n.textContent), selector);
+/** Waits in game time, which falls behind the wall clock when a frame is slow. */
+const rest = async (seconds) => {
+  const from = await page.evaluate(() => window.__e2e.polls);
+  await until((n) => window.__e2e.polls >= n, from + seconds * 60);
+};
+const RACE_TIMEOUT = 420;
+
+async function checkResults(label, run) {
+  expect(`${label} headline`, (await text('.rr-headline'))[0], run.outcome === 'finish' ? 'FINISH!' : "THAT'S A WRAP!");
+  expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
+  const laps = await text('.rr-results .rr-lap-row .rr-time');
+  expect(`${label} laps`, laps.join(' '), track.def.laps === run.laps.length ? run.laps.map(formatTime).join(' ') : (s) => run.laps.every((t) => s.includes(formatTime(t))));
+}
+
+console.log('Gamepad only, in a browser that does not count its buttons as permission for sound');
+await drive([], 'pad');
+await tap(0);
+await reach('racing');
+expect('sound', await page.evaluate(() => document.getElementById('ui').dataset.sound), 'locked');
+await tap(9);
+await reach('paused');
+await rest(0.5);
+await tap(8);
+await reach('title');
+expect('hint about sound shows', await page.isVisible('.rr-unlock'), true);
+await shot('00-title-pad');
+await page.keyboard.press('ShiftLeft');
+await until(() => document.getElementById('ui').dataset.sound === 'on');
+await page.close();
+
+page = await openGame();
+await page.waitForTimeout(1500);
+await shot('01-title');
+await page.waitForTimeout(8000);
+await shot('02-title-flight');
+
+console.log('\nRace 1: clean, keyboard');
+await drive(clean.keys, 'keyboard');
+await page.keyboard.press('Enter');
+await reach('countdown');
+await page.waitForTimeout(1200);
+await shot('03-countdown');
+await reach('racing');
+await page.waitForTimeout(700);
+await shot('04-go');
+const started = await page.evaluate(() => ({ t: performance.now(), frames: window.__e2e.frames }));
+const stepOf = (type, n = 0) => Math.round((clean.events.filter((e) => e.type === type)[n]?.t ?? 0) * 60);
+await atStep(stepOf('driftStart') + 40);
+await shot('05-drift');
+await atStep(stepOf('checkpoint') + 3);
+await shot('06-gate');
+await atStep(stepOf('showtimeStart') + 8);
+expect('meter during Showtime', await page.evaluate(() => document.querySelector('.rr-glam').dataset.mode), 'showtime');
+await shot('07-showtime');
+await page.waitForTimeout(1000);
+await shot('08-showtime-later');
+for (const [i, d] of [0.36, 0.45, 0.58, 0.66, 0.74, 0.82].entries()) {
+  // Wait for the bot to get that far round lap 2.
+  const at = clean.reached[Math.round(d * clean.reached.length)] ?? clean.reached.find((t, k) => k > d * clean.reached.length && t);
+  await atStep(Math.round(at * 60));
+  await shot(`09-lap2-${i}-${Math.round(d * 100)}`);
+}
+await reach('results', RACE_TIMEOUT);
+const took = await page.evaluate((s) => ({ seconds: (performance.now() - s.t) / 1000, frames: window.__e2e.frames - s.frames }), started);
+console.log(`      ${(took.frames / took.seconds).toFixed(0)} fps, race took ${took.seconds.toFixed(0)}s of real time for ${clean.total.toFixed(0)}s of racing`);
+await page.waitForTimeout(900);
+await shot('10-results');
+await checkResults('race 1', clean);
+expect('sound is running', await page.evaluate(() => window.__e2e.audio.state()), 'running');
+expect('loudest sample', await page.evaluate(() => window.__e2e.audio.peak), (v) => v > 0.2 && v < 0.99);
+expect('chorus layer came in', await page.evaluate(() => window.__e2e.audio.chorus), (n) => n > 0);
+
+console.log('\nRace 2: sloppy, gamepad, retried from the results with Y');
+await drive(sloppy.keys, 'pad');
+await tap(3);
+await reach('countdown');
+expect('HUD starts clean', await page.evaluate(() => document.querySelectorAll('.rr-hud .rr-flash').length), 0);
+await page.waitForTimeout(300);
+await shot('11-retry-grid');
+await reach('racing');
+// The wheel keeps turning towards a held key while paused, so to stay on the recording pause where the keys are settled.
+const settled = sloppy.keys.findIndex((k, i) => i > 600 && sloppy.keys.slice(i - 20, i + 20).every((other) => other === k));
+await atStep(settled - 10);
+await tap(9);
+await reach('paused');
+await page.waitForTimeout(600);
+await shot('12-paused-pad');
+await tap(9);
+await reach('racing');
+await atStep(Math.round((sloppy.events.find((e) => e.type === 'wallHit')?.t ?? 0) * 60) + 3);
+await shot('13-wall');
+const low = sloppy.events.find((e) => e.type === 'lowTime');
+if (low) {
+  await atStep(Math.round(low.t * 60) + 50);
+  await shot('14-low-time');
+}
+await reach('results', RACE_TIMEOUT);
+await rest(1.2);
+await shot('15-results-sloppy');
+await checkResults('race 2', sloppy);
+await tap(0);
+await reach('title');
+
+console.log('\nRace 3: nobody at the wheel');
+await drive([], 'keyboard');
+await page.keyboard.press('Enter');
+await reach('racing');
+await page.keyboard.press('Escape');
+await reach('paused');
+await rest(0.5);
+await page.keyboard.press('KeyR');
+await reach('countdown');
+await reach('racing');
+await reach('results', 90);
+await rest(1.2);
+await shot('16-time-up');
+expect('race 3 headline', (await text('.rr-headline'))[0], "THAT'S A WRAP!");
+await page.keyboard.press('Enter');
+await reach('title');
+await page.waitForTimeout(500);
+expect('best lap on the title', (await text('.rr-title-best .rr-time'))[0], formatTime(Math.min(...clean.laps, ...sloppy.laps)));
+expect('back on the title', await phase(), 'title');
+
+console.log('\nCaptions');
+for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
+
+await browser.close();
+await server.close();
+if (problems.length) {
+  console.error(`\n${problems.join('\n')}`);
+  process.exit(1);
+}
+console.log(`\nAll good. Screenshots in ${shotDir}`);

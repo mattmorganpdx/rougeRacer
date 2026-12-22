@@ -98,7 +98,7 @@ describe('default bindings', () => {
     ...(frame.car.throttle > 0 ? (['throttle'] as const) : []),
     ...(frame.car.brake > 0 ? (['brake'] as const) : []),
     ...(frame.car.showtime ? (['showtime'] as const) : []),
-    ...(['confirm', 'pause', 'back'] as const).filter((action) => frame.pressed[action]),
+    ...(['confirm', 'pause', 'back', 'retry'] as const).filter((action) => frame.pressed[action]),
   ];
 
   it.each(keyboard)('key %s triggers %s', (code, action) => {
@@ -121,6 +121,7 @@ describe('default bindings', () => {
     ['RB', { buttons: { 5: 1 } }, ['showtime']],
     ['Start', { buttons: { 9: 1 } }, ['pause']],
     ['View', { buttons: { 8: 1 } }, ['back']],
+    ['Y', { buttons: { 3: 1 } }, ['retry']],
   ])('pad %s', (_name, state, actions) => {
     const t = setup();
     t.slots[0] = pad(state);
@@ -231,6 +232,23 @@ describe('menu actions', () => {
     t.read();
     t.slots[0] = start;
     expect(t.read().pressed.pause).toBe(true);
+  });
+});
+
+describe('last-used device', () => {
+  it('follows whichever was pressed last, ignoring a pad that is only plugged in', () => {
+    const t = setup();
+    t.slots[0] = pad({ x: 0.1 });
+    t.read();
+    expect(t.input.device).toBe('keyboard');
+    t.slots[0] = pad({ x: 0.9 });
+    t.read();
+    expect(t.input.device).toBe('pad');
+    t.slots[0] = pad();
+    t.read();
+    expect(t.input.device).toBe('pad');
+    t.down('ArrowUp');
+    expect(t.input.device).toBe('keyboard');
   });
 });
 

@@ -1,14 +1,14 @@
 import type { GameView } from '../core/game';
-import { button, el, Readout } from './dom';
+import { button, CAPS, type Caps, el, keyCaps, Readout } from './dom';
 import { formatTime } from './format';
 import { logo } from './logo';
 
-const CONTROLS: [keys: string[], label: string][] = [
-  [['←', '→'], 'STEER'],
-  [['↑'], 'GAS'],
-  [['↓'], 'BRAKE'],
-  [['SPACE'], 'SHOWTIME'],
-  [['ESC'], 'PAUSE'],
+const CONTROLS: [caps: Caps, label: string][] = [
+  [CAPS.steer, 'STEER'],
+  [CAPS.throttle, 'GAS'],
+  [CAPS.brake, 'BRAKE'],
+  [CAPS.showtime, 'SHOWTIME'],
+  [CAPS.pause, 'PAUSE'],
 ];
 
 export class TitleScreen {
@@ -20,15 +20,17 @@ export class TitleScreen {
     el('rr-tagline', screen, 'BIG HAIR. BIGGER SLIDES.');
     const start = button('rr-start', screen, onStart);
     start.append('PRESS START');
-    el('rr-key', start, 'ENTER');
+    keyCaps(start, CAPS.confirm);
 
     const controls = el('rr-controls', screen);
-    for (const [keys, label] of CONTROLS) {
+    for (const [caps, label] of CONTROLS) {
       const item = el('rr-control', controls);
-      for (const key of keys) el('rr-key', item, key);
+      keyCaps(item, caps);
       el('', item, label);
     }
     el('rr-tip', screen, 'TO DRIFT: LIFT OFF, STEER, FLOOR IT');
+
+    el('rr-unlock', screen, 'CLICK OR PRESS A KEY FOR SOUND');
 
     const card = el('rr-plate rr-title-best', screen);
     el('rr-label', card, trackName.toUpperCase());

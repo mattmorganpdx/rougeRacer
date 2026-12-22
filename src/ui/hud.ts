@@ -1,7 +1,7 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
 import { LOW_TIME } from '../race/race';
-import { el, Readout, replay } from './dom';
+import { CAPS, el, keyCaps, Readout, replay } from './dom';
 import { clockParts, formatTime, speedKmh } from './format';
 import { type GlamMode, glamMode } from './view';
 
@@ -75,7 +75,7 @@ export class Hud {
     this.glam = el('rr-glam', hud);
     const head = el('rr-glam-head', this.glam);
     this.glamLabel = new Readout('rr-glam-label', head);
-    el('rr-key rr-glam-key', head, 'SPACE');
+    keyCaps(el('rr-glam-key', head), CAPS.showtime);
     const tube = el('rr-glam-tube', this.glam);
     this.glamFill = el('rr-glam-fill', tube);
     for (let i = 0; i < 5; i++) el('rr-spark', this.glam);
@@ -85,9 +85,7 @@ export class Hud {
     const lamps = el('rr-lamps', this.count);
     for (let i = 0; i < 3; i++) el('rr-lamp', lamps);
 
-    bus.on('phase', ({ phase, previous }) => {
-      if (phase === 'countdown' && previous !== 'paused') this.clearFlashes();
-    });
+    bus.on('gridReset', () => this.clearFlashes());
     bus.on('checkpoint', ({ index, bonus }) => this.onCheckpoint(index, bonus));
     bus.on('lap', ({ lap, lapTime, best }) => this.flash(`LAP ${lap}`, formatTime(lapTime), best ? 'NEW BEST!' : ''));
   }

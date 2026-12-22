@@ -1,7 +1,7 @@
 /** Read continuously while racing. */
 export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime';
 /** Fire once per press. */
-export type MenuAction = 'confirm' | 'pause' | 'back';
+export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry';
 export type Action = DriveAction | MenuAction;
 
 /** Half of a stick axis, in one direction. */
@@ -30,6 +30,7 @@ export const PAD = {
   A: { button: 0 },
   B: { button: 1 },
   X: { button: 2 },
+  Y: { button: 3 },
   RB: { button: 5 },
   LT: { button: 6 },
   RT: { button: 7 },
@@ -52,4 +53,5 @@ export const DEFAULT_BINDINGS: Bindings = {
   pause: { keys: ['Escape', 'KeyP'], pad: [PAD.START] },
   // Not B: that is Showtime, and a late boost would throw away the results screen.
   back: { keys: ['Backspace'], pad: [PAD.VIEW] },
+  retry: { keys: ['KeyR'], pad: [PAD.Y] },
 };
