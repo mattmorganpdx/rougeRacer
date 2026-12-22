@@ -1,6 +1,6 @@
 import type { EventBus, GamePhase } from '../core/events';
 import { findDriver } from '../race/roster';
-import { fillLine, linesFor } from './lines';
+import { fillLine, linesFor, weightOf } from './lines';
 import { PlaceFight, type PlaceNews } from './place-fight';
 import type { McBeat, McCaption, McCard, McCategory, McFacts, McLine, McSlot, McSpeaker } from './types';
 
@@ -58,6 +58,8 @@ export const RULES: Record<McCategory, CueRule> = {
   contact: { priority: 36, ttl: 1.5, cooldown: 12, gap: CHATTER_GAP, field: true },
   wallHit: { priority: 35, ttl: 0.8, cooldown: 9, group: 'wall', gap: CHATTER_GAP, supersedes: ['firstDrift', 'longDrift'] },
   longDrift: { priority: 20, ttl: 0.8, cooldown: 12, gap: CHATTER_GAP },
+  // Follows whatever ending the race had.
+  unlock: { priority: 100, ttl: 20, cooldown: 0 },
   titleIdle: { priority: 0, ttl: 1, cooldown: 0 },
 };
 
@@ -98,6 +100,9 @@ export interface CommentaryOptions {
   lines?: Record<McSlot, McBeat[]>;
 }
 
+/** The part of a slot after the category; the first of several to have a set is used, or failing that the general set. */
+type Variant = string | null | undefined | (string | null | undefined)[];
+
 interface Cue {
   category: McCategory;
   slot: McSlot;
@@ -107,6 +112,7 @@ interface Cue {
 
 interface Playing {
   category: McCategory;
+  slot: McSlot;
   beat: McBeat;
   index: number;
   /** Seconds into the current line. */
@@ -124,6 +130,8 @@ export class Commentary {
   private lines: Record<McSlot, McBeat[]>;
   /** Id of the player's driver, as of the last grid; null before the first. */
   private player: string | null = null;
+  /** The player in the last race to be counted down. On the select screen `player` changes with every step. */
+  private raced: string | null = null;
 
   private now = 0;
   /** null until the game announces a phase or any racing happens. */
@@ -135,7 +143,8 @@ export class Commentary {
   private silentSince = -Infinity;
   private idleAt = TITLE_FIRST_IDLE;
   private readyAt = new Map<string, number>();
-  private bags = new Map<McSlot, McBeat[]>();
+  /** How often each beat has been said, by player, so that a look along the line-up forgets nothing. */
+  private said = new Map<string | null, Map<McBeat, number>>();
   private lastBeat = new Map<McSlot, McBeat>();
 
   private drifting = false;
@@ -155,23 +164,23 @@ export class Commentary {
     this.random = options.random ?? Math.random;
     this.laps = options.laps ?? 3;
     this.total = options.total ?? 1;
-    this.lines = options.lines ?? linesFor(null);
-    this.place = this.total;
     const field = this.total > 1;
+    this.lines = options.lines ?? linesFor(null, field);
+    this.place = this.total;
 
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
     bus.on('gridReset', ({ player }) => {
-      if (player !== this.player && !options.lines) {
-        this.lines = linesFor(player);
-        this.bags.clear();
-      }
+      if (player !== this.player && !options.lines) this.lines = linesFor(player, field);
       this.player = player;
       this.resetRace();
     });
     // Moving along the line-up cuts the chatter off each time, so let it settle before starting again.
     bus.on('driverSelected', () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
     bus.on('countdown', ({ n }) => {
-      if (n === 3) this.cueRace('countdown', field ? (this.retry ? 'retry' : 'grid') : undefined);
+      if (n !== 3) return;
+      const known = field ? (this.retry ? 'retry' : 'grid') : undefined;
+      this.cueRace('countdown', this.player === this.raced ? known : 'pick');
+      this.raced = this.player;
     });
     bus.on('raceStart', () => this.cueRace('raceStart', field && !this.retry ? 'field' : undefined));
     bus.on('checkpoint', () => this.cueRace('checkpoint'));
@@ -221,7 +230,7 @@ export class Commentary {
     });
     bus.on('racerFinish', ({ id, position: place }) => {
       if (id === this.player) return;
-      if (place === 1) this.cueRace('rivalWin', bandOf(id), { rival: id });
+      if (place === 1) this.cueRace('rivalWin', [id, bandOf(id)], { rival: id });
       else this.cueRace('rivalHome', undefined, { rival: id, place });
     });
   }
@@ -235,6 +244,7 @@ export class Commentary {
       ...line,
       id: p.firstId + p.index,
       category: p.category,
+      slot: p.slot,
       duration: lineDuration(line, p.index === p.beat.length - 1),
     };
   }
@@ -332,7 +342,7 @@ export class Commentary {
     return place <= 3 ? 'podium' : 'midfield';
   }
 
-  private cueRace(category: McCategory, variant?: string | null, facts?: McFacts): void {
+  private cueRace(category: McCategory, variant?: Variant, facts?: McFacts): void {
     if (this.phase === 'title' || this.phase === 'select' || this.phase === 'results') return;
     this.phase ??= 'racing';
     this.cue(category, variant, facts);
@@ -352,13 +362,13 @@ export class Commentary {
     return this.now >= (this.readyAt.get(RULES[category].group ?? category) ?? -Infinity);
   }
 
-  private cue(category: McCategory, variant?: string | null, facts: McFacts = {}): void {
+  private cue(category: McCategory, variant?: Variant, facts: McFacts = {}): void {
     const rule = RULES[category];
     if (!this.ready(category)) return;
     if (this.queue.some((c) => c.category === category)) return;
     if (rule.supersedes) this.dropQueued(rule.supersedes);
-    const own = `${category}.${variant}`;
-    const slot = own in this.lines ? (own as McSlot) : category;
+    const own = [variant].flat().map((v) => `${category}.${v}` as McSlot);
+    const slot = own.find((s) => s in this.lines) ?? category;
     this.queue.push({ category, slot, facts, expires: this.now + rule.ttl });
     this.pump();
   }
@@ -393,7 +403,7 @@ export class Commentary {
     this.dropQueued([category]);
     this.readyAt.set(rule.group ?? category, this.now + rule.cooldown);
     const beat = this.draw(slot).map((line) => ({ ...line, text: fillLine(line.text, facts) }));
-    this.playing = { category, beat, index: 0, t: 0, firstId: this.nextId };
+    this.playing = { category, slot, beat, index: 0, t: 0, firstId: this.nextId };
     this.nextId += beat.length;
     this.announce();
   }
@@ -415,17 +425,21 @@ export class Commentary {
     this.announce();
   }
 
-  /** Shuffle bag: every beat in a slot plays once before any repeats, and never twice running. */
+  /**
+   * From the least said, by weight: every beat in a slot plays once before any repeats, and never twice running, with
+   * the ones about this driver likely to come first.
+   */
   private draw(slot: McSlot): McBeat {
-    let bag = this.bags.get(slot);
-    if (!bag?.length) {
-      bag = [...this.lines[slot]];
-      this.bags.set(slot, bag);
-    }
+    const beats = this.lines[slot];
     const last = this.lastBeat.get(slot);
-    const choices = bag.length > 1 ? bag.filter((b) => b !== last) : bag;
-    const beat = choices[Math.floor(this.random() * choices.length)];
-    bag.splice(bag.indexOf(beat), 1);
+    const others = beats.length > 1 ? beats.filter((b) => b !== last) : beats;
+    const said = this.said.get(this.player) ?? new Map<McBeat, number>();
+    const times = (b: McBeat) => said.get(b) ?? 0;
+    const least = Math.min(...others.map(times));
+    const choices = others.filter((b) => times(b) === least);
+    let ticket = this.random() * choices.reduce((sum, b) => sum + weightOf(b), 0);
+    const beat = choices.find((b) => (ticket -= weightOf(b)) < 0) ?? choices[choices.length - 1];
+    this.said.set(this.player, said.set(beat, times(beat) + 1));
     this.lastBeat.set(slot, beat);
     return beat;
   }

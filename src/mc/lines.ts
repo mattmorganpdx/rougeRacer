@@ -1,23 +1,22 @@
-import { findDriver } from '../race/roster';
-import type { McBeat, McFacts, McSlot } from './types';
+import { findDriver, ROSTER } from '../race/roster';
+import { both, rex, synthia } from './beats';
+import { BAND_LINES } from './lines-bands';
+import { PLAYER_LINES } from './lines-players';
+import { PRESENCE_LINES } from './lines-presence';
+import type { McBank, McBeat, McFacts, McSlot } from './types';
 
 export const MAX_LINE_LENGTH = 60;
-
-const rex = (text: string): McBeat => [{ who: 'rex', text }];
-const synthia = (text: string): McBeat => [{ who: 'synthia', text }];
-const both = (r: string, s: string): McBeat => [
-  { who: 'rex', text: r },
-  { who: 'synthia', text: s },
-];
 
 const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
 
 /** Puts names and numbers into a line. */
-export function fillLine(text: string, { rival, place, speed }: McFacts): string {
+export function fillLine(text: string, { rival, place, speed, driver, livery }: McFacts): string {
   const words: Record<string, string | undefined> = {
     rival: findDriver(rival)?.name ?? rival ?? undefined,
     place: place === undefined ? undefined : (PLACES[place - 1] ?? `number ${place}`),
     speed: speed === undefined ? undefined : `${Math.round(speed * 3.6)} km/h`,
+    driver: findDriver(driver)?.name ?? driver,
+    livery,
   };
   return text.replace(/\{(\w+)\}/g, (token, key: string) => words[key] ?? token);
 }
@@ -26,11 +25,14 @@ export function fillLine(text: string, { rival, place, speed }: McFacts): string
  * Voice guide. Rex: feelings first, facts never, always one thought away from Jess (or Glim).
  * SYNTHIA: exact, unhurried, no exclamation marks. She knows the secret and never says it.
  *
- * These have to be true whoever the player is, so they never call the player by name, by "she" or by what they drive.
- * Lines that do go in `PLAYER_LINES`.
+ * These have to be true whoever the player is, so they never call the player by name, by "she" or by what they drive,
+ * and Rex takes no side. Who is driving decides what is added: `BAND_LINES` has him cheer or suffer, `PLAYER_LINES` is
+ * about one driver, and `PRESENCE_LINES` needs a driver to be in the race. Glim's name only comes up here off the track
+ * and in the sets about her as a rival.
  *
- * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome` and `leadLost.misfires`; `{speed}` for `contact`;
- * `{place}` for changes of place and endings (the player's), and `rivalHome` (the rival's).
+ * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome`, `leadLost.misfires` and the sets about one rival;
+ * `{speed}` for `contact`; `{place}` for changes of place and endings (the player's), and `rivalHome` (the rival's);
+ * `{driver}` and `{livery}` for `unlock`.
  * `contact.own` lines are for when the player did the hitting. The other `contact` sets also cover the bumps that were
  * nobody's fault in particular: Rex may accuse, but SYNTHIA may not agree.
  */
@@ -50,14 +52,12 @@ export const LINES: Record<McSlot, McBeat[]> = {
     rex('Engines up, hair up, here we go!'),
     rex('Stage lights are hot! So are my palms!'),
     rex('Nobody blink! I always blink!'),
-    rex("Jess, if you're watching, this one's big!"),
     synthia('Lights in sequence. Breathe out on one.'),
     synthia('Grid clear. Crowd loud. Rex, sit down.'),
     synthia('All systems lit. Even the decorative ones.'),
   ],
   raceStart: [
     both('Listen to that crowd!', 'One hundred and nine decibels. Mostly you.'),
-    both('Jess should be seeing this!', 'She has a very good view.'),
     rex('Go go go! Sorry. Professional voice. GO!'),
     synthia('Clean launch. The clock is now your rival.'),
   ],
@@ -70,21 +70,18 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
   longDrift: [
     both('Still sliding! Somebody check on the tyres!', 'The tyres have accepted this.'),
-    both("I've had relationships shorter than this drift!", 'You have two at the moment.'),
     both("Hold it! Hold it! I'm holding my breath!", 'Please do not. You have a show to host.'),
     rex("That's not a corner, that's a guitar solo!"),
     synthia('Angle steady. Speed steady. Rex, unsteady.'),
   ],
   driftWall: [
     both('Beautiful, beautiful, beautiful, WALL!', 'Three out of four.'),
-    both('No! It was going so well!', 'It was. Then it was a wall.'),
     both('I looked away for one second!', 'The wall did not.'),
     synthia('The drift was excellent. The wall disagreed.'),
     synthia('That exit was slightly wider than the road.'),
   ],
   wallHit: [
     both('That barrier came out of nowhere!', 'It has been there since 1961.'),
-    rex('Ooh! I felt that in my shoulder pads!'),
     rex("Careful! That paint's still wet!"),
     synthia('The wall is undamaged. Thank you for asking.'),
     synthia('Contact. Some glam has fallen off.'),
@@ -94,16 +91,12 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('Checkpoint! Time on the clock!', 'You are welcome.'),
     both('Right through the middle of the gate!', 'The gate is me. It tickled.'),
     both('More time! I love more time!', 'Everyone does. Do not waste it.'),
-    both('Checkpoint! Somebody hug me!', 'I am made of light, Rex.'),
-    rex('Through the gate and still gorgeous!'),
     synthia('Gate cleared. Seconds added. Spend them well.'),
     synthia('I drew that gate myself. Kind of you to use it.'),
   ],
   lowTime: [
     both("The clock's gone red! Why is it red?", 'It ran out of the other colours.'),
     both("I can't look! Tell me when it's over!", 'Quite soon, at this rate.'),
-    both('Jess would know what to say right now!', 'She would say: drive faster.'),
-    rex("I've got nine fingernails left! Eight!"),
     synthia('Seconds are now a luxury item.'),
     synthia('Time is short. I suggest the loud pedal.'),
   ],
@@ -119,9 +112,7 @@ export const LINES: Record<McSlot, McBeat[]> = {
     synthia('A new best lap. The old one has been told gently.'),
   ],
   'bestLap.fastest': [
-    both('Quickest one today! The QUICKEST!', 'He is correct. I have noted the date.'),
     both('Nobody out there has gone that fast! NOBODY!', 'I have checked all nine. Nobody has.'),
-    both('Fastest lap! Put it on a poster!', 'In a large typeface. It has earned one.'),
     synthia('Fastest lap of the race. I have underlined it.'),
   ],
   finalLap: [
@@ -146,13 +137,11 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
   finish: [
     both("That's the show, folks! What a drive!", 'The lighting was also very good.'),
-    both("Where's Jess? She missed the whole thing!", 'She missed nothing, Rex.'),
     both("I'm not crying! It's the hairspray!", 'It is both.'),
     synthia('Finish confirmed. The stage is yours tonight.'),
     synthia('Chequered flag. The encore begins at nine.'),
   ],
   newRecord: [
-    both('New record! NEW RECORD! Call my mother!', 'She is already on line two.'),
     both("Nobody's ever gone that fast! Nobody!", 'I checked. Nobody has.'),
     synthia('The record is yours. I have retired the old one.'),
     synthia('A new record. I shall pretend I predicted it.'),
@@ -160,30 +149,29 @@ export const LINES: Record<McSlot, McBeat[]> = {
   timeUp: [
     both("That's all the time we've got, folks!", 'Literally.'),
     both('Cut to commercial! Cut to ANYTHING!', 'Now showing: hairspray.'),
-    both("It's fine! I'm fine! Are you fine?", 'He is not fine. Please try again.'),
     synthia('Time has expired. The hair has not.'),
     synthia('Out of seconds. I can always count again.'),
   ],
 
   // Field races. The three-second limit applies to these countdowns too.
   'countdown.grid': [
-    rex('Nine cars! Four of them are Misfires! Boo!'),
     rex('Five Lumigrams, four Misfires, one dry mouth!'),
-    rex('Boo the Misfires now, folks, beat the rush!'),
     synthia('The Misfires passed inspection. The inspector retired.'),
     synthia('On the grid: two bands, nine cars, one grudge.'),
+  ],
+  // For a change of driver since the last race; otherwise it is `countdown.grid` or `countdown.retry`.
+  'countdown.pick': [
+    synthia('Driver confirmed. I have adjusted the seat.'),
+    rex("We have a driver! I'm announcing it with my ARMS!"),
   ],
   'countdown.retry': [
     rex("Again! We're going again! I never sat down!"),
     rex('Take two! Nobody saw take one! Everybody saw it!'),
-    rex('Fresh start! Same Misfires, sadly!'),
     synthia('Once more. The grid remembers nothing. I do.'),
     synthia('Places, everyone. Rex, that one is not yours.'),
     synthia('I have reset the sunset. Carry on.'),
   ],
   'raceStart.field': [
-    both("They're off! Hiss at the red one, that's Razz!", 'The red one owns the paint company.'),
-    both("Go! Moxie's been reading the rules! Bad sign!", 'Page nine now has a hole in it.'),
     both("Derek Payola's waving from the stewards' box!", 'He is not a steward. He has a key.'),
     synthia('Lights out. Eight cars ahead. All of them passable.'),
   ],
@@ -244,12 +232,10 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both("It's a stampede! In sequins!", 'Down to {place}. Mind the glitter.'),
     both('Where did everybody come from?', 'Behind. It is the usual direction.'),
     both('I looked down for ONE sip of coffee!', 'Shall I list who went by? Do sit down.'),
-    rex('Hey! HEY! One at a time, please!'),
     synthia('Several places mislaid. They are just up ahead.'),
   ],
   'overtaken.razz': [
     both("Razz barged through! She didn't even look!", 'Looking is something she has staff for.'),
-    both('No! Not Razz! Anyone but Razz!', 'She has sent a thank-you card. It is an invoice.'),
     both('Razz is past! Did her horn just play a FANFARE?', 'It was commissioned.'),
     both("She cut right in! There's a QUEUE, Razz!", 'She believes she bought it.'),
     rex('Razz goes by! I booed so hard my headset fell off!'),
@@ -262,7 +248,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
     synthia('Moxie is ahead, by way of a footnote.'),
   ],
   'overtaken.squall': [
-    both("Passed by Squall! I can't even be angry!", 'You may be mildly disappointed.'),
     both("Squall's ahead, and looking terribly guilty!", 'The indicators are blinking an apology.'),
     rex("Squall! You're too nice to be this quick!"),
     synthia('Squall is through. Flowers will follow.'),
@@ -295,7 +280,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('Shay slinks through! Who does it that PRETTY?', 'Shay cuts every corner on the bias.'),
     both("Shay's by! Do the wheels match the SHOES?", 'They do. I was consulted.'),
     both("That's Shay, gone, in four shades of purple!", 'Five. You missed the lilac.'),
-    rex("Shay's past! That was gorgeous! I mean, oh no!"),
     synthia('Shay is ahead, and better accessorised.'),
   ],
   'overtaken.rev': [
@@ -307,35 +291,27 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
 
   topThree: [
-    both("Top three! That's a podium! That's STAIRS!", 'The {place} step, at present. Do not run.'),
+    synthia('Top three. The podium has been dusted, just in case.'),
     both('Podium places! Somebody iron the flag!', 'It is a hologram. It does not crease.'),
-    both('Top three! I can smell the champagne!', 'That is your fourth coffee.'),
   ],
   lead: [
-    rex("P1! P1! What's the P for? PERFECT!"),
-    both('First! FIRST! Somebody tell the stage crew!', 'They know. I have changed the running order.'),
     synthia('In the lead. The view improves from here.'),
   ],
   leadLost: [
     synthia('The lead has changed hands. It can change back.'),
-    both('The lead is GONE! It was right there!', 'It is still right there. Slightly further up.'),
   ],
   'leadLost.misfires': [
     both('{rival} has the lead! Check the car! CHECK IT!', 'The stewards are admiring their new watches.'),
-    both('A MISFIRE leads! Cut the feed! Cut the feed!', 'Derek Payola has paid for the next minute.'),
     both("{rival}'s in front! This is how villains win!", 'Briefly, as a rule.'),
     both('Not {rival}! Hide the trophy!', 'I have made it slightly transparent.'),
     synthia('{rival} leads. The booing is not a fault in your set.'),
   ],
   lastPlace: [
-    both("Dead last? That's fine! That's a comeback!", 'That is the first half of one.'),
-    rex("Last! I'm not worried! Who's worried? Me! I am!"),
     synthia('Last place. There is only one direction left.'),
   ],
 
-  // The Lumigrams; each Misfire has a set of their own.
+  // The Lumigrams; Glim and each Misfire have a set of their own.
   contact: [
-    synthia('Contact with {rival}, {speed}. Still speaking, I think.'),
     both('Was that {rival}? That was {rival}!', 'It was. Contact at {speed}.'),
     both('PAINT! Somebody has lost PAINT!', 'Some of it is now on {rival}. {speed}.'),
   ],
@@ -347,7 +323,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
   'contact.moxie': [
     both('Moxie! That was a SHOVE!', 'At {speed}, the rulebook says nudge.'),
-    both("I'm coming down there, Moxie! I'm not! But STILL!", 'Wise. {speed}, and Moxie was relaxed.'),
     both('Moxie weighs more than my VAN!', 'Contact at {speed}. Moxie did not notice.'),
     rex('Moxie! Pick on someone your own TONNAGE!'),
   ],
@@ -361,6 +336,12 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('Cortina! Were you raised in a BARN?', 'Above a chip shop. Impact at {speed}.'),
     rex('That is NOT a curtsy, Cortina!'),
   ],
+  'contact.glim': [
+    both('GLIM! Is she hurt? Should I ring JESS?', 'Neither can come to the phone. {speed}.'),
+    both('Not Glim! Mind the HAIR!', 'The hair is unharmed. It is mostly light. {speed}.'),
+    both("That's my girlfr... my FAVOURITE CAR!", 'A quick correction. Contact at {speed}.'),
+    synthia('Contact with Glim, {speed}. Two people felt that.'),
+  ],
   // The player did the hitting.
   'contact.own': [
     both('Is that how you say hello to {rival}?', 'At {speed}, it is how you say move.'),
@@ -373,7 +354,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
 
   // A Lumigram wins.
   rivalWin: [
-    both("{rival} WINS! That's our band! That's... oh.", 'You may be happy and sad. I have two sliders.'),
     synthia('{rival} has won. The Lumigrams headline tonight.'),
   ],
   'rivalWin.misfires': [
@@ -383,7 +363,14 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('No! {rival} gets the headline slot?', 'The songs are good. That is the painful part.'),
     synthia('{rival} wins. Please count the trophies.'),
   ],
+  'rivalWin.glim': [
+    both('GLIM WINS! Quick, get JESS on the phone!', 'You will get the machine. Trust me.'),
+    both("Glim takes it! I'm so... whose side am I on?", 'Several, Rex.'),
+    both("It's GLIM! I have to tell Jess! Gently!", 'She will take it very well.'),
+    synthia('Glim wins. Jess is thrilled. I can confirm it.'),
+  ],
   rivalHome: [
+    both('{rival} is over the line! Who else? WHO ELSE?', 'That is {place}. The rest are on their way.'),
     rex('There goes {rival} over the line! Save a spot!'),
     rex("{rival}'s done! {rival} already has a TOWEL!"),
     synthia('{rival} is home in {place}. The line is still open.'),
@@ -392,12 +379,9 @@ export const LINES: Record<McSlot, McBeat[]> = {
 
   'finish.win': [
     synthia('Victory confirmed. Tonight, everyone else opens for you.'),
-    both('First place! FIRST! What a drive!', 'The headline slot is yours. Do bring the car.'),
     both("We have a WINNER! I've gone hoarse!", 'It is an improvement.'),
   ],
   'finish.podium': [
-    both('So close! Next time, the whole cake!', 'Today, {place}. A respectable slice.'),
-    rex("That's a trophy! A smaller trophy! Still SHINY!"),
     synthia('Classified {place}. The cameras would like a smile.'),
   ],
   'finish.midfield': [
@@ -411,240 +395,58 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
   // A best time that did not win. Follows a `finish` line.
   'newRecord.beaten': [
+    both('Fastest race of your LIFE! And yet! AND YET!', 'And yet, {place}. Both go in the book.'),
     both("And it's a personal best! Frame it!", 'A small frame. Others were quicker.'),
     synthia('Also a personal record. The field had other plans.'),
   ],
   'timeUp.podium': [
-    both("That was a podium! I'd bought the FRAME!", 'I hope you kept the receipt.'),
     synthia('Stopped in {place}. Fast, but not soon.'),
   ],
   'timeUp.midfield': [
     both('Stopped in {place}! There was still road LEFT!', 'A good deal of it. The seconds ran out first.'),
-    rex("Out of time in {place}! And I'm out of tissues!"),
     synthia('Time, in {place}. Not first, not last, not finished.'),
   ],
   'timeUp.last': [
-    both('Out of time AND last? Do something, Synthia!', 'I could dim the scoreboard.'),
-    both("They're only numbers! Two numbers! Both bad!", 'I have rounded them, out of kindness.'),
-    rex("I'm telling Jess the television broke!"),
     synthia('Last, and late. At least they agree.'),
+  ],
+
+  // Nothing sends this yet: it is for the event that hands out a livery.
+  unlock: [
+    both('New paint! {driver} has new PAINT!', 'It is called {livery}. I had been hiding it.'),
+    both('A new livery! Can I touch it?', 'It is {livery}. It is also still wet.'),
+    rex('{driver} in {livery}! I need a new JACKET!'),
+    synthia('Unlocked for {driver}: {livery}. It suits the car.'),
   ],
 };
 
-/** By driver id: lines for when that driver is the player, drawn from along with the ones above. */
-export const PLAYER_LINES: Readonly<Record<string, Partial<Record<McSlot, McBeat[]>>>> = {
-  glim: {
-    raceStart: [
-      both("And she's away! Glim is AWAY!", 'That is how starting works.'),
-      rex("Pink car, orange sky, I'm already crying!"),
-    ],
-    firstDrift: [
-      both('Jess corners like that in the van!', 'What a coincidence.'),
-    ],
-    longDrift: [
-      both('She waved at me mid-slide! Did she wave?', 'That was countersteer.'),
-      synthia('She is now admiring the scenery through the side window.'),
-    ],
-    driftWall: [
-      both('She styled it right into the barrier!', 'Full marks until the masonry.'),
-    ],
-    wallHit: [
-      both('Is Glim okay? Is JESS okay?', 'Why would you ask about Jess, Rex?'),
-    ],
-    lowTime: [
-      rex('Come on, Glim! Next gate! Next gate!'),
-    ],
-    lapComplete: [
-      both("That's a lap! And round she goes again!", 'The track is a loop. This was expected.'),
-      both('Glim, call me! I mean, nice lap!', 'This is a live broadcast.'),
-    ],
-    bestLap: [
-      both("That's her best lap yet! I've got goosebumps!", 'I have a graph. It is also excited.'),
-      both('She found time out there! Where was it?', 'In the corners. It usually is.'),
-      both("I'm telling Jess about that lap tonight!", 'She will act surprised.'),
-      rex("She's never lapped that fast! I've never BREATHED that fast!"),
-      synthia('Quicker than every lap she has ever driven. By a hair.'),
-    ],
-    'bestLap.fastest': [
-      rex("She's the fastest thing on the Boardwalk! In PINK!"),
-    ],
-    finalLap: [
-      both("Last lap! If she wins, I'm telling her how I feel!", 'Which one, Rex?'),
-    ],
-    glamFull: [
-      both("Ohhh, she's shimmering. Is it hot in here?", 'That is the meter. And yes.'),
-      rex("She's fully charged! Hit it, Glim, HIT it!"),
-    ],
-    showtime: [
-      both('LIGHTS! STARS! LOOK AT HER GO!', 'Releasing eleven thousand stars.'),
-      both("She's a comet! She's an actual comet!", 'She is a car. But I take the point.'),
-    ],
-    finish: [
-      both('Across the line! She did it! She DID it!', 'Race complete. Rex is hugging a monitor.'),
-    ],
-    newRecord: [
-      both('She rewrote the record book! In pink!', 'The ink is still drying.'),
-      both('Record! I could kiss her! Wait. Could I?', 'Let us start with a trophy.'),
-    ],
-    timeUp: [
-      both('No! The clock! She was so close!', 'The clock regrets nothing. I regret a little.'),
-    ],
-    'countdown.grid': [
-      synthia('Four Misfires, four bandmates, and you. At the back.'),
-    ],
-    'raceStart.field': [
-      both("And they're away! Glim's last! Why is she last?", 'Someone has to be. It makes better television.'),
-      both('Four Misfires ahead of her! Four! Count them!', 'I did. The stewards were paid not to.'),
-      rex("Show's on! Misfires to the front, manners to the rear!"),
-    ],
-    overtake: [
-      both("She's picking them off! I've lost count!", 'I have not. She is {place}.'),
-      both('Right through the pack! How did she FIT?', 'I measured the gap. I would not have.'),
-      rex("They're going backwards! No! She's going forwards!"),
-    ],
-    'overtake.razz': [
-      both("She's gone by Razz! In front of everyone!", 'Razz has put in an offer for the position.'),
-      both('Glim takes Razz! Jess will want this on tape!', 'She will say she felt it.'),
-    ],
-    'overtake.moxie': [
-      both("She's round Moxie! That car is mostly elbow!", 'Sixty percent elbow. I weighed it.'),
-      both("Moxie's behind her! Is that better or worse?", 'Statistically, louder.'),
-      both('She squeezed by Moxie! I squeezed a cushion!', 'The cushion has retired hurt.'),
-    ],
-    'overtake.squall': [
-      both("She's by Squall! I almost feel bad!", 'Squall feels bad enough for everyone.'),
-      both('Squall left her room! Is that a trick?', 'That is called manners. It is rare here.'),
-    ],
-    'overtake.cortina': [
-      both("She's taken Cortina! Do I bow? I bowed!", 'There is no need. There never was.'),
-      both('Glim goes by the Duchess! Or is it Countess?', 'It was Baroness on Tuesday.'),
-    ],
-    'overtake.kit': [
-      both("Glim passed Kit! That's Jess's sister! Awkward!", 'Awkward is one word for it.'),
-    ],
-    'overtake.azure': [
-      both("She's past Azure! Azure tuned that car!", 'Azure is reconsidering several bolts.'),
-    ],
-    'overtake.shay': [
-      both('Past Shay! In an outfit SHAY made!', 'The stitching held. Shay will be torn.'),
-      both("Shay's behind her! Fashionably behind!", 'Late, Rex. The phrase is fashionably late.'),
-      both("She got Shay! I'm wearing Shay! It's complicated!", 'It is a jacket.'),
-      both('Glim goes by Shay! Lovely colours, both!', 'Shay chose them to photograph well together.'),
-    ],
-    'overtake.rev': [
-      both("She's got Rev! But Rev wins drag races!", 'This road has corners. It was unkind of it.'),
-      both('Sorry, Rev! Jess still signs your cheques!', 'Jess may be a little smug about this one.'),
-      both('Glim takes Rev! Welcome to the band, Rev!', 'The first year is mostly this.'),
-    ],
-    overtaken: [
-      both("They're all coming past! All of them! Stop!", 'They cannot hear you. She is {place}.'),
-    ],
-    'overtaken.squall': [
-      both('Squall got her! And mouthed "sorry"!', 'Twice. And once to the kerb.'),
-    ],
-    'overtaken.kit': [
-      both('Kit got Glim! Wait till I tell Jess!', 'I expect it will come up at breakfast.'),
-    ],
-    'overtaken.azure': [
-      both("Azure's ahead! And pointing at Glim's bonnet!", 'It means keep up. Or your bonnet is loose.'),
-    ],
-    topThree: [
-      both("She's in the top three! I'll get a bouquet!", 'You have two bouquets. That is the problem.'),
-      synthia('Now {place}. I have told the podium to expect her.'),
-    ],
-    lead: [
-      both("She's LEADING! Glim is LEADING!", 'Everyone else is behind her. I checked twice.'),
-      both("First place! I'm proposing! To... to someone!", 'Do narrow that down first.'),
-      both('Nothing ahead of her but sunset!', 'And corners. Please mention the corners.'),
-      both("She's in front! Jess, turn on a TELEVISION!", 'Jess has her eyes on the road. I am sure of it.'),
-      synthia('Glim leads. I have moved the good lighting forward.'),
-    ],
-    leadLost: [
-      both("She's lost the lead! I've lost my appetite!", 'You are holding a sandwich.'),
-      both('No! That was OUR first place!', 'It was a loan. Go and collect it.'),
-      both('She was first! A moment ago she was FIRST!', 'And now {place}. Moments are like that.'),
-      rex('Get it back, Glim! I already told my mother!'),
-    ],
-    lastPlace: [
-      both("She's last! But, like, charismatically!", 'I have logged it as a dramatic entrance.'),
-      both("Everyone's ahead of her! EVERYONE!", 'A fine view of the opposition. Study it.'),
-    ],
-    contact: [
-      both("That's {rival}! They share a DRESSING ROOM!", 'They will share a repair bill. {speed}.'),
-      both("Careful! That's the tour budget, colliding!", 'Both halves of it, at {speed}.'),
-      both('{rival} and Glim, door to door! Be NICE!', 'Contact at {speed}. Rehearsal is at six.'),
-      both('Same team! SAME TEAM!', 'Same band. The team part is under review.'),
-    ],
-    'contact.razz': [
-      both('Razz hit my girlfriend! My... my FRONTWOMAN!', 'Impact at {speed}. I heard both of those.'),
-    ],
-    'contact.moxie': [
-      both("Glim hit a WALL! No! That's Moxie!", 'An easy mistake. Closing speed {speed}.'),
-    ],
-    'contact.squall': [
-      both('Squall hit her! SQUALL! Of all people!', 'At {speed}. The apology was quicker.'),
-    ],
-    'contact.cortina': [
-      both("Cortina bumped her! That's no way for a LADY!", 'You are half right. {speed}.'),
-      both('She scuffed Glim! With her nose in the air!', 'At {speed}, the nose arrived first.'),
-    ],
-    'contact.own': [
-      both('Glim hit {rival}! By accident! It was an ACCIDENT!', 'At {speed}. Accidents are rarely so punctual.'),
-      both('She ran into {rival}! They have REHEARSAL!', 'It will be a quiet one. {speed}.'),
-      both("Don't look, {rival}! It was somebody else!", 'It was Glim, at {speed}. I have it in colour.'),
-      synthia('Glim has nudged {rival}, {speed}. Flowers, perhaps.'),
-    ],
-    'contact.own.misfires': [
-      both('Glim hit {rival}! GOOD! I mean, oh no! Good!', 'Closing speed {speed}. The stewards saw that one.'),
-      both("That was {rival}'s fault! For being THERE!", 'Glim did the arriving, at {speed}. I have diagrams.'),
-      both("She rammed {rival}! Is that legal? Don't tell me!", 'It is not. {speed}. I have told you.'),
-      synthia('That one was Glim, at {speed}. I may have blinked.'),
-    ],
-    rivalWin: [
-      both('{rival} takes the flag! Glim, hurry UP!', 'The race is won. The evening is not over.'),
-      both('A Lumigram wins! The wrong one! I mean, yay!', 'I shall trim that for the repeat.'),
-      synthia('{rival} has won. The headline slot stays in the band.'),
-    ],
-    rivalHome: [
-      both("{rival}'s across too! Come on, Glim!", 'That is {place} place spoken for.'),
-    ],
-    'finish.win': [
-      both('She WON! I love her! And Jess! I love them BOTH!', 'Yes. That does simplify the seating.'),
-      both('First place! I have to call Jess! And Glim! Help!', 'One call will do.'),
-      both('GLIM WINS! Headline slot! I need a tissue!', 'I have dimmed the lights on your side.'),
-      both('She beat all four Misfires! ALL FOUR!', 'Derek Payola would like his envelope back.'),
-    ],
-    'finish.podium': [
-      both('Podium! Do I hug her? Is that a date?', 'It is {place} place. Start with a handshake.'),
-      both("On the podium! I'm so proud! I'll tell Jess!", 'Do. She enjoys hearing it twice.'),
-    ],
-    'finish.midfield': [
-      both('She finished! In the middle! The MIDDLE!', 'Officially {place}. The middle is well attended.'),
-      both('Jess is going to ask me how Glim did. Oh boy.', 'Say {place}. She will not be surprised.'),
-    ],
-    'finish.last': [
-      both('Last! But she finished! With FEELING!', 'There was a great deal of feeling.'),
-      both('Do I comfort Glim or call Jess? Which first?', 'Either will do, Rex. Go.'),
-      rex('She let everybody else go first! What a HOST!'),
-    ],
-    'newRecord.beaten': [
-      both('Wait! Her best time EVER! And it got her {place}!', 'Everyone was early tonight.'),
-      both("She's never been faster! So why am I sad?", 'Because of the cars in front.'),
-    ],
-    'timeUp.podium': [
-      both("She was {place}! The clock can't DO that!", 'It can. I wound it myself.'),
-      rex('She passed all those cars and the clock passed HER!'),
-    ],
-    'timeUp.midfield': [
-      both("I had her down for a late charge! Didn't you?", 'I had her down for {place}, and for time.'),
-      both('Somebody turn that clock back on!', 'It is on. It says zero. She was {place}.'),
-    ],
-  },
+/** How likely a beat is to be picked over its neighbours: the more it is about this driver, the more. */
+const WEIGHTS = new Map<McBeat, number>();
+const weigh = (banks: McBank[], weight: number) => {
+  for (const beat of banks.flatMap((bank) => Object.values(bank)).flat()) WEIGHTS.set(beat, weight);
 };
+weigh([...Object.values(BAND_LINES), ...Object.values(PRESENCE_LINES)], 2);
+weigh(Object.values(PLAYER_LINES), 4);
 
-/** Everything that can be said with this driver as the player. */
-export function linesFor(player: string | null): Record<McSlot, McBeat[]> {
-  const own = PLAYER_LINES[player ?? ''] ?? {};
+export const weightOf = (beat: McBeat): number => WEIGHTS.get(beat) ?? 1;
+
+/** The keys to look under for a slot, in any bank but `LINES`. */
+function keysFor(slot: McSlot): (keyof McBank)[] {
+  const [category, variant] = slot.split('.');
+  if (slot === 'raceStart.field' || category === 'timeUp') return [...new Set([slot, category as McSlot])];
+  const band = findDriver(variant)?.band;
+  return band ? [slot, `${category}.${band}` as keyof McBank] : [slot];
+}
+
+/** Everything that can be said with this driver as the player, alone on the road or in a field of the whole roster. */
+export function linesFor(player: string | null, field = false): Record<McSlot, McBeat[]> {
+  const band = findDriver(player)?.band;
+  const racing = field ? ROSTER.map((d) => d.id) : [player ?? ''];
+  const banks = [band && BAND_LINES[band], PLAYER_LINES[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id])];
   const slots = Object.entries(LINES) as [McSlot, McBeat[]][];
-  return Object.fromEntries(slots.map(([slot, beats]) => [slot, [...beats, ...(own[slot] ?? [])]])) as Record<McSlot, McBeat[]>;
+  return Object.fromEntries(
+    slots.map(([slot, beats]) => {
+      const keys = keysFor(slot);
+      return [slot, [...beats, ...banks.flatMap((bank) => keys.flatMap((key) => bank?.[key] ?? []))]];
+    }),
+  ) as Record<McSlot, McBeat[]>;
 }

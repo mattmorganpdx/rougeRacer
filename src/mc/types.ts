@@ -34,7 +34,8 @@ export type McCategory =
   | 'lastPlace'
   | 'contact'
   | 'rivalWin'
-  | 'rivalHome';
+  | 'rivalHome'
+  | 'unlock';
 
 type Misfire = 'razz' | 'moxie' | 'squall' | 'cortina';
 type Lumigram = 'glim' | 'kit' | 'azure' | 'shay' | 'rev';
@@ -45,6 +46,7 @@ type Lumigram = 'glim' | 'kit' | 'azure' | 'shay' | 'rev';
  */
 export type McSlot =
   | McCategory
+  | 'countdown.pick'
   | 'countdown.grid'
   | 'countdown.retry'
   | 'raceStart.field'
@@ -52,10 +54,11 @@ export type McSlot =
   | `overtaken.${Misfire | Lumigram}`
   | 'leadLost.misfires'
   | 'bestLap.fastest'
-  | `contact.${Misfire}`
+  | `contact.${Misfire | 'glim'}`
   | 'contact.own'
   | 'contact.own.misfires'
   | 'rivalWin.misfires'
+  | 'rivalWin.glim'
   | 'finish.win'
   | 'finish.podium'
   | 'finish.midfield'
@@ -65,19 +68,31 @@ export type McSlot =
   | 'timeUp.midfield'
   | 'timeUp.last';
 
-/** Fills the `{rival}`, `{place}` and `{speed}` in a line. */
+/** Beats about any rival in a band, which join the set of each of them. */
+export type McPool = `${'overtake' | 'overtaken'}.${'lumigrams' | 'misfires'}` | 'contact.misfires';
+
+/** Beats that are only true some of the time, to add to the general ones. */
+export type McBank = Partial<Record<McSlot | McPool, McBeat[]>>;
+
+/** Fills the `{rival}`, `{place}`, `{speed}`, `{driver}` and `{livery}` in a line. */
 export interface McFacts {
   /** Racer id. */
   rival?: string | null;
   place?: number;
   /** m/s. */
   speed?: number;
+  /** Driver id, of whoever the livery is for. */
+  driver?: string;
+  /** As shown to the player. */
+  livery?: string;
 }
 
 /** The line being spoken right now. `id` is unique per line, so a VO player can key off it. */
 export interface McCaption extends McLine {
   id: number;
   category: McCategory;
+  /** The set it was drawn from. */
+  slot: McSlot;
   /** Seconds the line has the floor, if nothing cuts it off. */
   duration: number;
 }
