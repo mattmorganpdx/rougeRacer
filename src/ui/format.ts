@@ -1,0 +1,21 @@
+export const NO_TIME = '--';
+
+/** 65.432 → 1'05.43". Works in whole hundredths so 59.999 carries into the minute. */
+export function formatTime(seconds: number | null): string {
+  if (seconds === null) return NO_TIME;
+  const hundredths = Math.round(seconds * 100);
+  const m = Math.floor(hundredths / 6000);
+  const s = ((hundredths % 6000) / 100).toFixed(2).padStart(5, '0');
+  return `${m}'${s}"`;
+}
+
+/** The checkpoint clock, split so the tenths can be set smaller. Rounds up: 0.0 only appears when time is really out. */
+export function clockParts(seconds: number): { whole: string; tenth: string } {
+  const tenths = Math.ceil(Math.max(0, seconds) * 10 - 1e-6);
+  return { whole: String(Math.floor(tenths / 10)), tenth: `.${tenths % 10}` };
+}
+
+/** Ground speed for display: the speed along the heading dips in a drift, this does not. */
+export function speedKmh(car: { vx: number; vz: number }): number {
+  return Math.round(Math.hypot(car.vx, car.vz) * 3.6);
+}

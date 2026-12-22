@@ -1,21 +1,29 @@
-// Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase]`
+// Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase] [WxH]`
 // keys: comma-separated KeyboardEvent codes held for the whole run, e.g. ArrowUp,ArrowRight
-// phase: title | countdown | racing (default). Keys go down, and seconds count, from the moment it begins.
+// phase: title | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
+// results is the time-up version: the car waits on the grid until the clock runs out, which takes over half a minute.
+// WxH: viewport, default 960x540
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
-const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing'] = process.argv.slice(2);
+const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540'] = process.argv.slice(2);
+const [width, height] = size.split('x').map(Number);
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+const page = await browser.newPage({ viewport: { width, height } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 await page.goto(url);
 await page.click('body');
 if (phase !== 'title') await page.keyboard.press('Enter');
-await page.waitForSelector(`#ui[data-phase=${phase}]`, { state: 'attached' });
+const reach = (name) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: 120_000 });
+if (phase === 'paused') {
+  await reach('racing');
+  await page.keyboard.press('Escape');
+}
+await reach(phase);
 for (const k of keys.split(',').filter(Boolean)) await page.keyboard.down(k);
 await page.waitForTimeout(Number(seconds) * 1000);
 await page.screenshot({ path: out });

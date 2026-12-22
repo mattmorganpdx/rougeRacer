@@ -9,8 +9,7 @@ import type { KeyValueStore } from './race/records';
 import { Renderer } from './render/renderer';
 import { buildTrack } from './track/build';
 import { neonBoardwalk } from './track/tracks/neon-boardwalk';
-import { Hud } from './ui/hud';
-import { PhaseBanner } from './ui/phase-banner';
+import { GameUi } from './ui/ui';
 
 /** Merely touching `localStorage` throws when the browser blocks site data. */
 function browserStore(): KeyValueStore | null {
@@ -29,8 +28,7 @@ const input = new Input();
 const track = buildTrack(neonBoardwalk);
 const game = new Game({ track, spec: comet, bus, store: browserStore() });
 const renderer = new Renderer(canvas, track);
-const hud = new Hud(uiRoot);
-const banner = new PhaseBanner(uiRoot);
+const ui = new GameUi(bus, uiRoot, game);
 const audio = new GameAudio(bus);
 const mc = new McDirector(bus, uiRoot);
 
@@ -52,8 +50,7 @@ startLoop(
   },
   () => {
     renderer.render(game.car);
-    hud.update(game.car, game.race);
-    banner.update(game);
+    ui.update();
     audio.update(game.car);
   },
 );
