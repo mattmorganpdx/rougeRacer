@@ -40,6 +40,30 @@ describe('balance on Neon Boardwalk', () => {
   }, 30_000);
 });
 
+describe('gearboxes on Neon Boardwalk', () => {
+  // The grip bot touches no walls, so its times say more about the car than about its luck.
+  const [automatic] = races(PROFILES.grip, 1);
+  const drive = (profile: BotProfile) => playtest(track, glim, profile, [], 'manual');
+
+  it('an automatic laps as it did before there was a manual', () => {
+    // From `pnpm playtest grip`. For a change to the handling that is meant to move them, put in the new ones.
+    [66.8, 63.57, 63.55].forEach((lap, i) => expect(automatic.laps[i]).toBeCloseTo(lap, 1));
+  });
+
+  it('a well-shifted manual is a little faster', () => {
+    const saved = 1 - drive(PROFILES.grip).total / automatic.total;
+    expect(saved).toBeGreaterThan(0.01);
+    expect(saved).toBeLessThan(0.02);
+  });
+
+  it('one that is never shifted is much slower but still gets home', () => {
+    const [clean] = races(PROFILES.clean, 1);
+    const never = drive({ ...PROFILES.clean, shiftDelay: null });
+    expect(never.outcome).toBe('finish');
+    expect(never.total).toBeGreaterThan(clean.total * 1.08);
+  });
+});
+
 /** Guards how the rivals race; `pnpm playtest --rivals --seeds 20` has the whole picture. */
 describe('the rivals on Neon Boardwalk', () => {
   const field = (profile: BotProfile, count: number) =>

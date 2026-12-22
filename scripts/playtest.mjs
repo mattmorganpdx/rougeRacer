@@ -3,6 +3,9 @@
 // --rivals puts the bots in the full field instead of solo; with --seeds it reports how the field got on too.
 // --as <driver> puts the bots in that driver's car, default glim; the rest of the cast are the rivals.
 // `pnpm playtest cars [--seeds N] [--rivals]` has the clean bot drive each of the nine and compares them.
+// --manual gives the bots a manual gearbox; without it they drive an automatic.
+// `pnpm playtest gears [--seeds N]` has the clean and grip bots drive each car alone in an automatic and in a manual, and
+// the clean one in a manual without ever changing gear.
 // `pnpm playtest field [--seeds N]` races the AI drivers with one of them in the player's seat; each seed shuffles the grid.
 import { createServer } from 'vite';
 import { fieldTable } from './field-table.mjs';
@@ -29,6 +32,7 @@ const me = findDriver(flag('--as') ? args[args.indexOf('--as') + 1] : 'glim');
 if (!me) throw new Error(`--as takes one of ${ROSTER.map((d) => d.id).join(', ')}`);
 const rivals = flag('--rivals') ? rivalsOf(me.id) : [];
 const solo = new Map(rivals.map((r) => [r.id, soloLaps(track, r)]));
+const transmission = flag('--manual') ? 'manual' : 'automatic';
 const names = args.filter((a) => a in PROFILES);
 const list = (values, digits = 1) => values.map((v) => v.toFixed(digits)).join('  ');
 const where = (s) => `${s.toFixed(0)}m ${zoneAt(track, s)?.kind ?? 'road'}`;
@@ -59,7 +63,7 @@ function show(r) {
 /** Seconds each driver takes through every corner tight enough to drift, with Showtime off so only the cornering counts. */
 function compareCorners() {
   const time = (name) => {
-    const { reached } = playtest(track, me, { ...PROFILES[name], showtimeDelay: null });
+    const { reached } = playtest(track, me, { ...PROFILES[name], showtimeDelay: null }, [], transmission);
     const at = (s) => reached.find((t, i) => i >= s / track.sampleSpacing && t !== undefined);
     return (c) => at(c.to + 25) - at(c.from - 25);
   };
@@ -92,11 +96,11 @@ function stepCost() {
 /** The clean bot in every car: solo laps, or with `--rivals` how it does against the other eight. */
 function compareCars() {
   const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
-  console.log(`\nCLEAN bot, ${seeds} race${seeds > 1 ? 's' : ''} ${flag('--rivals') ? 'in the field' : 'alone'} in each car`);
+  console.log(`\nCLEAN bot, ${seeds} race${seeds > 1 ? 's' : ''} ${flag('--rivals') ? 'in the field' : 'alone'} in each car${flag('--manual') ? ', manual' : ''}`);
   console.log('  driver   car            speed accel handl drift  best lap  mean lap  mean total  walls  drifts  showtimes' + (flag('--rivals') ? '  mean place  won  top three' : ''));
   for (const d of ROSTER) {
     const others = flag('--rivals') ? rivalsOf(d.id) : [];
-    const runs = Array.from({ length: seeds }, (_, i) => playtest(track, d, { ...PROFILES.clean, seed: i + 1 }, reseeded(others, i)));
+    const runs = Array.from({ length: seeds }, (_, i) => playtest(track, d, { ...PROFILES.clean, seed: i + 1 }, reseeded(others, i), transmission));
     const { name, ratings } = d.car;
     const share = (f) => `${Math.round((100 * runs.filter(f).length) / seeds)}%`;
     const cells = [
@@ -115,6 +119,32 @@ function compareCars() {
   }
 }
 
+/** What changing gear is worth in each car, and what forgetting to costs. */
+function compareGearboxes() {
+  const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+  const race = (d, profile, gearbox) => {
+    const runs = Array.from({ length: seeds }, (_, i) => playtest(track, d, { ...profile, seed: i + 1 }, [], gearbox));
+    return { runs, total: mean(runs.map((r) => r.total)) };
+  };
+  console.log(`\nMean total over ${seeds} race${seeds > 1 ? 's' : ''} alone in each car: automatic, manual and the time that saves`);
+  console.log('  driver   gears      clean bot                 grip bot            never shifts');
+  for (const d of ROSTER) {
+    const pair = (profile) => {
+      const [a, m] = ['automatic', 'manual'].map((gearbox) => race(d, profile, gearbox).total);
+      return `${a.toFixed(2)}  ${m.toFixed(2)} ${(100 * (1 - m / a)).toFixed(1).padStart(5)}%`;
+    };
+    const never = race(d, { ...PROFILES.clean, shiftDelay: null }, 'manual');
+    const late = never.runs.filter((r) => r.outcome !== 'finish').length;
+    console.log(
+      `  ${d.id.padEnd(8)} ${String(d.spec.gears.length).padStart(5)}   ${pair(PROFILES.clean)}   ${pair(PROFILES.grip)}   ${never.total.toFixed(2)}${late ? `  ${late} out of time` : ''}`,
+    );
+  }
+}
+
+if (args.includes('gears')) {
+  compareGearboxes();
+  process.exit();
+}
 if (args.includes('cars')) {
   compareCars();
   process.exit();
@@ -127,10 +157,10 @@ if (args.includes('field')) {
 for (const name of names.length ? names : Object.keys(PROFILES)) {
   const profile = PROFILES[name];
   if (seeds === 1) {
-    show(playtest(track, me, profile, rivals));
+    show(playtest(track, me, profile, rivals, transmission));
     continue;
   }
-  const runs = Array.from({ length: seeds }, (_, i) => playtest(track, me, { ...profile, seed: i + 1 }, reseeded(rivals, i)));
+  const runs = Array.from({ length: seeds }, (_, i) => playtest(track, me, { ...profile, seed: i + 1 }, reseeded(rivals, i), transmission));
   const range = (values, digits = 1) => {
     const v = values.filter((x) => x !== undefined).sort((a, b) => a - b);
     return v.length ? `${v[0].toFixed(digits)} / ${v[v.length >> 1].toFixed(digits)} / ${v[v.length - 1].toFixed(digits)}` : '-';

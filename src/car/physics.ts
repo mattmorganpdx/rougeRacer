@@ -1,6 +1,7 @@
 import type { EventBus } from '../core/events';
 import { surfaceY } from '../track/query';
 import type { Track, TrackProjection } from '../track/types';
+import { changeGear, gearPull, topSpeed } from './gears';
 import type { CarInput, CarSpec, CarState } from './types';
 
 /** Steering response, 1/s. */
@@ -20,7 +21,7 @@ const WALL_HIT_COOLDOWN = 0.3;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createCar(track: Track, startS = 0, lateral = 0): CarState {
+export function createCar(track: Track, startS = 0, lateral = 0, manual = false): CarState {
   const c = track.sampleAt(startS);
   return {
     x: c.pos.x + c.right.x * lateral,
@@ -42,6 +43,8 @@ export function createCar(track: Track, startS = 0, lateral = 0): CarState {
     glam: 0,
     showtime: 0,
     wallCooldown: 0,
+    gear: manual ? 1 : 0,
+    shifting: 0,
   };
 }
 
@@ -50,8 +53,9 @@ export function stepCar(car: CarState, input: CarInput, spec: CarSpec, track: Tr
   car.steer += (input.steer - car.steer) * Math.min(1, dt * STEER_SMOOTHING);
   car.wallCooldown = Math.max(0, car.wallCooldown - dt);
 
+  const changedDown = changeGear(car, input, spec, dt);
   updateShowtime(car, input, spec, dt, bus);
-  updateDrift(car, input, spec, dt, bus);
+  updateDrift(car, input, spec, dt, changedDown, bus);
   updateHeading(car, spec, dt);
   updateVelocity(car, input, spec, dt);
 
@@ -100,9 +104,10 @@ function updateShowtime(car: CarState, input: CarInput, spec: CarSpec, dt: numbe
   }
 }
 
-function updateDrift(car: CarState, input: CarInput, spec: CarSpec, dt: number, bus?: EventBus): void {
+function updateDrift(car: CarState, input: CarInput, spec: CarSpec, dt: number, changedDown: boolean, bus?: EventBus): void {
   const lifted = input.throttle < PEDAL_ON || input.brake >= PEDAL_ON;
-  car.driftReady = lifted ? spec.driftWindow : Math.max(0, car.driftReady - dt);
+  // The jolt of a lower gear unsettles the rear as a lift does.
+  car.driftReady = lifted || changedDown ? spec.driftWindow : Math.max(0, car.driftReady - dt);
 
   if (!car.drifting) {
     const steering = Math.abs(input.steer) > DRIFT_STEER && car.steer * input.steer > 0;
@@ -177,10 +182,12 @@ function updateVelocity(car: CarState, input: CarInput, spec: CarSpec, dt: numbe
   slide = slideAfter;
 
   const boost = car.showtime > 0;
-  const maxSpeed = spec.maxSpeed * (boost ? spec.showtimeSpeed : 1);
+  const maxSpeed = topSpeed(car, spec) * (boost ? spec.showtimeSpeed : 1);
   const accel = spec.accel * (boost ? spec.showtimeAccel : 1);
   const ratio = speed > 0 ? Math.hypot(speed, slide) / maxSpeed : 0;
-  speed += input.throttle * accel * (1 - ratio * ratio) * dt;
+  // Over the top speed the engine is holding the car back, and no gear may spare it that.
+  const pull = ratio < 1 ? gearPull(car, spec, speed) : 1;
+  speed += input.throttle * accel * (1 - ratio * ratio) * pull * dt;
 
   const drag = (1 - input.throttle) * (spec.coastDrag + spec.airDrag * speed * speed) * dt;
   speed -= Math.sign(speed) * Math.min(Math.abs(speed), drag);

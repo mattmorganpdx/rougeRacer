@@ -121,9 +121,9 @@ describe('resultsView', () => {
 });
 
 describe('key caps', () => {
-  const KEY: Record<string, string> = { '↑': 'ArrowUp', '↓': 'ArrowDown', SPACE: 'Space', ENTER: 'Enter', ESC: 'Escape', BKSP: 'Backspace', R: 'KeyR' };
+  const KEY: Record<string, string> = { '↑': 'ArrowUp', '↓': 'ArrowDown', SPACE: 'Space', ENTER: 'Enter', ESC: 'Escape', BKSP: 'Backspace', R: 'KeyR', T: 'KeyT', E: 'KeyE', Q: 'KeyQ' };
 
-  it.each(['throttle', 'brake', 'showtime', 'confirm', 'pause', 'back', 'retry'] as const)('%s is labelled as it is bound', (action) => {
+  it.each(['throttle', 'brake', 'showtime', 'confirm', 'pause', 'back', 'retry', 'transmission', 'shiftUp', 'shiftDown'] as const)('%s is labelled as it is bound', (action) => {
     const { keys, pad } = CAPS[action];
     for (const key of keys) expect(DEFAULT_BINDINGS[action].keys).toContain(KEY[key]);
     for (const button of pad) expect(DEFAULT_BINDINGS[action].pad).toContain(PAD[button as keyof typeof PAD]);

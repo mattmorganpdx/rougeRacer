@@ -1,5 +1,5 @@
 import type { CarState } from '../car/types';
-import { type EngineStyle, engineTone, nextGear, squealLevel } from './car-tone';
+import { AUTOMATIC_GEARS, type EngineStyle, engineTone, nextGear, squealLevel } from './car-tone';
 import { noiseBuffer } from './instruments';
 
 const GLIDE = 0.035;
@@ -68,14 +68,15 @@ export class CarVoice {
 
   update(now: number, car: Readonly<CarState>, throttle: number, style: EngineStyle): void {
     const speed = Math.abs(car.speed);
-    const gear = nextGear(this.gear, speed);
+    const manual = car.gear > 0;
+    const gear = manual ? car.gear - 1 : nextGear(this.gear, speed);
     if (gear !== this.gear) {
       // Lift for a moment, as if off the power while the gear goes in.
       this.shiftGain.gain.setTargetAtTime(0.35, now, 0.012);
       this.shiftGain.gain.setTargetAtTime(1, now + 0.07, 0.03);
       this.gear = gear;
     }
-    const tone = engineTone(gear, speed, throttle);
+    const tone = engineTone(gear, speed, throttle, manual ? style.gears : AUTOMATIC_GEARS);
     for (const { node, level, ratio } of this.oscs) {
       node.frequency.setTargetAtTime(tone.hz * style.pitch * ratio, now, GLIDE);
       // The octave below comes and goes with the size of the engine.

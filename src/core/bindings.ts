@@ -1,7 +1,7 @@
-/** Read continuously while racing. */
-export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime';
+/** For the car. Read continuously, but for the gear changes, which fire once per press. */
+export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime' | 'shiftUp' | 'shiftDown';
 /** Fire once per press. */
-export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry';
+export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry' | 'transmission';
 export type Action = DriveAction | MenuAction;
 /** What `InputFrame.pressed` reports: the menu actions, and steering for moving a highlight. */
 export type PressAction = MenuAction | 'left' | 'right';
@@ -33,6 +33,7 @@ export const PAD = {
   B: { button: 1 },
   X: { button: 2 },
   Y: { button: 3 },
+  LB: { button: 4 },
   RB: { button: 5 },
   LT: { button: 6 },
   RT: { button: 7 },
@@ -50,10 +51,15 @@ export const DEFAULT_BINDINGS: Bindings = {
   right: { keys: ['ArrowRight', 'KeyD'], pad: [PAD.STICK_RIGHT, PAD.DPAD_RIGHT] },
   throttle: { keys: ['ArrowUp', 'KeyW'], pad: [PAD.RT, PAD.A] },
   brake: { keys: ['ArrowDown', 'KeyS'], pad: [PAD.LT, PAD.X] },
-  showtime: { keys: ['Space'], pad: [PAD.B, PAD.RB] },
+  showtime: { keys: ['Space'], pad: [PAD.B] },
+  // Not Shift and Ctrl: Ctrl+W closes the tab, and tapping Shift brings up Sticky Keys.
+  shiftUp: { keys: ['KeyE'], pad: [PAD.RB] },
+  shiftDown: { keys: ['KeyQ'], pad: [PAD.LB] },
   confirm: { keys: ['Enter', 'Space'], pad: [PAD.A] },
   pause: { keys: ['Escape', 'KeyP'], pad: [PAD.START] },
   // Not B: that is Showtime, and a late boost would throw away the results screen.
   back: { keys: ['Backspace'], pad: [PAD.VIEW] },
   retry: { keys: ['KeyR'], pad: [PAD.Y] },
+  // Shares Y with Retry, which does nothing on the select screen.
+  transmission: { keys: ['KeyT'], pad: [PAD.Y] },
 };

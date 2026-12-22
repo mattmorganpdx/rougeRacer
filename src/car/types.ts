@@ -1,10 +1,15 @@
 export interface CarSpec {
   id: string;
   name: string;
-  /** m/s. Full throttle on the flat settles here; only Showtime goes beyond. */
+  /** m/s. Full throttle on the flat settles here, or a little above in a manual (`topSpeed`); only Showtime goes further. */
   maxSpeed: number;
   /** m/s² at standstill, tapering to 0 at maxSpeed. */
   accel: number;
+  /**
+   * Top speed of each gear in a manual, m/s, first gear first. The last has room for Showtime. Ignored by an automatic,
+   * which pulls as if it were always in a fair gear.
+   */
+  gears: readonly number[];
   /** m/s² */
   brake: number;
   /** Fraction of maxSpeed available in reverse. */
@@ -81,6 +86,8 @@ export interface CarInput {
   /** -1 (left) .. 1 (right) */
   steer: number;
   showtime: boolean;
+  /** 1 to change up, -1 to change down, for the one step it is pressed on. Ignored by an automatic. */
+  shift?: -1 | 0 | 1;
 }
 
 export interface CarState {
@@ -116,4 +123,8 @@ export interface CarState {
   showtime: number;
   /** Seconds until another wall contact counts as a new hit. */
   wallCooldown: number;
+  /** Gear the driver has chosen, from 1; 0 for the whole race in an automatic. */
+  gear: number;
+  /** Seconds until the gear just chosen takes up the drive. */
+  shifting: number;
 }

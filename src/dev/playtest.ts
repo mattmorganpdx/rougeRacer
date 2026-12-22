@@ -3,6 +3,7 @@ import { EventBus, type GameEvents } from '../core/events';
 import { Game } from '../core/game';
 import { Input } from '../core/input';
 import { STEP } from '../core/loop';
+import type { Transmission } from '../core/transmission';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
 import { Bot, type BotKeys, type BotProfile } from './bot';
@@ -45,13 +46,13 @@ export interface PlaytestReport {
   /** Race time on reaching each track sample on lap 2, the first flying lap. */
   reached: number[];
   events: { t: number; type: keyof GameEvents; payload: unknown }[];
-  /** One entry per step from GO, for replaying the race in a browser. Bits: left, right, throttle, brake, showtime. */
+  /** One entry per step from GO, for replaying the race in a browser. Bits: left, right, throttle, brake, showtime, shift up, shift down. */
   keys: number[];
   /** Every car's race, run on behind the results until the last rival is home; null in a solo race. */
   field: Pick<FieldWatch, 'racers' | 'contacts' | 'leadChanges'> | null;
 }
 
-const KEYS = ['left', 'right', 'throttle', 'brake', 'showtime'] as const satisfies readonly (keyof BotKeys & Action)[];
+const KEYS = ['left', 'right', 'throttle', 'brake', 'showtime', 'shiftUp', 'shiftDown'] as const satisfies readonly (keyof BotKeys & Action)[];
 export const packKeys = (keys: Readonly<BotKeys>): number => KEYS.reduce((bits, k, i) => bits | (keys[k] ? 1 << i : 0), 0);
 
 /** Seconds of racing after which a bot that is stuck gives up. */
@@ -62,12 +63,12 @@ const GIVE_UP = 600;
  * car that cannot: otherwise braking into a corner would start one anyway. Solo unless given `rivals`, whom the bot
  * does not look out for.
  */
-export function playtest(track: Track, driver: DriverDef, profile: BotProfile, rivals: readonly DriverDef[] = []): PlaytestReport {
+export function playtest(track: Track, driver: DriverDef, profile: BotProfile, rivals: readonly DriverDef[] = [], transmission: Transmission = 'automatic'): PlaytestReport {
   const spec = profile.driftChance > 0 ? driver.spec : { ...driver.spec, driftMinSpeed: Infinity };
   const bus = new EventBus();
   const target = new EventTarget();
   const input = new Input({ target, pads: () => [] });
-  const game = new Game({ track, roster: [{ ...driver, spec }, ...rivals], pick: driver.id, bus });
+  const game = new Game({ track, roster: [{ ...driver, spec }, ...rivals], pick: driver.id, transmission, bus });
   const bot = new Bot(track, spec, profile);
 
   const events: PlaytestReport['events'] = [];

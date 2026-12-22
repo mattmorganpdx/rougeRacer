@@ -19,15 +19,20 @@ pnpm dev
 | Steer, choose a driver | ← → or A D | Left stick or D-pad |
 | Throttle | ↑ or W | RT or A |
 | Brake / reverse | ↓ or S | LT or X |
-| Showtime | Space | B or RB |
+| Showtime | Space | B |
+| Change up / down (manual only) | E / Q | RB / LB |
 | Pause | Esc or P | Start |
 | Start / continue | Enter or Space | A |
 | Retry (results, pause) | R | Y |
 | Back to title (driver select, results, pause) | Backspace | View |
+| Automatic or manual gearbox (driver select) | T | Y |
 | Sound on/off | M | |
 
 **To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
 for more angle, let go to straighten up. Drifting fills the Glam Meter; when it is full, Showtime is a three-second boost.
+
+**Manual gearbox:** change when the HUD lights up a shift key and you are slightly quicker than the automatic. Changing down
+while steering, throttle and all, also starts a drift.
 
 Some browsers do not accept a gamepad button as permission to play sound. If it is silent, click once or press a key.
 
@@ -38,6 +43,7 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm check` | Typecheck, unit tests and build. Must pass before a PR. |
 | `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo; with `--seeds` that adds the spread of finishing places and how each rival did. `--as razz` puts the bots in another driver's car. |
 | `pnpm playtest cars` | The good bot in each of the nine cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
+| `pnpm playtest gears` | Automatic against manual in each car, and against never changing gear. Takes `--seeds N`. The two above take `--manual`. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, three times, picking drivers on the way. Takes about eight minutes and saves screenshots. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |

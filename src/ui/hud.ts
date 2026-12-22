@@ -3,6 +3,7 @@ import type { GameView } from '../core/game';
 import { LOW_TIME } from '../race/race';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
 import { clockParts, formatTime, ordinalSuffix, speedKmh } from './format';
+import { GearReadout } from './gear';
 import { MiniMap } from './minimap';
 import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
@@ -44,6 +45,7 @@ export class Hud {
 
   private speedPlate: HTMLElement;
   private speed: Readout;
+  private gear: GearReadout;
 
   private glam: HTMLElement;
   private glamLabel: Readout;
@@ -76,6 +78,7 @@ export class Hud {
     this.speedPlate = el('rr-plate rr-speed', right);
     this.speed = new Readout('rr-speed-value', this.speedPlate);
     el('rr-label', this.speedPlate, 'KM/H');
+    this.gear = new GearReadout(right);
 
     this.lapPlate = el('rr-plate rr-lap', right);
     const lapRow = el('rr-row', this.lapPlate);
@@ -142,6 +145,7 @@ export class Hud {
     this.clock.classList.toggle('rr-low', race.clock < LOW_TIME);
 
     this.speed.set(String(speedKmh(car)));
+    this.gear.update(game);
     this.updateGlam(glamMode(car), car.glam);
     this.updateCount(game.countdown);
   }

@@ -3,7 +3,7 @@ import type { Game } from '../core/game';
 import type { InputDevice } from '../core/input';
 import type { DriverDef } from '../race/roster';
 import { signature } from './cast';
-import { el } from './dom';
+import { CAPS, el } from './dom';
 import { cssColor } from './field';
 import { Hud } from './hud';
 import { PauseScreen } from './pause';
@@ -44,7 +44,9 @@ export class GameUi {
     this.hud = new Hud(bus, ui, game, this.timing);
     const openSelect = () => game.openSelect();
     this.title = new TitleScreen(ui, game, openSelect);
-    this.select = new SelectScreen(ui, game, { select: (id) => game.selectDriver(id), race: start, back: quit });
+    this.select = new SelectScreen(ui, game, { select: (id) => game.selectDriver(id), race: start, back: quit }, [
+      { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
+    ]);
     new ResultsScreen(bus, ui, game, this.timing, { retry: start, drivers: openSelect, title: quit });
     this.pause = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),

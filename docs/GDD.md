@@ -132,7 +132,7 @@ understatement. Rex is the hype; SYNTHIA is the data.
 
 ### 3.2 Handling
 
-Arcade, not sim. Automatic gearbox in MLP.
+Arcade, not sim. The gearbox is automatic unless the player asks for a manual.
 
 - **Grip driving**: responsive steering that tightens with speed; mild
   understeer near top speed so drifting is the *better* way round a corner.
@@ -147,6 +147,17 @@ Arcade, not sim. Automatic gearbox in MLP.
   giving way less. It never turns a car or ends a drift by itself, and no car can
   hold another against a wall. The game knows who ran into whom, and so do the MCs.
 - **Off-line penalty**: none in MLP (track is walled).
+
+**Manual transmission.** An option on the select screen, off by default and remembered. Rivals are always automatic.
+
+- Each gear pulls strongly over a band of speeds, bogs below it and runs out of breath above it. In the right gear
+  the car pulls harder than an automatic and tops out slightly higher, which is worth 1 to 2% of a lap. An automatic is
+  the car as the rest of this document describes it.
+- The HUD shows the gear between the two shift controls, and the one to press lights up. Following it is good enough.
+- **A change down is a second way into a drift**: it does the job of the lift. Steer, keep the throttle down, drop a gear.
+- A missed shift costs time, never control. Somebody who never changes out of first still sees the flag before the
+  clock runs out.
+- Each car has its own gears: the Kickdrum and the Duchess four long ones, the Minuet and the Tantrum six, the rest five.
 
 **Nine cars.** Each is the Comet with some numbers moved (`car/specs.ts`), and
 rated 1 to 5 for speed, acceleration, handling and drift on the select screen.
@@ -170,11 +181,13 @@ something. A track's records are shared by all nine and say who set them.
 | Steer, choose a driver | ← → / A D | Left stick / D-pad |
 | Throttle | ↑ / W | RT / A |
 | Brake / reverse | ↓ / S | LT / X |
-| Showtime | Space | B / RB |
+| Showtime | Space | B |
+| Change up / down (manual) | E / Q | RB / LB |
 | Pause | Esc / P | Start |
 | Confirm (menus) | Enter / Space | A |
 | Back (menus) | Backspace | View |
 | Retry (results, pause) | R | Y |
+| Automatic / manual (driver select) | T | Y |
 | Sound on/off | M | — |
 
 Touch controls are post-MLP.
@@ -224,7 +237,7 @@ Touch controls are post-MLP.
 ### 5.2 Audio
 
 - All audio is synthesized at runtime with WebAudio — no sample downloads.
-- Engine: pitch follows speed. Tyres squeal in drifts.
+- Engine: pitch follows speed, through the gears the player picks in a manual. Tyres squeal in drifts.
 - Music: step-sequenced synth-pop (bass, arp, pads, gated drums). Showtime
   unmutes the chorus layer.
 - MC voice: text captions in MLP; real or synthesized VO later.
@@ -239,14 +252,14 @@ either end. Retry goes straight to the countdown with the same driver.
 - **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
   portraits along the top, Lumigrams v Misfires; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
-  car's name, four ratings and any options for it on the right. In the middle,
+  car's name, four ratings and automatic or manual on the right. In the middle,
   their car on a turntable out at sea in front of the sunset. Confirming cuts to
   a title card for the driver, which is swept away as the countdown starts.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
-  countdown clock, speed, lap n/N, current/best lap time, map, Glam Meter, MC
-  caption cards. The lettering's shadows take the driver's colour, and their
-  portrait is next to their place. Small windows show only the cars ahead and
-  behind.
+  countdown clock, speed, gear and shift light (manual only), lap n/N,
+  current/best lap time, map, Glam Meter, MC caption cards. The lettering's
+  shadows take the driver's colour, and their portrait is next to their place.
+  Small windows show only the cars ahead and behind.
 - **Pause**: the running order with gaps to the leader.
 - **Results**: the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show), the classification as it stood when the
@@ -279,7 +292,7 @@ either end. Retry goes straight to the countdown with the same driver.
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
   player; rivals only appear in events that carry a racer id. Presentation
   modules subscribe. No presentation module mutates sim state.
-- **Persistence**: `localStorage` for best times, the last driver and settings.
+- **Persistence**: `localStorage` for best times, the last driver, the transmission and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
   no network requests after first load.
 

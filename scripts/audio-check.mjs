@@ -109,6 +109,8 @@ const render = (name, raw = false) =>
       title: { seconds: 12, music: true, mix: mixFor('title', false, false) },
       // The same launch in each of the nine cars.
       ...Object.fromEntries(ROSTER.map(({ id, spec }) => [`engine ${id}`, { seconds: 14, mix: { ...solo, car: 1 }, car: launch, throttle: (t) => (t < 11 ? 1 : 0), spec }])),
+      // Changing up on the light, then forgetting to, then two gears too low.
+      manual: { seconds: 14, mix: { ...solo, car: 1 }, car: (t) => ({ ...launch(t), gear: t < 1 ? 1 : t < 2.5 ? 2 : t < 9 ? 3 : t < 11 ? 5 : 2 }), throttle: () => 1 },
       drift: { seconds: 6, mix: { ...solo, car: 1 }, car: drift, throttle: () => 1 },
       wall: { seconds: 1, mix: solo, at0: (rig) => rig.wallHit(0.05, 15) },
       everything: {
@@ -208,7 +210,7 @@ function wav(pcm) {
 }
 
 if (wavDir) mkdirSync(wavDir, { recursive: true });
-const continuous = ['music', 'music-chorus', 'tunnel', 'title', ...engines, 'drift', 'everything'];
+const continuous = ['music', 'music-chorus', 'tunnel', 'title', ...engines, 'manual', 'drift', 'everything'];
 const problems = [];
 const measured = {};
 for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...PASS]) {

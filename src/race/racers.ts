@@ -62,12 +62,15 @@ export function gridSlot(track: Track, index: number, total: number): GridSlot {
   return { back, lateral: second ? quarter : -quarter };
 }
 
-/** Everyone on the grid: rivals from pole in the order given, the player last. The player is first in the result. */
-export function createRacers(track: Track, player: DriverDef, rivals: readonly DriverDef[]): Racer[] {
+/**
+ * Everyone on the grid: rivals from pole in the order given, the player last. The player is first in the result. Only
+ * the player can have a manual gearbox.
+ */
+export function createRacers(track: Track, player: DriverDef, rivals: readonly DriverDef[], manual = false): Racer[] {
   const total = rivals.length + 1;
   const place = (driver: DriverDef, slot: number): Racer => {
     const { back, lateral } = gridSlot(track, slot, total);
-    const car = createCar(track, -back, lateral);
+    const car = createCar(track, -back, lateral, manual && driver.id === player.id);
     car.progress = -back;
     return {
       id: driver.id,

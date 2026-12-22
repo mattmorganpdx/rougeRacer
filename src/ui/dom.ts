@@ -58,6 +58,9 @@ export const CAPS = {
   back: { keys: ['BKSP'], pad: ['VIEW'] },
   retry: { keys: ['R'], pad: ['Y'] },
   mute: { keys: ['M'] },
+  transmission: { keys: ['T'], pad: ['Y'] },
+  shiftUp: { keys: ['E'], pad: ['RB'] },
+  shiftDown: { keys: ['Q'], pad: ['LB'] },
 } satisfies Record<string, Caps>;
 
 /** Both sets of caps; CSS shows the one for the device last used, from `data-device` on the root. */
