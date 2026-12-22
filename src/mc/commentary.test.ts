@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EventBus, type GamePhase } from '../core/events';
-import { rivalsOf } from '../race/roster';
+import { findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { Commentary } from './commentary';
 import { linesFor } from './lines';
+import { BAND_LINES } from './lines-bands';
+import { PLAYER_LINES } from './lines-players';
 import { seeded } from './seeded';
-import type { McCaption } from './types';
+import type { McBank, McCaption } from './types';
 
 const RIVALS = rivalsOf('glim');
 const LINES = linesFor('glim');
@@ -290,28 +292,19 @@ describe('Commentary on the field', () => {
     bus.emit('raceFinish', { totalTime: 180, bestLap: 60, record, position, total: 9 });
     bus.emit('phase', { phase: 'results', previous: 'racing' });
   };
-  const grid = (previous: GamePhase) => {
-    bus.emit('gridReset', { player: 'glim' });
+  const grid = (previous: GamePhase, player = 'glim') => {
+    bus.emit('gridReset', { player });
     bus.emit('phase', { phase: 'countdown', previous });
     bus.emit('countdown', { n: 3 });
     run(3);
     bus.emit('phase', { phase: 'racing', previous: 'countdown' });
     bus.emit('raceStart', {});
   };
-  /** Every slot whose templates could have produced what was heard since the last call. */
+  /** The sets drawn from since the last call. */
   const slots = (): string[] => {
-    const found = heard.flatMap(({ text }) =>
-      Object.entries(LINES)
-        .filter(([, beats]) =>
-          beats.flat().some((l) => {
-            const literal = l.text.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-            return new RegExp(`^${literal.join('.+')}$`).test(text);
-          }),
-        )
-        .map(([slot]) => slot),
-    );
+    const found = [...new Set(heard.map((c) => c.slot))];
     heard = [];
-    return [...new Set(found)];
+    return found;
   };
 
   beforeEach(() => {
@@ -324,9 +317,9 @@ describe('Commentary on the field', () => {
     bus.emit('phase', { phase: 'racing', previous: 'countdown' });
   });
 
-  it('introduces the field on a fresh grid, and not again on a retry', () => {
+  it('introduces a new driver, then the field on a fresh grid, and neither again on a retry', () => {
     grid('title');
-    expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
+    expect(slots()).toEqual(['countdown.pick', 'raceStart.field']);
     grid('select');
     expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
     for (const from of ['results', 'paused'] as const) {
@@ -334,6 +327,25 @@ describe('Commentary on the field', () => {
       expect(slots()).toEqual(['countdown.retry', 'raceStart']);
     }
     grid('title');
+    expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
+  });
+
+  it('introduces whoever the highlight came to rest on, once, and nobody it passed on the way', () => {
+    grid('select');
+    slots();
+    bus.emit('phase', { phase: 'select', previous: 'results' });
+    for (const id of ['kit', 'azure', 'shay', 'rev', 'razz']) {
+      bus.emit('gridReset', { player: id });
+      bus.emit('driverSelected', { id });
+      run(0.3);
+    }
+    expect(heard).toEqual([]);
+    grid('select', 'razz');
+    expect(slots()).toEqual(['countdown.pick', 'raceStart.field']);
+    // There and back again is no change of driver.
+    bus.emit('phase', { phase: 'select', previous: 'results' });
+    bus.emit('gridReset', { player: 'moxie' });
+    grid('select', 'razz');
     expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
   });
 
@@ -473,26 +485,74 @@ describe('Commentary on the field', () => {
     expect(slots()).toEqual(['overtake.glim']);
   });
 
-  it('never calls another player Glim', () => {
+  it.each(ROSTER.map((d) => d.id))('sides with the Lumigrams and keeps to the right driver when the player is %s', (player) => {
+    const texts = (bank: McBank) => Object.values(bank).flat(2).map((l) => l.text);
+    const { band } = findDriver(player)!;
+    const other = band === 'misfires' ? 'lumigrams' : 'misfires';
+    const foreign = new Set([
+      ...texts(BAND_LINES[other]),
+      ...Object.entries(PLAYER_LINES).flatMap(([id, bank]) => (id === player ? [] : texts(bank))),
+    ]);
+    const own = new Set([...texts(BAND_LINES[band]), ...texts(PLAYER_LINES[player])]);
+    const said: string[] = [];
     for (let seed = 0; seed < 20; seed++) {
+      bus = new EventBus();
       mc = new Commentary(bus, { random: seeded(seed), total: 9 });
-      mc.onCaption((c) => c && heard.push(c));
-      bus.emit('gridReset', { player: 'razz' });
-      bus.emit('phase', { phase: 'countdown', previous: 'select' });
-      bus.emit('countdown', { n: 3 });
-      run(3);
-      bus.emit('phase', { phase: 'racing', previous: 'countdown' });
-      bus.emit('raceStart', {});
+      // Slots that name a rival or a place fill them in, so compare only what is said word for word.
+      mc.onCaption((c) => c && said.push(c.text));
+      grid('select', player);
+      run(6);
+      bus.emit('wallHit', { speed: 12 });
       run(6);
       place(1, 2);
       run(8);
-      bus.emit('glamFull', {});
+      bus.emit('showtimeStart', {});
       run(8);
       finish(1, true);
       run(16);
     }
-    expect(heard.length).toBeGreaterThan(100);
-    expect(heard.filter((c) => /glim/i.test(c.text))).toEqual([]);
+    expect(said.length).toBeGreaterThan(100);
+    expect(said.filter((t) => foreign.has(t))).toEqual([]);
+    expect(said.filter((t) => own.has(t)).length).toBeGreaterThan(20);
+  });
+
+  it('mostly opens with lines about the driver, where there are any', () => {
+    const own = new Set(PLAYER_LINES.azure.firstDrift!.map(([line]) => line.text));
+    let count = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      bus = new EventBus();
+      mc = new Commentary(bus, { random: seeded(seed), total: 9 });
+      bus.emit('gridReset', { player: 'azure' });
+      bus.emit('driftStart', {});
+      run(0.6);
+      if (own.has(mc.current!.text)) count++;
+    }
+    expect(count).toBeGreaterThan(55);
+    expect(count).toBeLessThan(90);
+  });
+
+  it('remembers what it has said through a look along the line-up', () => {
+    const starts: string[] = [];
+    for (let i = 0; i < LINES.firstDrift.length; i++) {
+      for (const player of ['kit', 'azure', 'rev']) bus.emit('gridReset', { player });
+      bus.emit('phase', { phase: 'countdown', previous: 'select' });
+      bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+      heard = [];
+      bus.emit('driftStart', {});
+      run(0.6);
+      starts.push(heard[0].text);
+    }
+    expect(new Set(starts).size).toBe(starts.length);
+  });
+
+  it('has Rex worry about Glim when she is the rival', () => {
+    bus.emit('gridReset', { player: 'kit' });
+    hit('kit', 'glim');
+    run(20);
+    expect(slots()).toEqual(['contact.glim']);
+    bus.emit('racerFinish', { id: 'glim', position: 1, time: 180 });
+    run(8);
+    expect(slots()).toEqual(['rivalWin.glim']);
   });
 
   it('knows when it was the player who did the hitting', () => {

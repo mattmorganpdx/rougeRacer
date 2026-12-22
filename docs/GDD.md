@@ -82,6 +82,11 @@ The game's hosts, commentators and tutorial voice. They are a double act.
   show — every piece of game UI is diegetically *her*. She knows Glim's secret
   and enjoys watching Rex not figure it out.
 
+Rex is not neutral. He cheers for a Lumigram, is professionally pained when the
+player is a Misfire having a good race, and cannot hide his delight when that
+Misfire finds a wall. SYNTHIA backs nobody, and points out that she can hear him.
+He only misses Jess at races Glim is in, which is all of them.
+
 Dynamic: Rex reacts with feeling, SYNTHIA responds with facts and dry
 understatement. Rex is the hype; SYNTHIA is the data.
 
