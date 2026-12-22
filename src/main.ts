@@ -27,7 +27,7 @@ const bus = new EventBus();
 const input = new Input();
 const track = buildTrack(neonBoardwalk);
 const game = new Game({ track, spec: comet, bus, store: browserStore() });
-const renderer = new Renderer(canvas, track);
+const renderer = new Renderer(canvas, track, bus);
 const ui = new GameUi(bus, uiRoot, game);
 const audio = new GameAudio(bus);
 const mc = new McDirector(bus, uiRoot);
@@ -36,6 +36,9 @@ const mc = new McDirector(bus, uiRoot);
 uiRoot.dataset.phase = game.phase;
 bus.on('phase', ({ phase }) => (uiRoot.dataset.phase = phase));
 
+/** From the latest step: `input.read` consumes presses, so rendering must not call it. */
+let brake = 0;
+
 startLoop(
   (dt) => {
     const { car, pressed } = input.read(dt);
@@ -43,10 +46,11 @@ startLoop(
     if (pressed.pause) game.togglePause();
     if (pressed.back) game.quit();
     game.update(dt, car);
+    brake = car.brake;
     if (game.phase !== 'paused') mc.update(dt);
   },
   () => {
-    renderer.render(game.car);
+    renderer.render(game.car, { brake });
     ui.update();
     audio.update(game.car);
   },
