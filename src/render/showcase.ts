@@ -22,8 +22,8 @@ const ENTRANCE = { angle: 1.4, ease: 6, bounce: 0.07, sway: 17 };
 
 /** Where the camera stands, metres from the turntable and above it, the height of the middle of a car, and how low the sun hangs. */
 const VIEW = { back: 13, up: 2.3, middle: 0.6, sun: 0.07 };
-/** Brighter than anything out on the track, or the dark liveries are lost in front of the sunset. */
-const STAGE_LIGHT = { key: 3.1, hemi: 3.2 };
+/** More light from all round than out on the track, or the dark liveries are lost in front of the sunset. */
+const STAGE_LIGHT = { key: 2.2, hemi: 3.1 };
 /** The deck is pale for the same reason: tyres and sills have to stand out against it. */
 const DECK = { top: 0x7d5fd0, star: 0x9b80e6 };
 /** How far any car reaches to one side as it turns, as a slope from the camera: its corners, at their nearest. */
