@@ -1,6 +1,8 @@
 import type { EventBus, GamePhase } from '../core/events';
-import { LINES } from './lines';
-import type { McBeat, McCaption, McCard, McCategory, McLine, McSpeaker } from './types';
+import { GLIM, ROSTER } from '../race/roster';
+import { fillLine, LINES } from './lines';
+import { PlaceFight, type PlaceNews } from './place-fight';
+import type { McBeat, McCaption, McCard, McCategory, McFacts, McLine, McSlot, McSpeaker } from './types';
 
 interface CueRule {
   priority: number;
@@ -10,17 +12,25 @@ interface CueRule {
   cooldown: number;
   /** Categories sharing a group share a cooldown. */
   group?: string;
-  /** Colour commentary: only fills silence, and leaves some afterwards. */
-  chatter?: boolean;
+  /** Colour commentary: only fills silence, once there has been this many seconds of it. */
+  gap?: number;
+  /** Explains the game: cuts off `field` beats, whatever their priority. */
+  teaches?: boolean;
+  /** About the other cars. */
+  field?: boolean;
   /** Categories this one makes pointless: cut off if playing, dropped if queued. */
   supersedes?: McCategory[];
 }
 
 /** At or above this priority a cue cuts off any lower-priority beat instead of waiting. */
 const INTERRUPT_PRIORITY = 70;
+const CHATTER_GAP = 2.5;
+/** Overtakes are the story of the race, so they need less of a pause than other chatter. */
+const PLACE_GAP = 1;
 
 export const RULES: Record<McCategory, CueRule> = {
-  newRecord: { priority: 100, ttl: 5, cooldown: 0 },
+  // Outlives the classification, which it follows in a field.
+  newRecord: { priority: 100, ttl: 8, cooldown: 0 },
   finish: { priority: 100, ttl: 5, cooldown: 0 },
   timeUp: { priority: 100, ttl: 5, cooldown: 0 },
   raceStart: { priority: 90, ttl: 1, cooldown: Infinity },
@@ -29,18 +39,28 @@ export const RULES: Record<McCategory, CueRule> = {
   // Outlives a best-lap exchange: with three laps, both always land on the same line crossing.
   finalLap: { priority: 78, ttl: 8, cooldown: 0, supersedes: ['lowTime'] },
   lapComplete: { priority: 76, ttl: 3, cooldown: 0, supersedes: ['lowTime'] },
-  lowTime: { priority: 70, ttl: 1.5, cooldown: 12 },
+  lowTime: { priority: 70, ttl: 1.5, cooldown: 12, teaches: true },
   checkpoint: { priority: 60, ttl: 2, cooldown: 6, supersedes: ['lowTime'] },
-  showtime: { priority: 50, ttl: 1.5, cooldown: 0, supersedes: ['glamFull'] },
-  glamFull: { priority: 45, ttl: 2, cooldown: 6 },
-  driftWall: { priority: 40, ttl: 0.8, cooldown: 9, group: 'wall', chatter: true, supersedes: ['firstDrift', 'longDrift'] },
-  wallHit: { priority: 35, ttl: 0.8, cooldown: 9, group: 'wall', chatter: true, supersedes: ['firstDrift', 'longDrift'] },
-  firstDrift: { priority: 30, ttl: 1, cooldown: Infinity, chatter: true },
-  longDrift: { priority: 20, ttl: 0.8, cooldown: 12, chatter: true },
+  showtime: { priority: 50, ttl: 1.5, cooldown: 0, teaches: true, supersedes: ['glamFull'] },
+  glamFull: { priority: 45, ttl: 2, cooldown: 6, teaches: true },
+  firstDrift: { priority: 44, ttl: 1, cooldown: Infinity, teaches: true },
+  // These can wait: the next change of place withdraws them, so until then they are still true.
+  lead: { priority: 43, ttl: 10, cooldown: 15, field: true },
+  leadLost: { priority: 43, ttl: 10, cooldown: 15, field: true },
+  topThree: { priority: 42, ttl: 10, cooldown: Infinity, field: true },
+  lastPlace: { priority: 42, ttl: 10, cooldown: 30, field: true },
+  rivalWin: { priority: 43, ttl: 6, cooldown: Infinity, field: true },
+  driftWall: { priority: 40, ttl: 0.8, cooldown: 9, group: 'wall', gap: CHATTER_GAP, supersedes: ['firstDrift', 'longDrift'] },
+  // Long enough to outlast a remark about the bump that came with the pass.
+  overtake: { priority: 38, ttl: 5, cooldown: 5, group: 'place', gap: PLACE_GAP, field: true },
+  overtaken: { priority: 38, ttl: 5, cooldown: 5, group: 'place', gap: PLACE_GAP, field: true },
+  rivalHome: { priority: 37, ttl: 3, cooldown: 8, gap: PLACE_GAP, field: true },
+  contact: { priority: 36, ttl: 1.5, cooldown: 12, gap: CHATTER_GAP, field: true },
+  wallHit: { priority: 35, ttl: 0.8, cooldown: 9, group: 'wall', gap: CHATTER_GAP, supersedes: ['firstDrift', 'longDrift'] },
+  longDrift: { priority: 20, ttl: 0.8, cooldown: 12, gap: CHATTER_GAP },
   titleIdle: { priority: 0, ttl: 1, cooldown: 0 },
 };
 
-const CHATTER_GAP = 2.5;
 const CHARS_PER_SECOND = 48;
 
 const FIRST_DRIFT_AFTER = 0.5;
@@ -49,6 +69,15 @@ const LONG_DRIFT_AFTER = 2.5;
 const DRIFT_WALL_WINDOW = 0.35;
 /** Softer brushes than this (m/s into the wall) pass without comment. */
 const WALL_REMARK_SPEED = 5;
+/** Closing speed, m/s, below which two cars touching is just racing. */
+const CONTACT_REMARK_SPEED = 4;
+
+/** The categories a settled place fight can turn into; at most one is ever queued. */
+const PLACE_CATEGORIES: McCategory[] = ['lead', 'leadLost', 'topThree', 'lastPlace', 'overtake', 'overtaken'];
+/** From this many places at once, it was a crowd and not one rival. */
+const CROWD = 3;
+
+const bandOf = (id: string | null) => ROSTER.find((d) => d.id === id)?.band;
 
 const TITLE_FIRST_IDLE = 3;
 const TITLE_IDLE_GAP = 9;
@@ -63,11 +92,15 @@ export interface CommentaryOptions {
   random?: () => number;
   /** Laps in the race, so the final lap can be called as it begins. Defaults to the GDD's 3. */
   laps?: number;
-  lines?: Record<McCategory, McBeat[]>;
+  /** Cars in the race. Default 1: a solo race, called as a time trial. */
+  total?: number;
+  lines?: Record<McSlot, McBeat[]>;
 }
 
 interface Cue {
   category: McCategory;
+  slot: McSlot;
+  facts: McFacts;
   expires: number;
 }
 
@@ -85,7 +118,8 @@ interface Playing {
 export class Commentary {
   private readonly random: () => number;
   private readonly laps: number;
-  private readonly lines: Record<McCategory, McBeat[]>;
+  private readonly total: number;
+  private readonly lines: Record<McSlot, McBeat[]>;
 
   private now = 0;
   /** null until the game announces a phase or any racing happens. */
@@ -97,26 +131,36 @@ export class Commentary {
   private silentSince = -Infinity;
   private idleAt = TITLE_FIRST_IDLE;
   private readyAt = new Map<string, number>();
-  private bags = new Map<McCategory, McBeat[]>();
-  private lastBeat = new Map<McCategory, McBeat>();
+  private bags = new Map<McSlot, McBeat[]>();
+  private lastBeat = new Map<McSlot, McBeat>();
 
   private drifting = false;
   private driftTime = 0;
   private driftEndedAt = -Infinity;
+
+  /** A new grid has been set and its countdown has not begun. */
+  private newGrid = false;
+  private retry = false;
+  private readonly fight = new PlaceFight();
+  /** The player's, as last announced. */
+  private place: number;
 
   private listeners: ((caption: McCaption | null) => void)[] = [];
 
   constructor(bus: EventBus, options: CommentaryOptions = {}) {
     this.random = options.random ?? Math.random;
     this.laps = options.laps ?? 3;
+    this.total = options.total ?? 1;
     this.lines = options.lines ?? LINES;
+    this.place = this.total;
+    const field = this.total > 1;
 
-    bus.on('phase', ({ phase }) => this.onPhase(phase));
+    bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
     bus.on('gridReset', () => this.resetRace());
     bus.on('countdown', ({ n }) => {
-      if (n === 3) this.cueRace('countdown');
+      if (n === 3) this.cueRace('countdown', field ? (this.retry ? 'retry' : 'grid') : undefined);
     });
-    bus.on('raceStart', () => this.cueRace('raceStart'));
+    bus.on('raceStart', () => this.cueRace('raceStart', field && !this.retry ? 'field' : undefined));
     bus.on('checkpoint', () => this.cueRace('checkpoint'));
     bus.on('lap', ({ lap, best, final }) => {
       // The last lap is raceFinish's moment.
@@ -142,8 +186,29 @@ export class Commentary {
     bus.on('showtimeStart', () => this.cueRace('showtime'));
     bus.on('showtimeEnd', () => this.dropQueued(['showtime']));
     bus.on('lowTime', () => this.cueRace('lowTime'));
-    bus.on('timeUp', () => this.cueEnding('timeUp'));
-    bus.on('raceFinish', ({ record }) => this.cueEnding(record ? 'newRecord' : 'finish'));
+    bus.on('timeUp', () => {
+      if (!field) return this.cueEnding('timeUp');
+      const rank = this.classify(this.place, this.total);
+      this.cueEnding('timeUp', rank === 'win' ? 'podium' : rank, { place: this.place });
+    });
+    bus.on('raceFinish', ({ record, position: place, total }) => {
+      if (total === 1) return this.cueEnding(record ? 'newRecord' : 'finish');
+      this.cueEnding('finish', this.classify(place, total), { place });
+      if (record) this.cue('newRecord', place > 1 ? 'beaten' : undefined, { place });
+    });
+
+    bus.on('position', (change) => {
+      this.place = change.position;
+      this.fight.change(change, this.dropQueued(PLACE_CATEGORIES));
+    });
+    bus.on('contact', ({ a, b, speed }) => {
+      if (a === GLIM.id && speed >= CONTACT_REMARK_SPEED) this.cueRace('contact', b, { rival: b, speed });
+    });
+    bus.on('racerFinish', ({ id, position: place }) => {
+      if (id === GLIM.id) return;
+      if (place === 1) this.cueRace('rivalWin', bandOf(id), { rival: id });
+      else this.cueRace('rivalHome', undefined, { rival: id, place });
+    });
   }
 
   /** The line being spoken, or null in silence. */
@@ -192,6 +257,9 @@ export class Commentary {
       if (passed(LONG_DRIFT_AFTER)) this.cueRace('longDrift');
     }
 
+    const news = this.fight.update(dt);
+    if (news) this.callPlace(news);
+
     if (!this.playing && this.onTitle() && this.now >= this.idleAt) this.cue('titleIdle');
 
     this.advance(dt);
@@ -202,10 +270,13 @@ export class Commentary {
     return this.phase === null || this.phase === 'title';
   }
 
-  private onPhase(phase: GamePhase): void {
+  private onPhase(phase: GamePhase, previous: GamePhase): void {
     this.phase = phase;
     if (phase === 'title') {
       this.idleAt = this.now + TITLE_FIRST_IDLE;
+    } else if (phase === 'countdown') {
+      if (this.newGrid) this.retry = previous !== 'title';
+      this.newGrid = false;
     } else if (phase === 'results') {
       this.drifting = false;
       this.queue = this.queue.filter((c) => RULES[c.category].priority >= RULES.finish.priority);
@@ -214,6 +285,9 @@ export class Commentary {
 
   private resetRace(): void {
     this.queue = [];
+    this.newGrid = true;
+    this.fight.clear();
+    this.place = this.total;
     this.readyAt.clear();
     this.drifting = false;
     this.driftEndedAt = -Infinity;
@@ -224,32 +298,60 @@ export class Commentary {
     }
   }
 
-  private cueRace(category: McCategory): void {
+  private callPlace({ from, to, total, rival }: PlaceNews): void {
+    const facts = { rival, place: to };
+    let milestone: McCategory | null = null;
+    if (to === 1) milestone = 'lead';
+    else if (from === 1) milestone = 'leadLost';
+    else if (to === total) milestone = 'lastPlace';
+    else if (to <= 3 && from > 3) milestone = 'topThree';
+
+    if (milestone && this.ready(milestone)) this.cueRace(milestone, bandOf(rival), facts);
+    else this.cueRace(to < from ? 'overtake' : 'overtaken', Math.abs(to - from) < CROWD ? rival : null, facts);
+  }
+
+  private classify(place: number, total: number): string {
+    if (place === 1) return 'win';
+    if (place === total) return 'last';
+    return place <= 3 ? 'podium' : 'midfield';
+  }
+
+  private cueRace(category: McCategory, variant?: string | null, facts?: McFacts): void {
     if (this.phase === 'title' || this.phase === 'results') return;
     this.phase ??= 'racing';
-    this.cue(category);
+    this.cue(category, variant, facts);
   }
 
   /** Endings may arrive on either side of the switch to the results phase. */
-  private cueEnding(category: McCategory): void {
+  private cueEnding(category: McCategory, variant?: string, facts?: McFacts): void {
     if (this.phase === 'title') return;
     this.phase ??= 'racing';
     this.queue = [];
+    this.fight.clear();
     this.drifting = false;
-    this.cue(category);
+    this.cue(category, variant, facts);
   }
 
-  private cue(category: McCategory): void {
+  private ready(category: McCategory): boolean {
+    return this.now >= (this.readyAt.get(RULES[category].group ?? category) ?? -Infinity);
+  }
+
+  private cue(category: McCategory, variant?: string | null, facts: McFacts = {}): void {
     const rule = RULES[category];
-    if (this.now < (this.readyAt.get(rule.group ?? category) ?? -Infinity)) return;
+    if (!this.ready(category)) return;
     if (this.queue.some((c) => c.category === category)) return;
     if (rule.supersedes) this.dropQueued(rule.supersedes);
-    this.queue.push({ category, expires: this.now + rule.ttl });
+    const own = `${category}.${variant}`;
+    const slot = own in this.lines ? (own as McSlot) : category;
+    this.queue.push({ category, slot, facts, expires: this.now + rule.ttl });
     this.pump();
   }
 
-  private dropQueued(categories: McCategory[]): void {
+  /** Returns whether there was anything to drop. */
+  private dropQueued(categories: McCategory[]): boolean {
+    const before = this.queue.length;
     this.queue = this.queue.filter((c) => !categories.includes(c.category));
+    return this.queue.length < before;
   }
 
   /** Gives the floor to the best queued cue, if it is allowed to take it. */
@@ -259,22 +361,22 @@ export class Commentary {
     for (const c of this.queue) {
       if (this.mayTakeFloor(c.category) && (!next || RULES[c.category].priority > RULES[next.category].priority)) next = c;
     }
-    if (next) this.play(next.category);
+    if (next) this.play(next);
   }
 
   private mayTakeFloor(category: McCategory): boolean {
     const rule = RULES[category];
-    if (!this.playing) return !rule.chatter || this.now - this.silentSince >= CHATTER_GAP;
+    if (!this.playing) return this.now - this.silentSince >= (rule.gap ?? 0);
     const playing = this.playing.category;
-    if (rule.supersedes?.includes(playing)) return true;
+    if (rule.supersedes?.includes(playing) || (rule.teaches && RULES[playing].field)) return true;
     return rule.priority > RULES[playing].priority && (rule.priority >= INTERRUPT_PRIORITY || playing === 'titleIdle');
   }
 
-  private play(category: McCategory): void {
+  private play({ category, slot, facts }: Cue): void {
     const rule = RULES[category];
     this.dropQueued([category]);
     this.readyAt.set(rule.group ?? category, this.now + rule.cooldown);
-    const beat = this.draw(category);
+    const beat = this.draw(slot).map((line) => ({ ...line, text: fillLine(line.text, facts) }));
     this.playing = { category, beat, index: 0, t: 0, firstId: this.nextId };
     this.nextId += beat.length;
     this.announce();
@@ -297,18 +399,18 @@ export class Commentary {
     this.announce();
   }
 
-  /** Shuffle bag: every beat in a category plays once before any repeats, and never twice running. */
-  private draw(category: McCategory): McBeat {
-    let bag = this.bags.get(category);
+  /** Shuffle bag: every beat in a slot plays once before any repeats, and never twice running. */
+  private draw(slot: McSlot): McBeat {
+    let bag = this.bags.get(slot);
     if (!bag?.length) {
-      bag = [...this.lines[category]];
-      this.bags.set(category, bag);
+      bag = [...this.lines[slot]];
+      this.bags.set(slot, bag);
     }
-    const last = this.lastBeat.get(category);
+    const last = this.lastBeat.get(slot);
     const choices = bag.length > 1 ? bag.filter((b) => b !== last) : bag;
     const beat = choices[Math.floor(this.random() * choices.length)];
     bag.splice(bag.indexOf(beat), 1);
-    this.lastBeat.set(category, beat);
+    this.lastBeat.set(slot, beat);
     return beat;
   }
 

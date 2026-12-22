@@ -1,19 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EventBus } from '../core/events';
+import { EventBus, type GamePhase } from '../core/events';
+import { RIVALS } from '../race/roster';
 import { Commentary } from './commentary';
 import { LINES } from './lines';
+import { seeded } from './seeded';
 import type { McCaption } from './types';
 
 const DT = 1 / 60;
-
-function seeded(seed: number): () => number {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe('Commentary', () => {
   let bus: EventBus;
@@ -263,5 +256,253 @@ describe('Commentary', () => {
     };
     expect(play()).toEqual(play());
     expect(play().length).toBeGreaterThan(5);
+  });
+});
+
+describe('Commentary on the field', () => {
+  let bus: EventBus;
+  let mc: Commentary;
+  let heard: McCaption[];
+
+  const run = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / DT); i++) mc.update(DT);
+  };
+  const categories = () => heard.map((c) => c.category).filter((c, i, a) => c !== a[i - 1]);
+  const place = (position: number, previous: number, rival: string | null = null) =>
+    bus.emit('position', { position, previous, total: 9, rival });
+  const hit = (a: string, b: string, speed = 10) => bus.emit('contact', { a, b, speed });
+  const finish = (position: number, record = false) => {
+    bus.emit('raceFinish', { totalTime: 180, bestLap: 60, record, position, total: 9 });
+    bus.emit('phase', { phase: 'results', previous: 'racing' });
+  };
+  const grid = (previous: GamePhase) => {
+    bus.emit('gridReset', {});
+    bus.emit('phase', { phase: 'countdown', previous });
+    bus.emit('countdown', { n: 3 });
+    run(3);
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+    bus.emit('raceStart', {});
+  };
+  /** Every slot whose templates could have produced what was heard since the last call. */
+  const slots = (): string[] => {
+    const found = heard.flatMap(({ text }) =>
+      Object.entries(LINES)
+        .filter(([, beats]) =>
+          beats.flat().some((l) => {
+            const literal = l.text.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+            return new RegExp(`^${literal.join('.+')}$`).test(text);
+          }),
+        )
+        .map(([slot]) => slot),
+    );
+    heard = [];
+    return [...new Set(found)];
+  };
+
+  beforeEach(() => {
+    bus = new EventBus();
+    mc = new Commentary(bus, { random: seeded(7), total: 9 });
+    heard = [];
+    mc.onCaption((c) => c && heard.push(c));
+    bus.emit('gridReset', {});
+    bus.emit('phase', { phase: 'countdown', previous: 'title' });
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+  });
+
+  it('introduces the field on a fresh grid, and not again on a retry', () => {
+    grid('title');
+    expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
+    for (const from of ['results', 'paused'] as const) {
+      grid(from);
+      expect(slots()).toEqual(['countdown.retry', 'raceStart']);
+    }
+    grid('title');
+    expect(slots()).toEqual(['countdown.grid', 'raceStart.field']);
+  });
+
+  it('is not fooled into a retry by pausing the countdown', () => {
+    bus.emit('gridReset', {});
+    bus.emit('phase', { phase: 'countdown', previous: 'title' });
+    bus.emit('phase', { phase: 'paused', previous: 'countdown' });
+    bus.emit('phase', { phase: 'countdown', previous: 'paused' });
+    bus.emit('raceStart', {});
+    expect(slots()).toEqual(['raceStart.field']);
+  });
+
+  it.each(RIVALS.map((r) => r.id))('has something to say about passing %s, and being passed', (id) => {
+    place(6, 7, id);
+    run(10);
+    expect(slots()).toEqual([`overtake.${id}`]);
+    place(7, 6, id);
+    run(10);
+    expect(slots()).toEqual([`overtaken.${id}`]);
+  });
+
+  it('falls back to general lines when it cannot name one rival', () => {
+    place(6, 8);
+    run(10);
+    expect(slots()).toEqual(['overtake']);
+    place(8, 6);
+    run(10);
+    expect(slots()).toEqual(['overtaken']);
+    place(7, 8, 'a stranger');
+    run(10);
+    expect(slots()).toEqual(['overtake']);
+  });
+
+  it('waits for a fight to settle and reports how it ended', () => {
+    place(7, 8, 'squall');
+    run(0.5);
+    place(8, 7, 'squall');
+    run(0.5);
+    place(7, 8, 'squall');
+    run(0.5);
+    place(6, 7, 'shay');
+    run(0.9);
+    expect(heard).toEqual([]);
+    run(10);
+    expect(slots()).toEqual(['overtake.shay']);
+  });
+
+  it('says nothing about a fight that changed nothing', () => {
+    place(7, 8, 'squall');
+    run(0.5);
+    place(8, 7, 'squall');
+    run(10);
+    expect(heard).toEqual([]);
+  });
+
+  it('withdraws news that is overtaken before it airs', () => {
+    bus.emit('checkpoint', { index: 0, bonus: 21 });
+    place(7, 8, 'kit');
+    run(1.2);
+    expect(mc.current?.category).toBe('checkpoint');
+    place(8, 7, 'kit');
+    run(12);
+    expect(categories()).toEqual(['checkpoint']);
+  });
+
+  it('calls the landmarks, but the top three only once', () => {
+    const steps: [number, number, string][] = [
+      [3, 4, 'topThree'], [1, 3, 'lead'], [2, 1, 'leadLost'], [4, 2, 'overtaken'], [3, 4, 'overtake'], [9, 3, 'lastPlace'],
+    ];
+    for (const [to, from, category] of steps) {
+      heard = [];
+      place(to, from);
+      run(16);
+      expect(categories()).toEqual([category]);
+    }
+  });
+
+  it('boos when it is a Misfire who takes the lead', () => {
+    place(2, 1, 'razz');
+    run(10);
+    expect(slots()).toEqual(['leadLost.misfires']);
+    place(1, 2, 'razz');
+    run(20);
+    heard = [];
+    place(2, 1, 'azure');
+    run(10);
+    expect(slots()).toEqual(['leadLost']);
+  });
+
+  it.each([
+    ['glamFull', () => bus.emit('glamFull', {})],
+    ['showtime', () => bus.emit('showtimeStart', {})],
+    ['lowTime', () => bus.emit('lowTime', { remaining: 10 })],
+    ['firstDrift', () => (bus.emit('driftStart', {}), run(0.6))],
+  ])('lets %s cut off talk about the field', (category, teach) => {
+    place(1, 2, 'razz');
+    run(1.2);
+    expect(mc.current?.category).toBe('lead');
+    teach();
+    expect(mc.current?.category).toBe(category);
+  });
+
+  it('lets no talk about the field cut off a lesson, or jump the queue ahead of one', () => {
+    bus.emit('glamFull', {});
+    place(1, 2, 'razz');
+    hit('glim', 'moxie');
+    bus.emit('racerFinish', { id: 'azure', position: 1, time: 170 });
+    run(1.2);
+    expect(mc.current?.category).toBe('glamFull');
+    bus.emit('showtimeStart', {});
+    expect(mc.current?.category).toBe('showtime');
+  });
+
+  it('remarks on hard contact with the player, by name and speed', () => {
+    hit('moxie', 'rev');
+    hit('glim', 'moxie', 3);
+    expect(mc.current).toBeNull();
+    hit('glim', 'moxie', 10);
+    run(6);
+    expect(slots()).toEqual(['contact.moxie']);
+    mc = new Commentary(bus, { total: 9, lines: { ...LINES, contact: [[{ who: 'synthia', text: '{rival}, {speed}.' }]] } });
+    hit('glim', 'kit', 10);
+    expect(mc.current?.text).toBe('Kit, 36 km/h.');
+  });
+
+  it('calls the winner home, then the odd one of the rest, but never the player', () => {
+    bus.emit('racerFinish', { id: 'cortina', position: 1, time: 180 });
+    run(8);
+    expect(slots()).toEqual(['rivalWin.misfires']);
+    bus.emit('racerFinish', { id: 'kit', position: 2, time: 188 });
+    bus.emit('racerFinish', { id: 'rev', position: 3, time: 188 });
+    run(6);
+    expect(categories()).toEqual(['rivalHome']);
+    expect(heard.length).toBeLessThanOrEqual(2);
+    heard = [];
+    run(10);
+    bus.emit('racerFinish', { id: 'glim', position: 4, time: 200 });
+    run(6);
+    expect(heard).toEqual([]);
+  });
+
+  it.each([
+    [1, 'win'],
+    [2, 'podium'],
+    [3, 'podium'],
+    [5, 'midfield'],
+    [9, 'last'],
+  ])('has a send-off for finishing %i', (position, rank) => {
+    place(position, position + 1, 'kit');
+    finish(position);
+    run(20);
+    expect(slots()).toEqual([`finish.${rank}`]);
+  });
+
+  it('adds a record after the classification, without claiming nobody was quicker', () => {
+    finish(1, true);
+    run(20);
+    expect(slots()).toEqual(['finish.win', 'newRecord']);
+    grid('results');
+    heard = [];
+    finish(5, true);
+    run(20);
+    expect(slots()).toEqual(['finish.midfield', 'newRecord.beaten']);
+  });
+
+  it.each([
+    [1, 'timeUp.podium'],
+    [3, 'timeUp.podium'],
+    [6, 'timeUp'],
+    [9, 'timeUp.last'],
+  ])('knows the place when time runs out in %i', (position, slot) => {
+    if (position < 9) place(position, 9);
+    bus.emit('timeUp', {});
+    run(10);
+    expect(slots()).toEqual([slot]);
+  });
+
+  it('never says the same thing about a rival twice running', () => {
+    for (let i = 0; i < 12; i++) {
+      place(6, 7, 'razz');
+      run(10);
+      place(7, 6, 'razz');
+      run(10);
+    }
+    const texts = heard.map((c) => c.text);
+    expect(texts.length).toBeGreaterThan(24);
+    expect(texts.some((t, i) => texts.slice(Math.max(0, i - 4), i).includes(t))).toBe(false);
   });
 });

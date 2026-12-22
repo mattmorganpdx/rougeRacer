@@ -32,7 +32,7 @@ const renderer = new Renderer(canvas, track, bus);
 const audio = new GameAudio(bus);
 audio.setTrack(track);
 const ui = new GameUi(bus, uiRoot, game, audio);
-const mc = new McDirector(bus, uiRoot, { laps: track.def.laps });
+const mc = new McDirector(bus, uiRoot, { laps: track.def.laps, total: game.racers.length });
 
 // For CSS, scripts/shot.mjs and scripts/e2e.mjs.
 uiRoot.dataset.phase = game.phase;
