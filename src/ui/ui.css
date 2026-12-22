@@ -5,6 +5,8 @@
   --yellow: #ffe14d;
   --violet: #7a2cd6;
   --ink: #1a0833;
+  --lumigrams: var(--pink);
+  --misfires: #b6ff3c;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -14,6 +16,8 @@
   user-select: none;
   -webkit-user-select: none;
 }
+
+.rr-ui [hidden] { display: none; }
 
 .rr-hud, .rr-screen { position: absolute; inset: 0; display: none; }
 [data-phase='countdown'] .rr-hud, [data-phase='racing'] .rr-hud, [data-phase='paused'] .rr-hud { display: block; }
@@ -127,20 +131,99 @@
 /* Only pad players can get here without having made the click or key press that browsers want before any sound. */
 .rr-unlock { margin-top: 0.6em; font-size: 0.75em; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); visibility: hidden; }
 [data-device='pad'][data-sound='locked'] .rr-unlock { visibility: visible; }
-.rr-title-best { position: absolute; bottom: 0.9em; width: 16em; padding: 0.4em 0.9em; }
+.rr-title-best { position: absolute; bottom: 0.7em; width: 16.5em; padding: 0.35em 0.9em 0.4em; }
+.rr-title-track { text-align: center; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-title-format { margin: 0.1em 0 0.2em; text-align: center; font-size: 1.15em; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-title-best .rr-row { font-size: 0.9em; }
 
 /* Race HUD */
 
-.rr-lap { position: absolute; top: 1em; left: 1.4em; width: 13em; padding: 0.35em 0.8em 0.45em; }
-.rr-lap .rr-row:not(:first-child) { font-size: 0.95em; }
-.rr-lap-count { font-size: 1.9em; line-height: 1; text-shadow: 0.09em 0.09em 0 var(--ink), 0.14em 0.14em 0 var(--pink); }
+.rr-side { position: absolute; top: 1em; display: flex; flex-direction: column; gap: 0.7em; }
+.rr-side-left { left: 1.4em; align-items: flex-start; }
+.rr-side-right { right: 1.4em; align-items: flex-end; }
+
+.rr-lap { width: 10.5em; padding: 0.3em 0.8em 0.4em; }
+.rr-lap .rr-row:not(:first-child) { font-size: 0.9em; }
+.rr-lap-count { font-size: 1.7em; line-height: 1; text-shadow: 0.09em 0.09em 0 var(--ink), 0.14em 0.14em 0 var(--pink); }
 .rr-final .rr-lap-count { color: var(--yellow); }
 
-.rr-place { position: absolute; top: 7em; left: 1.4em; padding: 0.3em 0.8em 0.35em; }
-.rr-place-value { font-size: 1.5em; line-height: 1; white-space: nowrap; text-shadow: 0.09em 0.09em 0 var(--ink); }
-.rr-place[hidden], .rr-row[hidden] { display: none; }
+/* No plate: it has to be the first thing read, so it is lettering big enough to stand on its own. */
+.rr-place {
+  display: grid;
+  grid-template: 'number suffix' 1fr 'number total' auto / auto auto;
+  line-height: 1;
+  -webkit-text-stroke: 0.3em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.15em 0.15em 0 var(--ink), 0.3em 0.3em 0 var(--pink), 0.42em 0.42em 0 var(--ink);
+  transform-origin: 0 20%;
+}
+.rr-place-number { grid-area: number; font-size: 5.4em; line-height: 0.86; -webkit-text-stroke-width: 0.09em; text-shadow: 0.03em 0.03em 0 var(--ink), 0.07em 0.07em 0 var(--pink), 0.1em 0.1em 0 var(--ink); }
+.rr-place-suffix { grid-area: suffix; font-size: 2em; -webkit-text-stroke-width: 0.17em; text-shadow: 0.05em 0.05em 0 var(--ink), 0.12em 0.12em 0 var(--pink), 0.18em 0.18em 0 var(--ink); }
+.rr-place-total { grid-area: total; margin-left: 0.15em; font-size: 1.5em; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); -webkit-text-stroke-width: 0.2em; }
+.rr-leading .rr-place-number, .rr-leading .rr-place-suffix { color: var(--yellow); }
+.rr-gained { animation: rr-gained 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.rr-lost { animation: rr-lost 0.7s ease-out; }
 
-.rr-speed { position: absolute; top: 1em; right: 1.4em; display: flex; align-items: baseline; justify-content: flex-end; gap: 0.4em; width: 10.5em; padding: 0.3em 0.8em 0.35em; border-color: var(--pink); }
+.rr-tower { --pitch: 1.4em; position: relative; width: 11em; height: calc(var(--rows) * var(--pitch)); }
+.rr-tower-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  height: 1.28em;
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding-right: 0.5em;
+  background: #1a0833d9;
+  transform: translateY(calc(var(--row) * var(--pitch))) skewX(-9deg);
+  transition: transform 0.25s ease-out;
+  text-shadow: 0.1em 0.1em 0 var(--ink);
+  white-space: nowrap;
+}
+.rr-tower-pos { width: 1.3em; text-align: center; color: var(--cyan); }
+.rr-chip { align-self: stretch; width: 1.1em; display: grid; place-items: center; }
+/* The dot is the one on the map. */
+.rr-chip::before { content: ''; width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--body); border: 0.12em solid var(--accent); box-shadow: 0 0 0 0.1em var(--ink); }
+[data-band='lumigrams'] .rr-chip { background: var(--lumigrams); }
+[data-band='misfires'] .rr-chip { background: var(--misfires); }
+.rr-tower-name { font-size: 0.85em; }
+.rr-tower-gap { margin-left: auto; font-size: 0.85em; color: var(--yellow); }
+.rr-tower-row.rr-me { z-index: 1; color: var(--ink); background: var(--yellow); text-shadow: none; box-shadow: 0.2em 0.2em 0 var(--ink); }
+.rr-me .rr-tower-pos { color: inherit; }
+.rr-flagged::after, .rr-ticker::before {
+  content: '';
+  width: 1em;
+  height: 0.8em;
+  background: conic-gradient(#fff 25%, var(--ink) 0 50%, #fff 0 75%, var(--ink) 0) 0 0 / 0.5em 0.4em;
+}
+.rr-ticker {
+  position: absolute;
+  top: 100%;
+  left: -0.4em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.2em 0.7em;
+  font-size: 0.85em;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: 0.2em 0.2em 0 var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+}
+.rr-ticker.rr-flash { animation-duration: 3.5s; }
+
+.rr-map { width: 11em; height: 11em; overflow: visible; filter: drop-shadow(0.2em 0.2em 0 var(--ink)); }
+.rr-map polygon { fill: none; stroke-linejoin: round; }
+.rr-map-edge { stroke: var(--ink); stroke-width: 7; }
+.rr-map-road { stroke: var(--cyan); stroke-width: 2.6; }
+.rr-map-start { stroke: #fff; stroke-width: 2.4; }
+.rr-dot { stroke-width: 1.3; }
+.rr-dot-me { stroke-width: 2; }
+
+.rr-speed { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.4em; width: 10.5em; padding: 0.3em 0.8em 0.35em; border-color: var(--pink); }
 .rr-speed-value { font-size: 2.9em; line-height: 1; text-shadow: 0.06em 0.06em 0 var(--ink), 0.1em 0.1em 0 var(--pink); }
 .rr-boost .rr-speed-value { color: var(--yellow); }
 .rr-boost { border-color: var(--yellow); }
@@ -180,7 +263,7 @@
 .rr-banner-note { padding: 0 0.4em; color: var(--ink); background: var(--yellow); text-shadow: none; transform: skewX(-9deg); }
 .rr-flash { animation: rr-flash 2.2s both; }
 
-.rr-glam { position: absolute; bottom: 1.1em; left: 50%; width: 17em; margin-left: -8.5em; }
+.rr-glam { position: absolute; bottom: 1.1em; left: 50%; width: 17em; transform: translateX(-50%); }
 .rr-glam-head { display: flex; align-items: center; justify-content: center; gap: 0.5em; height: 1.7em; }
 /* Outlined because tyre smoke rises right behind it. */
 .rr-glam-label { letter-spacing: 0.06em; -webkit-text-stroke: 0.28em var(--ink); paint-order: stroke fill; text-shadow: 0.1em 0.1em 0 var(--ink); }
@@ -254,19 +337,45 @@
 /* Results and pause */
 
 .rr-results, .rr-pause { background: #1a0833a6; }
-.rr-results { padding-top: 2em; gap: 1.5em; }
+.rr-results { padding-top: 0.8em; gap: 0.7em; }
+.rr-results .rr-headline { font-size: 3.4em; }
+/* As tall as these are, the usual slant would push the last row well to the left of the first. */
+.rr-field, .rr-board { transform: skewX(-4deg); }
+.rr-boards { display: flex; align-items: stretch; gap: 1.2em; margin-top: 0.3em; }
 .rr-results .rr-headline { animation: rr-land 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .rr-results[data-outcome='timeUp'] .rr-headline { color: #fff; }
-.rr-board { display: flex; gap: 2em; width: 35em; padding: 1em 1.6em; }
-.rr-laps, .rr-totals { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.35em; }
-.rr-laps { padding-right: 2em; border-right: 0.12em solid #35e6ff66; }
-.rr-lap-row { font-size: 1.15em; }
+.rr-board { display: flex; flex-direction: column-reverse; justify-content: space-between; width: 17em; padding: 0.7em 1.2em 0.8em; }
+.rr-laps, .rr-totals { display: flex; flex-direction: column; gap: 0.3em; }
+.rr-laps { padding-top: 0.6em; border-top: 0.12em solid #35e6ff66; }
+
+.rr-field { width: 35em; padding: 0.3em 0.5em 0.45em; }
+.rr-field-row {
+  display: grid;
+  grid-template-columns: 2.2em 1.25fr 1.5fr 1.35fr 1.15fr;
+  align-items: center;
+  gap: 0.5em;
+  height: 1.55em;
+  padding: 0 0.6em;
+  text-shadow: 0.12em 0.12em 0 var(--ink);
+  white-space: nowrap;
+}
+.rr-field-row:nth-child(even) { background: #ffffff14; }
+.rr-field-row > :nth-child(n + 4) { text-align: right; }
+.rr-field-row > :first-child { text-align: center; color: var(--cyan); }
+.rr-field-head { height: 1.2em; }
+.rr-field-head > * { font-size: 0.72em; letter-spacing: 0.06em; color: var(--cyan); }
+.rr-field-row[data-band] > :nth-child(3) { font-size: 0.8em; }
+.rr-field-row[data-band='lumigrams'] > :nth-child(3) { color: #ff8cc4; }
+.rr-field-row[data-band='misfires'] > :nth-child(3) { color: var(--misfires); }
+.rr-field-row[data-band] > :last-child { font-size: 0.85em; opacity: 0.8; }
+.rr-field-row.rr-fastest-lap > :last-child { color: var(--yellow); opacity: 1; }
+.rr-field-row.rr-me, .rr-field-row.rr-me > * { color: var(--ink) !important; background: var(--yellow); text-shadow: none; opacity: 1; }
 .rr-fastest .rr-time, .rr-fastest .rr-label { color: var(--yellow); }
 .rr-total { font-size: 2em; line-height: 1; text-shadow: 0.07em 0.07em 0 var(--ink), 0.12em 0.12em 0 var(--pink); }
 .rr-callout {
   position: absolute;
-  top: -1.5em;
-  right: -1.5em;
+  top: 7.2em;
+  right: -1em;
   padding: 0.5em 0.9em;
   color: var(--ink);
   background: var(--yellow);
@@ -275,8 +384,17 @@
   transform: skewX(9deg) rotate(7deg);
   animation: rr-stamp 0.35s 0.45s cubic-bezier(0.3, 0, 0.6, 1) backwards;
 }
-.rr-callout[hidden] { display: none; }
-.rr-pause { justify-content: center; gap: 1.3em; padding-bottom: 5em; box-sizing: border-box; }
+/* Without the classification next to it the board is too short to have room inside. */
+:where(.rr-field[hidden]) + .rr-board .rr-callout { top: -0.6em; right: -7em; }
+
+/* Under the clock and over the MC cards. The board has everything the sides of the HUD would say, so those step aside. */
+.rr-pause { flex-direction: row; justify-content: center; align-items: flex-start; gap: 2.4em; padding-top: 6.6em; box-sizing: border-box; }
+.rr-pause-menu { display: flex; flex-direction: column; align-items: center; gap: 1em; }
+.rr-pause .rr-prompts { display: grid; grid-template-columns: auto auto; gap: 0.9em; margin-top: 0.6em; }
+.rr-pause .rr-field { width: 28em; }
+.rr-pause .rr-field-row { grid-template-columns: 2.2em 1.2fr 1.4fr 1.1fr; }
+.rr-pause .rr-field-row > :nth-child(5) { display: none; }
+[data-phase='paused'] .rr-side, [data-phase='paused'] .rr-glam { visibility: hidden; }
 
 @keyframes rr-shimmer { 0% { opacity: 1; } 44% { opacity: 0.88; } 48% { opacity: 1; } 79% { opacity: 0.93; } 82% { opacity: 1; } }
 @keyframes rr-blink { 0% { opacity: 1; } 65% { opacity: 0.15; } }
@@ -289,10 +407,48 @@
 @keyframes rr-glow { 0% { background-color: #1a0833d0; } 50% { background-color: var(--pink); } }
 @keyframes rr-alarm { 0% { background: #ffe14d; } 50% { background: #e3122f; } }
 @keyframes rr-flash { 0% { opacity: 0; transform: translateY(-0.6em) scale(1.3); } 9%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes rr-gained { 0% { transform: translateY(1em) scale(0.6); } 35% { transform: translateY(-0.3em) scale(1.3) rotate(-4deg); filter: brightness(1.4) drop-shadow(0 0 0.8em var(--yellow)); } 100% { transform: none; } }
+@keyframes rr-lost { 0% { transform: translateY(-0.8em); } 15%, 45% { transform: translate(-0.35em, 0.5em) rotate(7deg) scale(0.88); filter: saturate(0) brightness(0.75); } 30%, 60% { transform: translate(0.35em, 0.5em) rotate(7deg) scale(0.88); filter: saturate(0) brightness(0.75); } 100% { transform: none; } }
 @keyframes rr-hold { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
 
+/* Small and narrow windows: larger lettering, and only the player's neighbours in the running order. */
+@media (max-aspect-ratio: 1/1), (max-width: 720px) {
+  .rr-tower { font-size: 1.2em; height: calc(var(--near-rows) * var(--pitch)); }
+  .rr-tower-row { transform: translateY(calc(var(--near) * var(--pitch))) skewX(-9deg); transition: none; }
+  .rr-tower-row:not(.rr-near) { display: none; }
+}
+
+/* The MC cards never get narrower than 250px, so in small windows they close in on the middle of the screen... */
+@media (max-width: 800px) {
+  .rr-glam { width: min(17em, 100vw - 540px); }
+  .rr-glam-head { white-space: nowrap; }
+  .rr-results { padding-top: 0.4em; gap: 0.4em; }
+}
+
+/* ...and then reach it, so the meter goes above them. */
+@media (max-aspect-ratio: 1/1), (max-width: 620px) {
+  .rr-glam { bottom: calc(2.6vh + 150px); width: 17em; }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .rr-ui { font-size: min(2.6vw, 1.9vh, 40px); }
+  .rr-headline { font-size: 3em; }
+  .rr-tower { font-size: 1.35em; }
+  .rr-bonus { left: 0; right: 0; top: 2.1em; margin: 0; text-align: center; }
+  .rr-banner { top: 16.5em; }
+  .rr-count { top: 23em; }
+  .rr-count[data-n='0'] .rr-count-text { font-size: 4.6em; }
+  .rr-boards { flex-direction: column-reverse; align-items: center; }
+  .rr-board .rr-callout { top: auto; bottom: -0.7em; right: -0.6em; font-size: 0.85em; }
+  .rr-board { width: 35em; flex-direction: row-reverse; gap: 1.6em; }
+  .rr-laps, .rr-totals { flex: 1; }
+  .rr-laps { padding: 0 0 0 1.6em; border-top: 0; border-left: 0.12em solid #35e6ff66; }
+  .rr-pause .rr-field { width: 35em; }
+  .rr-pause { flex-direction: column; align-items: center; justify-content: flex-start; gap: 1.4em; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rr-ui *, .rr-ui *::before { animation: none !important; }
+  .rr-ui *, .rr-ui *::before { animation: none !important; transition: none !important; }
   /* The flashes are information, so they still appear; they just don't move. */
   .rr-ui .rr-flash { animation: rr-hold 2.2s both !important; }
 }

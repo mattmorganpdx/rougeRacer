@@ -205,10 +205,14 @@ Touch controls are post-MLP.
 
 `Title → (countdown) Race → Results → Title`
 
-- **Title**: logo, "PRESS START", best lap, controls hint.
-- **Race HUD**: speed, lap n/N, countdown clock, current/best lap time,
-  Glam Meter, MC caption cards.
-- **Results**: total time, best lap, new-record callout, retry / title.
+- **Title**: logo, "PRESS START", size of the field and laps, best lap and best
+  race, controls hint.
+- **Race HUD**: place, running order with the gaps to the cars ahead and behind,
+  countdown clock, speed, lap n/N, current/best lap time, map, Glam Meter, MC
+  caption cards. Small windows show only the cars ahead and behind.
+- **Pause**: the running order with gaps to the leader.
+- **Results**: a headline for the outcome, the classification as it stood when
+  the player's race ended, total time, laps, new-record callout, retry / title.
 
 ## 6. Technical Design
 

@@ -1,4 +1,9 @@
+import type { EventBus } from '../core/events';
+import type { GameView } from '../core/game';
+import { standingsOf } from '../race/racers';
+import { FieldBoard } from './board';
 import { CAPS, el, prompt, type Readout } from './dom';
+import type { RaceTiming } from './timing';
 
 export interface PauseActions {
   resume(): void;
@@ -10,15 +15,21 @@ export interface PauseActions {
 export class PauseScreen {
   private sound: Readout;
 
-  constructor(root: HTMLElement, { resume, restart, quit, toggleSound }: PauseActions) {
+  constructor(bus: EventBus, root: HTMLElement, game: GameView, timing: RaceTiming, { resume, restart, quit, toggleSound }: PauseActions) {
     const screen = el('rr-screen rr-pause', root);
-    el('rr-headline', screen, 'PAUSED');
-    el('rr-tagline', screen, "WE'LL BE RIGHT BACK");
-    const prompts = el('rr-prompts', screen);
+    const menu = el('rr-pause-menu', screen);
+    el('rr-headline', menu, 'PAUSED');
+    el('rr-tagline', menu, "WE'LL BE RIGHT BACK");
+    const prompts = el('rr-prompts', menu);
     prompt(prompts, CAPS.pause, 'RESUME', resume);
     prompt(prompts, CAPS.retry, 'RESTART', restart);
     prompt(prompts, CAPS.back, 'QUIT', quit);
-    this.sound = prompt(el('rr-prompts', screen), CAPS.mute, '', toggleSound);
+    this.sound = prompt(prompts, CAPS.mute, '', toggleSound);
+
+    const field = new FieldBoard(screen, game.racers.length, 'GAP');
+    bus.on('phase', ({ phase }) => {
+      if (phase === 'paused') field.fill(game, standingsOf(game.racers, game.track), timing);
+    });
   }
 
   update(muted: boolean): void {

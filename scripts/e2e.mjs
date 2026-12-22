@@ -18,8 +18,8 @@ const { trackDefs } = await load('/src/track/tracks/index.ts');
 const { buildTrack } = await load('/src/track/build.ts');
 const { comet } = await load('/src/car/specs.ts');
 const { RIVALS } = await load('/src/race/roster.ts');
-const { ordinal } = await load('/src/ui/format.ts');
-const { formatTime } = await load('/src/ui/format.ts');
+const { formatTime, ordinal } = await load('/src/ui/format.ts');
+const { headline } = await load('/src/ui/view.ts');
 await vite.close();
 const track = buildTrack(trackDefs[0]);
 // In the same field as the built game, or the first bump would throw the replay off.
@@ -159,9 +159,12 @@ const rest = async (seconds) => {
 const RACE_TIMEOUT = 420;
 
 async function checkResults(label, run) {
-  expect(`${label} headline`, (await text('.rr-headline'))[0], run.outcome === 'finish' ? 'FINISH!' : "THAT'S A WRAP!");
+  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: RIVALS.length + 1 }));
   expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
-  expect(`${label} place`, (await text('.rr-results .rr-totals .rr-row .rr-time'))[0], `${ordinal(run.position)} / ${RIVALS.length + 1}`);
+  const field = await text('.rr-results .rr-field-row[data-band]');
+  expect(`${label} cars classified`, field.length, RIVALS.length + 1);
+  expect(`${label} player's row`, (await text('.rr-results .rr-me'))[0], (row) => row === field[run.position - 1] && row.startsWith(`${run.position}GLIM`));
+  if (run.position > 1) expect(`${label} place`, (await text('.rr-results .rr-tagline'))[0], (s) => s.includes(`${ordinal(run.position).toUpperCase()} OF ${RIVALS.length + 1}`));
   const laps = await text('.rr-results .rr-lap-row .rr-time');
   expect(`${label} laps`, laps.join(' '), track.def.laps === run.laps.length ? run.laps.map(formatTime).join(' ') : (s) => run.laps.every((t) => s.includes(formatTime(t))));
 }
