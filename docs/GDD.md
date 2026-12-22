@@ -137,6 +137,7 @@ Arcade, not sim. Automatic gearbox in MLP.
 | Showtime | Space | B / RB |
 | Pause | Esc / P | Start |
 | Confirm (menus) | Enter / Space | A |
+| Back (menus) | Backspace | View |
 
 Touch controls are post-MLP.
 
