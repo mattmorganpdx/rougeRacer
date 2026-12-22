@@ -168,6 +168,18 @@ describe('driving', () => {
     expect(t.read(10).car).toMatchObject({ steer: 0, throttle: expect.closeTo(0.5), brake: 0 });
   });
 
+  it('counts every press of a key, even two between one read and the next', () => {
+    const t = setup();
+    for (let i = 0; i < 2; i++) {
+      t.down('ArrowDown');
+      t.up('ArrowDown');
+    }
+    t.down('ArrowRight');
+    expect(t.read().pressed).toMatchObject({ down: true, right: true });
+    expect(t.read().pressed).toMatchObject({ down: true, right: false });
+    expect(t.read().pressed.down).toBe(false);
+  });
+
   it('lets go of everything on blur', () => {
     const t = setup();
     t.down('ArrowUp');

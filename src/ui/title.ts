@@ -52,8 +52,8 @@ export class TitleScreen {
 
   update({ records, roster }: GameView): void {
     this.bestLap.set(formatTime(records.bestLap));
-    this.lapDriver.set(holder(roster, records.bestLapDriver));
+    this.lapDriver.set(holder(roster, records.bestLapDriver, records.bestLapManual));
     this.bestTotal.set(formatTime(records.bestTotal));
-    this.totalDriver.set(holder(roster, records.bestTotalDriver));
+    this.totalDriver.set(holder(roster, records.bestTotalDriver, records.bestTotalManual));
   }
 }

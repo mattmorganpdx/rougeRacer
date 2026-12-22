@@ -7,9 +7,11 @@ export const BANDS: Record<DriverDef['band'], string> = { lumigrams: 'LUMIGRAMS'
 /** `0xrrggbb` → `#rrggbb` */
 export const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
-/** Who set a record, for display. Blank if nobody has, or it is not known who. */
-export const holder = (roster: readonly Pick<DriverDef, 'id' | 'name'>[], id: string | null): string =>
-  roster.find((d) => d.id === id)?.name.toUpperCase() ?? '';
+/** Who set a record and, if so, that it was in a manual, for display. Blank if nobody has, or it is not known who. */
+export function holder(roster: readonly Pick<DriverDef, 'id' | 'name'>[], id: string | null, manual = false): string {
+  const name = roster.find((d) => d.id === id)?.name.toUpperCase();
+  return name === undefined ? '' : `${name}${manual ? ' (M)' : ''}`;
+}
 
 type Placed = Pick<Racer, 'id' | 'position' | 'isPlayer'>;
 

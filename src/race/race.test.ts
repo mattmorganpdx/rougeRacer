@@ -158,7 +158,7 @@ describe('Race times and records', () => {
     const faster = setup(new RecordBook(track, store));
     faster.finish(7);
     expect(faster.last.raceFinish?.record).toBe(true);
-    expect(new RecordBook(track, store).current).toEqual({ bestLap: 7, bestTotal: 21, bestLapDriver: 'glim', bestTotalDriver: 'glim' });
+    expect(new RecordBook(track, store).current).toEqual({ bestLap: 7, bestTotal: 21, bestLapDriver: 'glim', bestTotalDriver: 'glim', bestLapManual: false, bestTotalManual: false });
   });
 
   it('keeps a lap record from a race that later times out', () => {
@@ -172,6 +172,17 @@ describe('Race times and records', () => {
 });
 
 describe('RecordBook', () => {
+  it('remembers which gearbox a time was set with, and takes one from before that as an automatic', () => {
+    const store = memoryStore();
+    new RecordBook(track, store).submitLap(9, 'kit', true);
+    expect(new RecordBook(track, store).current).toMatchObject({ bestLapDriver: 'kit', bestLapManual: true, bestTotalManual: false });
+    new RecordBook(track, store).submitLap(8, 'kit');
+    expect(new RecordBook(track, store).current.bestLapManual).toBe(false);
+    const [key] = store.data.keys();
+    store.data.set(key, store.data.get(key)!.replace(/,"best(Lap|Total)Manual":false/g, ''));
+    expect(new RecordBook(track, store).current).toMatchObject({ bestLap: 8, bestLapManual: false });
+  });
+
   it('ignores corrupt data and times from another layout', () => {
     const store = memoryStore();
     new RecordBook(track, store).submitLap(9, 'kit');

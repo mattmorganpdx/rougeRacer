@@ -14,9 +14,12 @@ export interface TrackRecords {
   /** Ids of the drivers who set them; null without a time, or if it is from before this was noted. */
   bestLapDriver: string | null;
   bestTotalDriver: string | null;
+  /** Whether they were set in a manual. */
+  bestLapManual: boolean;
+  bestTotalManual: boolean;
 }
 
-const NONE: TrackRecords = { bestLap: null, bestTotal: null, bestLapDriver: null, bestTotalDriver: null };
+const NONE: TrackRecords = { bestLap: null, bestTotal: null, bestLapDriver: null, bestTotalDriver: null, bestLapManual: false, bestTotalManual: false };
 
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -41,19 +44,19 @@ export class RecordBook {
   }
 
   /** Returns true, and saves, if this beats the best lap. */
-  submitLap(time: number, driver: string): boolean {
-    return this.submit('bestLap', time, driver);
+  submitLap(time: number, driver: string, manual = false): boolean {
+    return this.submit('bestLap', time, driver, manual);
   }
 
   /** Returns true, and saves, if this beats the best race total. */
-  submitTotal(time: number, driver: string): boolean {
-    return this.submit('bestTotal', time, driver);
+  submitTotal(time: number, driver: string, manual = false): boolean {
+    return this.submit('bestTotal', time, driver, manual);
   }
 
-  private submit(field: 'bestLap' | 'bestTotal', time: number, driver: string): boolean {
+  private submit(field: 'bestLap' | 'bestTotal', time: number, driver: string, manual: boolean): boolean {
     const old = this.best[field];
     if (old !== null && time >= old) return false;
-    this.best = { ...this.best, [field]: time, [`${field}Driver`]: driver };
+    this.best = { ...this.best, [field]: time, [`${field}Driver`]: driver, [`${field}Manual`]: manual };
     try {
       this.store?.setItem(this.key, JSON.stringify({ layout: this.layout, ...this.best }));
     } catch {
@@ -74,6 +77,8 @@ export class RecordBook {
         bestTotal,
         bestLapDriver: setBy(bestLap, saved.bestLapDriver),
         bestTotalDriver: setBy(bestTotal, saved.bestTotalDriver),
+        bestLapManual: bestLap !== null && saved.bestLapManual === true,
+        bestTotalManual: bestTotal !== null && saved.bestTotalManual === true,
       };
     } catch {
       // Unreadable or corrupt: start fresh.

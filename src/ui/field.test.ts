@@ -3,7 +3,7 @@ import type { Standing } from '../race/racers';
 import { ROSTER } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
-import { classification, towerRows } from './field';
+import { classification, holder, towerRows } from './field';
 import { mapProjection } from './minimap';
 import { RaceTiming, type Timed } from './timing';
 
@@ -144,5 +144,16 @@ describe('mapProjection', () => {
       expect(Math.min(x, y)).toBeGreaterThan(6.99);
       expect(Math.max(x, y)).toBeLessThan(93.01);
     }
+  });
+});
+
+describe('holder', () => {
+  const roster = [{ id: 'kit', name: 'Kit' }];
+
+  it('names whoever set a record, and their gearbox if it was a manual', () => {
+    expect(holder(roster, 'kit')).toBe('KIT');
+    expect(holder(roster, 'kit', true)).toBe('KIT (M)');
+    expect(holder(roster, 'someone who left', true)).toBe('');
+    expect(holder(roster, null)).toBe('');
   });
 });
