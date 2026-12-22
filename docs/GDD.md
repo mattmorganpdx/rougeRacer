@@ -1,6 +1,6 @@
 # ROUGE RACER — Game Design Document
 
-> *Glamour and gasoline. Fashion and fast lanes.*
+> *Big hair. Bigger slides.*
 
 A browser arcade racer that mashes up two things that never met but should have:
 the powerslide-everything polygon racers of the mid-90s arcade, and the neon,
@@ -45,7 +45,7 @@ person. Not even her boyfriend.
 
 | Member | Role | Car style | Notes |
 |---|---|---|---|
-| **Glim** / Jess Bright | Lead vocals | Balanced | Secret identity. Catchphrase: *"Showtime, Synthia!"* |
+| **Glim** / Jess Bright | Lead vocals | Balanced | Secret identity. Catchphrase: *"Light it up, Synthia!"* |
 | **Kit Bright** | Keytar | Light, twitchy | Jess's little sister. Writes the songs. Gets carsick, races anyway. |
 | **Azure** | Lead guitar | Grip, top speed | The band's actual mechanic. Blue hair, zero patience. |
 | **Shay** | Bass | Drift specialist | Designs the outfits and the liveries. |
@@ -75,7 +75,7 @@ The game's hosts, commentators and tutorial voice. They are a double act.
   earnest colour commentator. Teal pompadour, satin tour jacket, headset.
   Dating Jess. Also sort of dating Glim. Deeply conflicted about this and it
   leaks into the commentary. Emotional, hype, slightly behind the action.
-- **SYNTHIA** — *SYNTHesized Holographic Image & Audio.* A room-sized music
+- **SYNTHIA** — A room-sized music
   synthesizer / holographic supercomputer built by Jess's late father, hidden
   behind a wall at Starbright Garage. Serene, precise, faintly amused. She
   projects the HUD, the checkpoint gates, the ghost cars and the Showtime light

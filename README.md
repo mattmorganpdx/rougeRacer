@@ -1,6 +1,6 @@
 # Rouge Racer
 
-Glamour and gasoline. A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track.
+Big hair, bigger slides. A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track.
 
 ```
 pnpm install
