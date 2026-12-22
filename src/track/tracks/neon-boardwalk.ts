@@ -12,9 +12,9 @@ export const neonBoardwalk: TrackDef = {
   name: 'Neon Boardwalk',
   laps: 3,
   defaultWidth: WIDTH,
-  // About 20 s between timing lines at a 65 s lap; the clock runs out at an average lap of about 75 s.
-  startTime: 35,
-  checkpointBonus: 24,
+  // Runs out at an average lap of 71 s. Weighted to the start, so a poor first lap is forgiven more than a poor last one.
+  startTime: 45,
+  checkpointBonus: 21,
   // Before the pier, and on the climb out of the hairpin
   checkpoints: [0.3, 0.64],
   zones: [
@@ -38,11 +38,11 @@ export const neonBoardwalk: TrackDef = {
       { x: -715, y: 0.5, z: 100, r: 130, width: 14 },
       // City blocks
       { x: -610, y: 3, z: -30, r: 38 },
-      { x: -690, y: 4, z: -130, r: 34 },
+      { x: -690, y: 4, z: -130, r: 38, width: 17 },
       // Climb to the billboard hairpin
       { x: -500, y: 6, z: -108, r: 170, bank: -0.04 },
-      { x: -325, y: 10.5, z: -165, r: 20, width: 14 },
-      { x: -338, y: 13, z: -210, r: 20, width: 14 },
+      { x: -325, y: 10.5, z: -165, r: 26, width: 17 },
+      { x: -338, y: 13, z: -210, r: 26, width: 17 },
       // Hilltop sweep
       { x: -650, y: 21, z: -235, r: 62, bank: 0.08 },
       { x: -600, y: 21, z: -385, r: 58, bank: 0.08 },
