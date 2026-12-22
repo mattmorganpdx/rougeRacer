@@ -190,7 +190,7 @@ const azure: Shape[] = [
   ['#fff3c4', '57,23.5 63,23.5 59,30.5 57,30.5'],
 ];
 
-/** Shay: a side ponytail crimped into lightning, tied with half a ballgown, and earrings of her own design. */
+/** Shay: a side ponytail crimped into lightning, tied with half a ballgown, and home-made earrings. */
 const crimp = '38,14 42,-4 31,-3 30,-17 19,-10 11,-20 4,-9 -8,-13 -8,-1 -20,2 -12,12 -23,20 -13,27 -22,37 -12,42 -19,53 -8,57 -13,69 -1,68 1,79 9,69 12,58 19,57 17,46 25,43 22,33 30,30';
 /** A crease that zigzags from one point to another. */
 function crease(x1: number, y1: number, x2: number, y2: number): string {
