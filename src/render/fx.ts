@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { PLAYER_SLOTS, RIVAL_SLOTS, SlotRing } from './fx-budget';
 import { PAL } from './palette';
 
-const MAX = 360;
+const MAX = PLAYER_SLOTS + RIVAL_SLOTS;
 
 export type ParticleKind = 'smoke' | 'star' | 'spark';
+/** Whose share of the pool a particle comes out of. */
+export type ParticleShare = 'player' | 'rivals';
 const KIND: Record<ParticleKind, number> = { smoke: 0, star: 1, spark: 2 };
 
 const STAR_GLSL = `
@@ -21,7 +24,10 @@ const STAR_GLSL = `
 /** One pool of world-space point sprites. Fades by ordered dither, so nothing needs sorting or blending. */
 export class Particles {
   readonly points: THREE.Points;
-  private next = 0;
+  private rings: Record<ParticleShare, SlotRing> = {
+    player: new SlotRing(0, PLAYER_SLOTS),
+    rivals: new SlotRing(PLAYER_SLOTS, RIVAL_SLOTS),
+  };
   private pos = new Float32Array(MAX * 3);
   private vel = new Float32Array(MAX * 3);
   private color = new Float32Array(MAX * 3);
@@ -85,9 +91,8 @@ export class Particles {
     this.info.fill(1);
   }
 
-  spawn(kind: ParticleKind, at: THREE.Vector3, v: THREE.Vector3, size: number, life: number, hex: number): void {
-    const i = this.next;
-    this.next = (this.next + 1) % MAX;
+  spawn(share: ParticleShare, kind: ParticleKind, at: THREE.Vector3, v: THREE.Vector3, size: number, life: number, hex: number): void {
+    const i = this.rings[share].take();
     this.pos.set([at.x, at.y, at.z], i * 3);
     this.vel.set([v.x, v.y, v.z], i * 3);
     this.tint.setHex(hex);
