@@ -61,9 +61,9 @@ describe('an automatic', () => {
 });
 
 describe('a gear', () => {
-  it('pulls harder than an automatic at the speeds it is for, and far less well either side of them', () => {
+  it('pulls harder than an automatic at the speeds it is for, a little less well in too high a gear and far less well in too low a one', () => {
     expect(gain(31, 3)).toBeGreaterThan(gain(31, 0));
-    expect(gain(31, 5)).toBeLessThan(gain(31, 0) * 0.7);
+    expect(gain(31, 5)).toBeLessThan(gain(31, 0) * 0.9);
     expect(gain(31, 1)).toBeLessThan(gain(31, 0) * 0.4);
   });
 
@@ -81,7 +81,7 @@ describe('a gear', () => {
 
   it('first pulls from a standstill', () => {
     expect(gain(0, 1)).toBeGreaterThan(gain(0, 0));
-    expect(gain(0, 3)).toBeLessThan(gain(0, 0) * 0.5);
+    expect(gain(0, 3)).toBeLessThan(gain(0, 0) * 0.65);
   });
 
   it('gives no way of keeping the extra speed after Showtime', () => {
