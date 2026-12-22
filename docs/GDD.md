@@ -123,7 +123,7 @@ understatement. Rex is the hype; SYNTHIA is the data.
   the road, which gives back part of what a manual is worth.
 - What that should come to, in the Comet: a good player reaches the podium nearly every time
   and wins about half; one who never drifts finishes 4th to 6th; a first-timer
-  passes somebody. In any of the nine cars a good player wins between about a third and a half of the time.
+  passes somebody. In any of the nine cars a good player wins between about 30% and 50% of the time.
 - The race ends when the player takes the flag or runs out of time, and their
   place is part of the result. On a time-up they are classified by progress.
 - Rivals who have finished lift off and roll round slowly; the rest race on
@@ -145,8 +145,8 @@ Arcade, not sim. The gearbox is automatic unless the player asks for a manual.
 - **Walls**: scrub speed and bounce you back; no spin-outs, no damage. The
   punishment is lost time, never lost control.
 - **Other cars**: contact pushes cars apart and trades some speed, heavier cars
-  giving way less, and happens where the drawn bodies meet: each car is as long and as wide to hit as it looks. It never turns a car or ends a drift by itself, and no car can
-  hold another against a wall. The game knows who ran into whom, and so do the MCs.
+  giving way less. Each car is as long and as wide to hit as it is drawn. Contact never turns a car or ends a drift by
+  itself, and no car can hold another against a wall. The game knows who ran into whom, and so do the MCs.
 - **Off-line penalty**: none in MLP (track is walled).
 
 **Manual transmission.** An option on the select screen, off by default and remembered. Rivals are always automatic.
@@ -281,7 +281,7 @@ either end. Retry goes straight to the countdown with the same driver.
   portrait, name, instrument and a line in their own words on the left; their
   car's name, four ratings, automatic or manual and livery on the right. In the middle,
   their car on a turntable out at sea in front of the sunset. Confirming cuts to
-  a title card for the driver, which is swept away as the countdown starts.
+  a title card for the driver, which is swept away as the countdown starts: the 3 waits for it.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
   countdown clock, speed, gear and shift light (manual only), lap n/N,
   current/best lap time, map, Glam Meter, MC caption cards. The lettering's

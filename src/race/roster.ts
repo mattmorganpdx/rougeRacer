@@ -118,7 +118,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'tourer',
     spec: bluenote,
-    ai: { pace: 0.56, aggression: 0.5, drift: 0.2, line: 1, erratic: 0.1, defend: 0, station: 30, seed: 3 },
+    ai: { pace: 0.47, aggression: 0.5, drift: 0.2, line: 1, erratic: 0.1, defend: 0, station: 36, seed: 3 },
     grid: 3,
   }),
   driver({
@@ -160,7 +160,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'supercar',
     spec: tantrum,
-    ai: { pace: 0.89, aggression: 1, drift: 0.6, line: 0.85, erratic: 0.7, defend: 0.3, station: 108, seed: 2 },
+    ai: { pace: 0.89, aggression: 1, drift: 0.6, line: 0.85, erratic: 0.7, defend: 0.3, station: 112, seed: 2 },
     grid: 1,
   }),
   driver({
@@ -202,7 +202,7 @@ export const ROSTER: readonly DriverDef[] = [
     },
     body: 'finned',
     spec: duchess,
-    ai: { pace: 0.28, aggression: 0.7, drift: 1, line: 0.9, erratic: 1, defend: 0.2, station: 50, seed: 6 },
+    ai: { pace: 0.28, aggression: 0.7, drift: 1, line: 0.9, erratic: 1, defend: 0.2, station: 58, seed: 6 },
     grid: 6,
   }),
 ];
