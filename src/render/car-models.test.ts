@@ -13,12 +13,21 @@ describe('car models', () => {
     expect(new Set(ROSTER.map((d) => carModel(d.car.body))).size).toBe(ROSTER.length);
   });
 
-  describe.each(ROSTER.map((d) => [d.car.name, d] as const))('%s', (_, { car, colors }) => {
+  describe.each(ROSTER.map((d) => [d.car.name, d] as const))('%s', (_, { car, band, colors, liveries }) => {
     const model = carModel(car.body);
 
     it.each(['lumigrams', 'misfires'] as const)('has a shell, lamps and a mark in the colours of the %s', (band) => {
       for (const geometry of [model.shell(colors, band), model.lamps(band), model.mark(band)]) {
         expect(geometry.getAttribute('position').count).toBeGreaterThan(0);
+      }
+    });
+
+    it('shows every colour of every livery', () => {
+      for (const { name, colors } of liveries) {
+        const { array } = model.shell(colors, band).getAttribute('color');
+        const painted = new Set<number>();
+        for (let i = 0; i < array.length; i += 3) painted.add([0, 1, 2].reduce((hex, k) => hex * 256 + array[i + k], 0));
+        for (const wanted of [colors.body, colors.accent, colors.third ?? colors.body]) expect(painted, name).toContain(wanted);
       }
     });
 

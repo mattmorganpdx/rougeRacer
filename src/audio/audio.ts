@@ -1,4 +1,5 @@
 import type { EventBus, GamePhase } from '../core/events';
+import { unlockMoment } from '../core/unlock-timing';
 import type { Racer } from '../race/racers';
 import type { Track } from '../track/types';
 import { engineStyle, inferThrottle } from './car-tone';
@@ -34,6 +35,9 @@ export class GameAudio {
   /** As of the last frame, player first. */
   private racers: readonly Readonly<Racer>[] = [];
   private places = new PlaceCues();
+  /** When to celebrate each livery earned in the race just finished. */
+  private unlocks: number[] = [];
+  private raceOverAt = 0;
   private gestureAt = -Infinity;
   private hasRun = false;
 
@@ -64,7 +68,13 @@ export class GameAudio {
       this.sting(finishStinger(position, total));
       if (record) this.sting('record');
     });
-    bus.on('gridReset', () => this.places.reset());
+    bus.on('unlock', () => {
+      if (this.listening) this.unlocks.push(this.raceOverAt + unlockMoment(this.unlocks.length));
+    });
+    bus.on('gridReset', () => {
+      this.places.reset();
+      this.unlocks = [];
+    });
     bus.on('position', (change) => {
       // One from before the browser allowed sound would play the moment it did.
       if (this.listening) this.places.moved(change);
@@ -140,6 +150,11 @@ export class GameAudio {
 
     const cue = phase === 'racing' ? this.places.due(now) : null;
     if (cue && this.listening) this.rig.placeCue(now, cue);
+
+    if (now >= this.unlocks[0]) {
+      this.unlocks.shift();
+      this.sting('unlock');
+    }
   }
 
   private now(): number {
@@ -175,7 +190,10 @@ export class GameAudio {
 
   private onPhase(phase: GamePhase, previous: GamePhase): void {
     this.phase = phase;
-    if (phase === 'results') this.places.reset();
+    if (phase === 'results') {
+      this.places.reset();
+      this.raceOverAt = this.now();
+    }
     if (phase === 'paused') this.sting('pause');
     else if (previous !== 'countdown' && previous !== 'racing') this.sting('confirm');
 

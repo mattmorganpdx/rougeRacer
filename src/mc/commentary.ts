@@ -174,8 +174,8 @@ export class Commentary {
       this.player = player;
       this.resetRace();
     });
-    // Moving along the line-up cuts the chatter off each time, so let it settle before starting again.
-    bus.on('driverSelected', () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
+    // Moving along the line-up or the liveries cuts the chatter off each time, so let it settle before starting again.
+    for (const moved of ['driverSelected', 'liverySelected'] as const) bus.on(moved, () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
     bus.on('countdown', ({ n }) => {
       if (n !== 3) return;
       const known = field ? (this.retry ? 'retry' : 'grid') : undefined;
@@ -217,6 +217,13 @@ export class Commentary {
       if (total === 1) return this.cueEnding(record ? 'newRecord' : 'finish');
       this.cueEnding('finish', this.classify(place, total), { place });
       if (record) this.cue('newRecord', place > 1 ? 'beaten' : undefined, { place });
+    });
+
+    bus.on('unlock', ({ driver, livery }) => {
+      const name = findDriver(driver)?.liveries.find((l) => l.id === livery)?.name;
+      // Of several, they talk about the last, which is the best.
+      this.dropQueued(['unlock']);
+      this.cue('unlock', undefined, { driver, livery: name });
     });
 
     bus.on('position', (change) => {

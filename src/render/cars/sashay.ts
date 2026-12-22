@@ -31,7 +31,7 @@ export const sashay = modelOf({
   halfWidth: 1,
   tail: { y: 1.09, z: -2.34, halfWidth: 0.84, height: 0.07, markY: 0.76, markSize: 0.24 },
   build(g, paint, band) {
-    const { body, accent, trim, lower, roof, wing } = paint;
+    const { body, trim, lower, roof, wing } = paint;
     hull(g, BODY, paint, [PAL.ink, trim], [lower, body]);
     cabin(g, CABIN, [[roof, GLASS], [GLASS, roof], [GLASS, roof], [roof, GLASS], [roof, GLASS]]);
     glint(g, CABIN[0], CABIN[1]);
@@ -43,7 +43,7 @@ export const sashay = modelOf({
     for (const s of SIDES) {
       for (const x of [0.44, 0.62]) g.tube([s * x, 0.32, -1.9], [s * x, 0.32, -2.2], 0.07, 0.07, 6, PAL.steel);
     }
-    tailStripe(g, 0.52, -2.12, 0.88, accent);
+    tailStripe(g, 0.52, -2.12, 0.88, paint);
     // The ducktail, and a splitter to match.
     plate(g, [[-1.72, 0.92], [-2.12, 0.94], [-2.34, 1.18], [-2.3, 1.24], [-2.0, 1.06]], -0.88, 0.88, wing);
     g.box([0, 0.12, 2.06], [1.7, 0.05, 0.34], wing);

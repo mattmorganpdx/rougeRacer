@@ -165,6 +165,29 @@ The ratings are worked out from those same numbers. The Comet has a 3 for
 everything and is the one to start with; every other car is worse than that at
 something. A track's records are shared by all nine and say who set them.
 
+**Liveries.** Stage outfits for the cars: three each, the house livery and two to earn.
+
+- The **tour** livery is for finishing a race as that driver, the **encore** one for winning as them. A first win gives
+  both. Running out of time gives nothing.
+- They are named and coloured in the driver's taste. A livery has a body colour, a second and a third; the bands wear
+  them in different places, so a Misfire still looks like one.
+- Rivals always wear the house livery, and no livery makes the player harder to tell from a rival than two rivals are
+  from each other.
+- A locked one can be tried on on the select screen, which says what it takes. It cannot be raced in: the race is in the
+  last one chosen that is theirs. That is remembered for each driver.
+
+| Car | House | Tour | Encore |
+|---|---|---|---|
+| Comet | Showstopper | After Hours: midnight violet, pink, cyan | Hologram: holo-blue, pink, violet |
+| Minuet | Lemon Fizz | Travel Sick: queasy green, white, violet | Hit Single: lilac, yellow, hot pink |
+| Bluenote | True Blue | Bare Metal: unpainted, workshop orange, charcoal | Twelve Bar: deep blue, gold bars, cyan |
+| Sashay | Ultraviolet | Swatch Book: teal, coral, yellow | Last Look: plum, mint, gold |
+| Kickdrum | Backbeat | Drum-Off: berry, cream, brass | Quarter Mile: green, yellow, white |
+| Tantrum | Front Row | Old Money: bottle green, old gold, claret | New Money: black, gold, hot pink |
+| Knuckle | Blackout | Unmarked: petrol, white roof, red bars | Loophole: acid green, black, pink |
+| Drizzle | Light Drizzle | Silver Lining: storm grey, silver, mint | Sunny Spell: sky, sunshine, orange |
+| Duchess | Faded Ermine | High Tea: tea-rose, jade, cream | Crown Jewels: purple, gold, emerald |
+
 ### 3.3 Glam Meter & Showtime
 
 - Drifting fills the Glam Meter (faster at higher slip angle and speed).
@@ -186,6 +209,7 @@ something. A track's records are shared by all nine and say who set them.
 | Pause | Esc / P | Start |
 | Confirm (menus) | Enter / Space | A |
 | Back (menus) | Backspace | View |
+| Livery (driver select) | ↑ ↓ / W S | Left stick / D-pad |
 | Retry (results, pause) | R | Y |
 | Automatic / manual (driver select) | T | Y |
 | Sound on/off | M | — |
@@ -252,7 +276,7 @@ either end. Retry goes straight to the countdown with the same driver.
 - **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
   portraits along the top, Lumigrams v Misfires; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
-  car's name, four ratings and automatic or manual on the right. In the middle,
+  car's name, four ratings, automatic or manual and livery on the right. In the middle,
   their car on a turntable out at sea in front of the sunset. Confirming cuts to
   a title card for the driver, which is swept away as the countdown starts.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
@@ -264,7 +288,8 @@ either end. Retry goes straight to the countdown with the same driver.
 - **Results**: the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
-  them, new-record callout, retry / drivers / title.
+  them, new-record callout, retry / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
+  its own once the one for the result is over, and the MCs get to it after the result.
 
 ## 6. Technical Design
 
@@ -292,7 +317,7 @@ either end. Retry goes straight to the countdown with the same driver.
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
   player; rivals only appear in events that carry a racer id. Presentation
   modules subscribe. No presentation module mutates sim state.
-- **Persistence**: `localStorage` for best times, the last driver, the transmission and settings.
+- **Persistence**: `localStorage` for best times, the last driver, the transmission, liveries earned and worn, and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
   no network requests after first load.
 

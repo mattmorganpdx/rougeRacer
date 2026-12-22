@@ -48,7 +48,7 @@ export const bluenote = modelOf({
     // Gills behind the front wheels.
     for (const z of [0.86, 0.7, 0.54]) pair(g, [0.86, 0.46, z], [0.06, 0.2, 0.07], accent);
     for (const s of SIDES) g.tube([s * 0.13, 0.36, -2.1], [s * 0.13, 0.36, -2.4], 0.09, 0.09, 6, PAL.steel);
-    tailStripe(g, 0.46, -2.31, 0.58, accent);
+    tailStripe(g, 0.46, -2.31, 0.58, paint);
     arches(g, HUBS, 0.45, [0.945, 1.0]);
   },
 });

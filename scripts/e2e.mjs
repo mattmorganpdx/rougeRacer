@@ -184,6 +184,20 @@ const rest = async (seconds) => {
 const RACE_TIMEOUT = 420;
 const transmission = async () => (await text('.rr-option-value'))[0];
 const gear = async () => (await text('.rr-gear-value'))[0];
+const livery = async () => (await text('.rr-livery-name'))[0];
+/** The lettering of the livery notices in view: what the locked one takes, and what the last race earned. */
+const lockTerms = async () => page.evaluate(() => document.querySelector('.rr-lock.rr-shown .rr-lock-terms')?.textContent ?? null);
+const padlocks = () => page.evaluate(() => document.querySelectorAll('.rr-swatch.rr-locked').length);
+const prizes = async () => (await text('.rr-prize-name')).join(', ');
+const nameOf = (driver, id) => ROSTER.find((d) => d.name === driver).liveries.find((l) => l.id === id).name.toUpperCase();
+/** Goes through the liveries with one press and checks which it lands on, and what that one takes if it is locked. */
+async function dress(press, driver, id, terms = null) {
+  const before = await livery();
+  await press();
+  await until((name) => document.querySelector('.rr-livery-name').textContent !== name, before, 10);
+  expect('livery', await livery(), nameOf(driver, id));
+  expect('what it takes', await lockTerms(), terms);
+}
 const picked = async () => (await text('.rr-picked .rr-cast-name'))[0];
 /** Moves the highlight along the line-up and checks who it lands on. */
 async function choose(driver, press) {
@@ -246,6 +260,7 @@ await drive(clean.keys, 'keyboard');
 await page.keyboard.press('Enter');
 await reach('select');
 expect('first pick', await picked(), 'GLIM');
+expect('liveries locked at first', await padlocks(), 2);
 await page.waitForTimeout(1500);
 await shot('02-select');
 await page.keyboard.press('Enter');
@@ -279,6 +294,13 @@ console.log(`      ${(took.frames / took.seconds).toFixed(0)} fps, race took ${t
 await page.waitForTimeout(900);
 await shot('10-results');
 await checkResults('race 1', clean);
+const earned = (run) => (run.position === 1 ? ['tour', 'encore'] : ['tour']);
+expect('liveries earned', await prizes(), earned(clean).map((id) => nameOf('Glim', id)).join(', '));
+await page.waitForTimeout(3000);
+await shot('10-results-unlock');
+const best = ROSTER[0].liveries.find((l) => l.id === earned(clean).at(-1)).name;
+await until((name) => window.__e2e.captions.some((c) => c.phase === 'results' && c.text.includes(name)), best, 30);
+expect('the MCs bring up the livery', (await page.evaluate(() => window.__e2e.captions)).at(-1).text, (s) => s.includes(best));
 expect('sound is running', await page.evaluate(() => window.__e2e.audio.state()), 'running');
 expect('loudest sample', await page.evaluate(() => window.__e2e.audio.peak), (v) => v > 0.2 && v < 0.99);
 expect('chorus layer came in', await page.evaluate(() => window.__e2e.audio.chorus), (n) => n > 0);
@@ -311,12 +333,22 @@ await reach('results', RACE_TIMEOUT);
 await rest(1.2);
 await shot('15-results-sloppy');
 await checkResults('race 2', sloppy);
+expect('nothing earned twice', await prizes(), earned(sloppy).filter((id) => !earned(clean).includes(id)).map((id) => nameOf('Glim', id)).join(', '));
 await tap(0);
 await reach('select');
+expect('livery until asked', await livery(), nameOf('Glim', 'house'));
+expect('liveries still locked', await padlocks(), 2 - earned(clean).length);
+await dress(() => tap(13), 'Glim', 'tour');
+await page.waitForTimeout(1500);
+await shot('15-select-livery');
 
 console.log('\nRace 3: as Moxie, with nobody at the wheel');
 await drive([], 'keyboard');
 await choose('MOXIE', () => page.keyboard.press('ArrowRight'));
+await dress(() => page.keyboard.press('ArrowUp'), 'Moxie', 'encore', 'WIN A RACE AS MOXIE');
+await page.waitForTimeout(1500);
+await shot('16-select-locked');
+await dress(() => page.keyboard.press('ArrowUp'), 'Moxie', 'tour', 'FINISH A RACE AS MOXIE');
 expect('transmission until asked', await transmission(), 'AUTOMATIC');
 await page.keyboard.press('KeyT');
 await until(() => document.querySelector('.rr-option-value').textContent === 'MANUAL', null, 10);
@@ -344,6 +376,7 @@ await reach('results', 90);
 await rest(1.2);
 await shot('17-time-up');
 expect('race 3 headline', (await text('.rr-headline'))[0], "THAT'S A WRAP!");
+expect('nothing earned by running out of time', await prizes(), '');
 expect("race 3 player's row", (await text('.rr-results .rr-me'))[0], (row) => row.startsWith(`${ROSTER.length}MOXIE`));
 await page.keyboard.press('Backspace');
 await reach('title');
@@ -362,6 +395,9 @@ await page.keyboard.press('Enter');
 await reach('select');
 expect('pick remembered on the next visit', await picked(), 'MOXIE');
 expect('transmission remembered', await transmission(), 'MANUAL');
+expect('a locked livery is not kept', await livery(), nameOf('Moxie', 'house'));
+await choose('GLIM', () => page.keyboard.press('ArrowRight'));
+expect('livery remembered', await livery(), nameOf('Glim', 'tour'));
 
 await browser.close();
 await server.close();

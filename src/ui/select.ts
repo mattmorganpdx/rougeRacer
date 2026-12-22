@@ -1,9 +1,10 @@
 import type { CarRatings } from '../car/ratings';
 import type { GameView } from '../core/game';
-import type { DriverDef } from '../race/roster';
+import type { DriverDef, LiveryId } from '../race/roster';
 import { CAST } from './cast';
 import { button, CAPS, type Caps, el, keyCaps, prompt, Readout, replay } from './dom';
 import { BANDS, cssColor } from './field';
+import { LiveryPicker, LockNotice } from './livery';
 import { portrait } from './portraits';
 
 const MAX_RATING = 5;
@@ -32,13 +33,13 @@ export function nameSize(name: string): number {
 
 export interface SelectActions {
   select(id: string): void;
+  dress(livery: LiveryId): void;
   race(): void;
   back(): void;
 }
 
 /**
- * A choice about the car, other than whose it is, as a row under its stats: the slot for transmission and livery.
- * There is room for two; with none the row's space closes up.
+ * A choice about the car, other than whose it is and what it wears, as a row under its stats. There is room for one.
  */
 export interface SelectOption {
   label: string;
@@ -64,9 +65,12 @@ export class SelectScreen {
   private car: Readout;
   private bars: { axis: keyof CarRatings; pips: HTMLElement[] }[];
   private options: { option: SelectOption; value: Readout }[];
-  private shown: DriverDef | null = null;
+  private liveries: LiveryPicker;
+  private lock: LockNotice;
+  private shown: DriverDef['id'] | null = null;
 
-  constructor(root: HTMLElement, { roster, track }: GameView, { select, race, back }: SelectActions, options: readonly SelectOption[] = []) {
+  constructor(root: HTMLElement, game: GameView, { select, dress, race, back }: SelectActions, options: readonly SelectOption[] = []) {
+    const { roster, track } = game;
     const screen = (this.screen = el('rr-screen rr-select', root));
     const bill = el('rr-bill', screen);
     el('rr-live', bill, 'LIVE');
@@ -104,6 +108,8 @@ export class SelectScreen {
     this.band = new Readout('rr-star-band', billing);
     this.bio = new Readout('rr-star-bio', words);
 
+    this.lock = new LockNotice(stage);
+
     const plate = el('rr-plate rr-stats', stage);
     el('rr-label', plate, 'DRIVES');
     this.car = new Readout('rr-stats-car', plate);
@@ -120,6 +126,7 @@ export class SelectScreen {
       el('rr-label', row, option.label);
       return { option, value: new Readout('rr-option-value', row) };
     });
+    this.liveries = new LiveryPicker(slots, game, dress);
 
     const foot = el('rr-select-foot', screen);
     prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', race);
@@ -132,9 +139,11 @@ export class SelectScreen {
 
   update(game: GameView): void {
     for (const { option, value } of this.options) value.set(option.value(game));
+    this.liveries.update(game);
+    this.lock.update(game);
     const { driver } = game;
-    if (driver === this.shown) return;
-    this.shown = driver;
+    if (driver.id === this.shown) return;
+    this.shown = driver.id;
     const name = driver.name.toUpperCase();
     const notes = CAST[driver.id];
     for (const [id, card] of this.cards) card.classList.toggle('rr-picked', id === driver.id);

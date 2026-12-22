@@ -11,14 +11,15 @@ const DT = 1 / 60;
 
 interface PadState {
   x?: number;
+  y?: number;
   buttons?: Record<number, number>;
   mapping?: GamepadMappingType;
 }
 
-function pad({ x = 0, buttons = {}, mapping = 'standard' }: PadState = {}): Pad {
+function pad({ x = 0, y = 0, buttons = {}, mapping = 'standard' }: PadState = {}): Pad {
   return {
     mapping,
-    axes: [x, 0, 0, 0],
+    axes: [x, y, 0, 0],
     buttons: Array.from({ length: 17 }, (_, i) => ({ value: buttons[i] ?? 0, pressed: (buttons[i] ?? 0) > 0.1 })),
   };
 }
@@ -100,7 +101,7 @@ describe('default bindings', () => {
     ...(frame.car.showtime ? (['showtime'] as const) : []),
     ...(frame.car.shift === 1 ? (['shiftUp'] as const) : []),
     ...(frame.car.shift === -1 ? (['shiftDown'] as const) : []),
-    ...(['confirm', 'pause', 'back', 'retry', 'transmission'] as const).filter((action) => frame.pressed[action]),
+    ...(['confirm', 'pause', 'back', 'retry', 'up', 'down', 'transmission'] as const).filter((action) => frame.pressed[action]),
   ];
 
   it.each(keyboard)('key %s triggers %s', (code, action) => {
@@ -115,6 +116,10 @@ describe('default bindings', () => {
     ['stick right', { x: 1 }, ['right']],
     ['d-pad left', { buttons: { 14: 1 } }, ['left']],
     ['d-pad right', { buttons: { 15: 1 } }, ['right']],
+    ['stick up', { y: -1 }, ['up']],
+    ['stick down', { y: 1 }, ['down']],
+    ['d-pad up', { buttons: { 12: 1 } }, ['up']],
+    ['d-pad down', { buttons: { 13: 1 } }, ['down']],
     ['RT', { buttons: { 7: 1 } }, ['throttle']],
     ['A', { buttons: { 0: 1 } }, ['throttle', 'confirm']],
     ['LT', { buttons: { 6: 1 } }, ['brake']],
@@ -288,6 +293,38 @@ describe('moving a highlight', () => {
       if (t.read().pressed.right) presses++;
     }
     expect(presses).toBe(1);
+  });
+});
+
+describe('moving a highlight both ways', () => {
+  const directions = ['left', 'right', 'up', 'down'] as const;
+  /** Every press reported while the stick goes through these places. */
+  const presses = (path: [x: number, y: number][]) => {
+    const t = setup();
+    return path.flatMap(([x, y]) => {
+      t.slots[0] = pad({ x, y });
+      const { pressed } = t.read();
+      return directions.filter((d) => pressed[d]);
+    });
+  };
+
+  it('takes a push that is not quite straight for the way it mostly goes', () => {
+    expect(presses([[-0.9, 0.7], [-1, 0.8]])).toEqual(['left']);
+    expect(presses([[0.7, 0.8], [0.7, 0.95]])).toEqual(['down']);
+    expect(presses([[0.8, 0.8]])).toEqual(['right']);
+  });
+
+  it('does not flicker on a diagonal', () => {
+    expect(presses([[0.8, 0.79], [0.79, 0.8], [0.8, 0.79], [0.78, 0.81], [0.81, 0.78]])).toEqual(['right', 'down']);
+  });
+
+  it('turns the car on a diagonal all the same', () => {
+    const t = setup();
+    t.slots[0] = pad({ x: 0.8, y: -0.9 });
+    const { car, pressed } = t.read();
+    expect(pressed).toMatchObject({ up: true, right: false });
+    expect(car.steer).toBeGreaterThan(0);
+    expect(car.throttle).toBe(0);
   });
 });
 

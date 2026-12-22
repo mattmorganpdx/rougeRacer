@@ -1,6 +1,6 @@
 import type { CarState } from '../car/types';
 import type { Racer } from '../race/racers';
-import { ROSTER } from '../race/roster';
+import { type CarColors, ROSTER } from '../race/roster';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
 import type { CameraPose } from './chase-camera';
@@ -15,7 +15,7 @@ import type { CameraPose } from './chase-camera';
  *                       them bumping the player
  *   ?lineup=rear|quarter|side|front  the whole field parked three by three in roster order, seen from there through a
  *                       long lens; with `view`, at that fraction of the lap
- *   ?paint=plain        everyone in the same grey, to judge the cars by shape alone
+ *   ?paint=plain|tour|encore  everyone in the same grey, to judge the cars by shape alone, or in that livery
  * They only change what is drawn; the simulation never sees them.
  */
 export interface DebugView {
@@ -45,7 +45,14 @@ const TURNS: Record<string, number> = { rear: 0, quarter: 2.5, side: Math.PI / 2
 /** Metres between the cars of a line-up, across and along the road. */
 const SPREAD = { across: 4.6, along: 12 };
 
-const PLAIN = new Map(ROSTER.map((d) => [d.id, { ...d, colors: { body: 0xb0a8c8, accent: 0x8078a0 } }]));
+const PLAIN: CarColors = { body: 0xb0a8c8, accent: 0x8078a0 };
+/** The whole roster by id in each `?paint`, kept because a new definition means a new model. */
+const PAINTED = new Map(
+  ['plain', 'tour', 'encore'].map((paint) => [
+    paint,
+    new Map(ROSTER.map((d) => [d.id, { ...d, colors: d.liveries.find((l) => l.id === paint)?.colors ?? PLAIN }])),
+  ]),
+);
 
 export function readDebugView(search: string): DebugView | null {
   const q = new URLSearchParams(search);
@@ -56,7 +63,8 @@ export function readDebugView(search: string): DebugView | null {
 
 /** The racers to draw: copies of the real ones with the requested positions and effects applied. */
 export function applyDebugView(debug: DebugView, racers: readonly Readonly<Racer>[], track: Track): Readonly<Racer>[] {
-  if (debug.paint === 'plain') racers = racers.map((racer) => ({ ...racer, driver: PLAIN.get(racer.id) ?? racer.driver }));
+  const painted = PAINTED.get(debug.paint ?? '');
+  if (painted) racers = racers.map((racer) => ({ ...racer, driver: painted.get(racer.id) ?? racer.driver }));
   if (debug.lineup !== null) return lineUp(debug, racers, track);
   const formation = debug.at !== null && debug.rivals !== null ? (FORMATIONS[debug.rivals] ?? PACK) : null;
   return racers.map((racer, i) => {

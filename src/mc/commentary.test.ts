@@ -63,6 +63,43 @@ describe('Commentary', () => {
     expect(mc.current?.category).toBe('titleIdle');
   });
 
+  it('holds its tongue while the liveries go by', () => {
+    bus.emit('phase', { phase: 'select', previous: 'title' });
+    for (let i = 0; i < 10; i++) {
+      bus.emit('gridReset', { player: 'glim' });
+      bus.emit('liverySelected', { driver: 'glim', livery: i % 2 ? 'house' : 'tour', locked: false });
+      run(1);
+    }
+    expect(heard).toEqual([]);
+    run(3);
+    expect(mc.current?.category).toBe('titleIdle');
+  });
+
+  it('gets to a new livery after the result and the record, by name, and to the best of two', () => {
+    startRace();
+    bus.emit('raceFinish', { totalTime: 190, bestLap: 62, record: true, position: 1, total: 9 });
+    bus.emit('phase', { phase: 'results', previous: 'racing' });
+    bus.emit('unlock', { driver: 'glim', livery: 'tour' });
+    bus.emit('unlock', { driver: 'glim', livery: 'encore' });
+    run(30);
+    expect(categories().at(-1)).toBe('unlock');
+    expect(categories().filter((c) => c === 'unlock')).toHaveLength(1);
+    const said = heard.filter((c) => c.category === 'unlock').map((c) => c.text).join(' ');
+    expect(said).toContain('Hologram');
+    expect(said).not.toContain('After Hours');
+  });
+
+  it('forgets a new livery if the player is off again at once', () => {
+    startRace();
+    bus.emit('raceFinish', { totalTime: 190, bestLap: 62, record: false, position: 5, total: 9 });
+    bus.emit('phase', { phase: 'results', previous: 'racing' });
+    bus.emit('unlock', { driver: 'glim', livery: 'tour' });
+    run(1);
+    bus.emit('gridReset', { player: 'glim' });
+    run(30);
+    expect(categories()).not.toContain('unlock');
+  });
+
   it('calls the countdown once, then the start cuts in', () => {
     bus.emit('gridReset', { player: 'glim' });
     bus.emit('phase', { phase: 'countdown', previous: 'title' });

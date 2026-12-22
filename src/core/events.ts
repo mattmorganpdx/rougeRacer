@@ -1,3 +1,5 @@
+import type { LiveryId } from '../race/roster';
+
 /** `select` is the driver select screen, with the field parked on the grid behind it. */
 export type GamePhase = 'title' | 'select' | 'countdown' | 'racing' | 'paused' | 'results';
 
@@ -13,7 +15,7 @@ export interface GameEvents {
   phase: { phase: GamePhase; previous: GamePhase };
   /**
    * New cars and a new race have replaced the old ones: on start, retry, quit and going back to select, just before the
-   * `phase` they lead to, and on every change of driver. Drop anything left over from the race before. An unfinished
+   * `phase` they lead to, and on every change of driver or livery. Drop anything left over from the race before. An unfinished
    * drift or Showtime has already been ended. `player` is the id of the player's driver, who may be somebody else than
    * last time; the rest of the roster are the rivals.
    */
@@ -23,6 +25,11 @@ export interface GameEvents {
    * already caught up. The driver remembered from the last visit is not announced; read `GameView.driver`.
    */
   driverSelected: { id: string };
+  /**
+   * The highlight on the select screen has moved to this one of the driver's liveries, and the player's car is wearing
+   * it. A `locked` one is only being tried on: they will race in the last one they chose that is theirs.
+   */
+  liverySelected: { driver: string; livery: LiveryId; locked: boolean };
   /** n = 3, 2, 1, then 0 for GO. */
   countdown: { n: number };
   raceStart: Record<string, never>;
@@ -49,6 +56,12 @@ export interface GameEvents {
    * best total. `position` is the final place out of `total`; a solo race is 1 of 1.
    */
   raceFinish: { totalTime: number; bestLap: number; record: boolean; position: number; total: number };
+
+  /**
+   * The player has earned a livery for this driver with the race just finished. After its `raceFinish` and the `phase`
+   * to results. A first win can earn two, the better one last.
+   */
+  unlock: { driver: string; livery: LiveryId };
 
   /**
    * The player gained or lost places; lower is better. Waits for the new place to hold for a moment, so running side

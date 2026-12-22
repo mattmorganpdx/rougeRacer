@@ -21,9 +21,9 @@ export function deepen(hex: number): number {
 }
 
 /**
- * A driver's two colours, dealt out to the parts of a car. The bands wear them differently, so the pattern of light and
+ * A livery's colours, dealt out to the parts of a car. The bands wear them differently, so the pattern of light and
  * dark gives the band away before the mark can be read: Lumigrams have the second colour on whatever stands proud of
- * the body (wing, lip, flares), Misfires on the roof and sills.
+ * the body (wing, lip, flares), Misfires on the roof and sills. A third goes where the other band has its second.
  */
 export interface Paint {
   body: number;
@@ -35,12 +35,25 @@ export interface Paint {
   roof: number;
   /** Wings, lips and flares. */
   wing: number;
+  /** The livery's third colour, if it has one, for a model to put on something of its own. */
+  third?: number;
+  /** Goes with stripes in the second colour. */
+  pinstripe: number;
 }
 
-export function paintFor({ body, accent }: CarColors, band: Band): Paint {
+export function paintFor({ body, accent, third }: CarColors, band: Band): Paint {
   const misfire = band === 'misfires';
   const trim = deepen(body);
-  return { body, accent, trim, lower: misfire ? accent : scaleHex(trim, 0.78), roof: misfire ? accent : body, wing: misfire ? body : accent };
+  return {
+    body,
+    accent,
+    trim,
+    lower: misfire ? accent : (third ?? scaleHex(trim, 0.78)),
+    roof: misfire ? accent : body,
+    wing: misfire ? (third ?? body) : accent,
+    third,
+    pinstripe: third ?? PAL.yellow,
+  };
 }
 
 /** A body cross-section: half-width and height at sill, beltline and deck. */
@@ -160,9 +173,9 @@ export function roundLamps(g: GeoBuilder, xs: readonly number[], y: number, z: n
 export const boxLamps = (g: GeoBuilder, base: V3, size: V3): void => pair(g, base, size, HEADLIGHT, true);
 
 /** The two-tone stripe across the tail, and a plate. */
-export function tailStripe(g: GeoBuilder, y: number, z: number, halfWidth: number, accent: number): void {
+export function tailStripe(g: GeoBuilder, y: number, z: number, halfWidth: number, { accent, pinstripe }: Paint): void {
   g.box([0, y, z], [halfWidth * 2, 0.05, 0.03], accent, { unlit: true });
-  g.box([0, y - 0.05, z], [halfWidth * 1.96, 0.05, 0.03], PAL.yellow, { unlit: true });
+  g.box([0, y - 0.05, z], [halfWidth * 1.96, 0.05, 0.03], pinstripe, { unlit: true });
   g.box([0, y + 0.05, z - 0.01], [0.4, 0.12, 0.03], PAL.white, { unlit: true });
 }
 

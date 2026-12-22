@@ -52,6 +52,7 @@ startLoop(
     if (pressed.back) game.back();
     if (pressed.transmission) game.toggleTransmission();
     if (pressed.left !== pressed.right) ui.moveHighlight(pressed.left ? -1 : 1);
+    if (pressed.up !== pressed.down) ui.changeLivery(pressed.up ? -1 : 1);
     // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
     if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
     game.update(dt, car);

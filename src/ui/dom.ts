@@ -59,6 +59,7 @@ export const CAPS = {
   retry: { keys: ['R'], pad: ['Y'] },
   mute: { keys: ['M'] },
   transmission: { keys: ['T'], pad: ['Y'] },
+  livery: { keys: ['↑', '↓'], pad: ['↑', '↓'] },
   shiftUp: { keys: ['E'], pad: ['RB'] },
   shiftDown: { keys: ['Q'], pad: ['LB'] },
 } satisfies Record<string, Caps>;

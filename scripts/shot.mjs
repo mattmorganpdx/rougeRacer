@@ -1,15 +1,16 @@
-// Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase] [WxH] [query] [driver] [transmission]`
+// Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase] [WxH] [query] [driver] [transmission] [livery]`
 // keys: comma-separated KeyboardEvent codes held for the whole run, e.g. ArrowUp,ArrowRight
 // phase: title | select | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
 // results is the time-up version: the car waits on the grid until the clock runs out, which takes over half a minute.
 // WxH: viewport, default 960x540
 // driver: who to be, by id, default glim
 // transmission: automatic (default) | manual
+// livery: house (default) | tour | encore, as if already earned. To see a locked one, hold ArrowDown on select instead.
 // query: dev-only URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
 
-const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = '', driver = 'glim', transmission = 'automatic'] = process.argv.slice(2);
+const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = '', driver = 'glim', transmission = 'automatic', livery = 'house'] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
 // The switches are compiled out of the build, so those shots come from the dev server.
 const server = query
@@ -22,7 +23,11 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 // Picked on an earlier visit, as far as the game knows.
-await page.addInitScript((picks) => Object.assign(localStorage, picks), { 'rouge-racer:driver': driver, 'rouge-racer:transmission': transmission });
+await page.addInitScript((picks) => Object.assign(localStorage, picks), {
+  'rouge-racer:driver': driver,
+  'rouge-racer:transmission': transmission,
+  'rouge-racer:liveries': JSON.stringify({ [driver]: { unlocked: [livery], worn: livery } }),
+});
 await page.goto(query ? `${url}?${query}` : url);
 await page.click('body');
 const reach = (name) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: 120_000 });
