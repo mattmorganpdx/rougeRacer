@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { createRacers } from '../race/racers';
+import { GLIM, RIVALS } from '../race/roster';
+import { buildTrack } from '../track/build';
+import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
+import { bandScale, EASE, PUSH } from './pace';
+
+const track = buildTrack(neonBoardwalk);
+
+function scaleAt(ahead: number, station = 0): number {
+  const racers = createRacers(track, GLIM, RIVALS.slice(0, 1));
+  racers[0].car.progress = 1000;
+  racers[1].car.progress = 1000 + ahead;
+  return bandScale(racers[1], racers, station);
+}
+
+describe('rubber band', () => {
+  it('eases off those ahead of their station and pushes on those behind', () => {
+    expect(scaleAt(0)).toBe(1);
+    expect(scaleAt(60, 60)).toBe(1);
+    expect(scaleAt(80)).toBeLessThan(1);
+    expect(scaleAt(-80)).toBeGreaterThan(1);
+  });
+
+  it('is bounded and never jumps', () => {
+    let last = scaleAt(-3000);
+    for (let ahead = -3000; ahead <= 3000; ahead += 5) {
+      const scale = scaleAt(ahead);
+      expect(scale).toBeGreaterThanOrEqual(1 - EASE);
+      expect(scale).toBeLessThanOrEqual(1 + PUSH);
+      expect(Math.abs(scale - last)).toBeLessThan(0.01);
+      last = scale;
+    }
+  });
+
+  it('leaves a driver with no player to race alone', () => {
+    const racers = createRacers(track, GLIM, RIVALS);
+    expect(bandScale(racers[0], racers, 100)).toBe(1);
+    expect(bandScale(racers[1], racers.slice(1), 100)).toBe(1);
+  });
+});

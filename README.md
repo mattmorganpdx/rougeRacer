@@ -36,7 +36,7 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | | |
 |---|---|
 | `pnpm check` | Typecheck, unit tests and build. Must pass before a PR. |
-| `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo. |
+| `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo; with `--seeds` that adds the spread of finishing places and how each rival did. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, three times. Takes about eight minutes and saves screenshots. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |

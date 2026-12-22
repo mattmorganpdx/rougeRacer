@@ -6,8 +6,23 @@ import type { Track } from '../track/types';
 export interface AiProfile {
   /** 0..1. How close to the car's limit they corner. */
   pace: number;
-  /** 0..1. How readily they lean on other cars. The stub driver ignores it. */
+  /** 0..1. How readily they lean on other cars: the room they leave alongside and how late they give up on a gap. */
   aggression: number;
+  /** 0..1. The share of the corners worth drifting that they do drift, tightest first. */
+  drift: number;
+  /** 0..1. How much of the road's width they use. */
+  line: number;
+  /** 0..1. How much their pace varies from corner to corner. */
+  erratic: number;
+  /** 0..1. How far across they move to block a car that is about to pass. 0 never does. */
+  defend: number;
+  /**
+   * Where they settle when the rubber band has its way, in metres ahead of the player; negative is behind. The band
+   * eases them off beyond it and pushes them on short of it.
+   */
+  station: number;
+  /** For whatever they do by chance. */
+  seed: number;
 }
 
 export interface DriverContext {

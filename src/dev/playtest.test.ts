@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { comet } from '../car/specs';
+import { RIVALS } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { PROFILES, type BotProfile } from './bot';
+import { reseeded } from './field-watch';
 import { playtest } from './playtest';
 
 const track = buildTrack(neonBoardwalk);
@@ -34,5 +36,31 @@ describe('balance on Neon Boardwalk', () => {
       expect(r.distance).toBeGreaterThan(1.5 / 3);
       if (r.outcome === 'finish') expect(r.gates.at(-1)?.spare).toBeLessThan(10);
     }
+  });
+});
+
+/** Guards how the rivals race; `pnpm playtest --rivals --seeds 20` has the whole picture. */
+describe('the rivals on Neon Boardwalk', () => {
+  const field = (profile: BotProfile, count: number) =>
+    Array.from({ length: count }, (_, i) => playtest(track, comet, { ...profile, seed: i + 1 }, reseeded(RIVALS, i)));
+  const clean = field(PROFILES.clean, 4);
+  const grip = field(PROFILES.grip, 2);
+
+  it('a good player fights through to the podium', () => {
+    for (const r of clean) expect(r.position).toBeLessThanOrEqual(3);
+    // Somebody is there to be beaten, or to do the beating.
+    for (const r of clean) expect(Math.min(...(r.field?.racers ?? []).slice(1).map((c) => Math.abs((c.finishTime ?? 0) - r.total)))).toBeLessThan(4);
+  });
+
+  it('a tidy player who never drifts ends up in the middle', () => {
+    for (const r of grip) expect(r.position).toBeGreaterThanOrEqual(4);
+    for (const r of grip) expect(r.position).toBeLessThanOrEqual(6);
+  });
+
+  it('nobody gets stuck, and most laps are clean', () => {
+    const rivals = [...clean, ...grip].flatMap((r) => r.field?.racers.slice(1) ?? []);
+    for (const c of rivals) expect(c.stuck, c.id).toBeLessThan(3);
+    for (const c of rivals) expect(c.laps, c.id).toHaveLength(3);
+    expect(rivals.reduce((sum, c) => sum + c.hits.length, 0)).toBeLessThan(rivals.length * 3 * 0.4);
   });
 });
