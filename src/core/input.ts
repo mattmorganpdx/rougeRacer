@@ -6,7 +6,7 @@ import { rampSteer, stickCurve, triggerCurve } from './input-curves';
 export type Pad = Pick<Gamepad, 'mapping' | 'axes'> & { readonly buttons: readonly Pick<GamepadButton, 'pressed' | 'value'>[] };
 
 export interface InputFrame {
-  /** Held controls, for the physics. */
+  /** For the physics: held controls, and a gear change on the step it is pressed. */
   car: CarInput;
   /** Pressed since the previous read. `left` and `right` fire once per push however long they are held, and steer as well. */
   pressed: Readonly<Record<PressAction, boolean>>;
@@ -43,7 +43,7 @@ const isButton = (control: PadAxis | PadButton): control is PadButton => 'button
 export class Input {
   private down = new Set<string>();
   private newKeys = new Set<string>();
-  private padHeld = new Set<PressAction>();
+  private padHeld = new Set<Action>();
   private digitalSteer = 0;
   private lastDevice: InputDevice = 'keyboard';
   private pollPads: () => readonly (Pad | null)[];
@@ -82,6 +82,7 @@ export class Input {
         throttle: Math.max(this.key('throttle'), this.button(pads, 'throttle'), this.axis(pads, 'throttle')),
         brake: Math.max(this.key('brake'), this.button(pads, 'brake'), this.axis(pads, 'brake')),
         showtime: this.key('showtime') > 0 || this.padDown(pads, 'showtime'),
+        shift: this.shift(pads),
       },
       pressed: {
         confirm: this.press(pads, 'confirm'),
@@ -90,6 +91,7 @@ export class Input {
         retry: this.press(pads, 'retry'),
         left: this.press(pads, 'left'),
         right: this.press(pads, 'right'),
+        transmission: this.press(pads, 'transmission'),
       },
     };
     this.newKeys.clear();
@@ -101,6 +103,13 @@ export class Input {
     this.digitalSteer = rampSteer(this.digitalSteer, digital('right') - digital('left'), dt);
     const analog = this.axis(pads, 'right') - this.axis(pads, 'left');
     return Math.abs(analog) > Math.abs(this.digitalSteer) ? analog : this.digitalSteer;
+  }
+
+  private shift(pads: Pad[]): -1 | 0 | 1 {
+    const up = this.press(pads, 'shiftUp');
+    const down = this.press(pads, 'shiftDown');
+    if (up === down) return 0;
+    return up ? 1 : -1;
   }
 
   private key(action: Action): number {
@@ -124,7 +133,7 @@ export class Input {
     return deflected || pads.some((pad) => this.bindings[action].pad.some((c) => isButton(c) && pad.buttons[c.button]?.pressed));
   }
 
-  private press(pads: Pad[], action: PressAction): boolean {
+  private press(pads: Pad[], action: Action): boolean {
     const held = this.padDown(pads, action, this.padHeld.has(action) ? STICK_RELEASE : STICK_PRESS);
     const padPress = held && !this.padHeld.has(action);
     if (held) this.padHeld.add(action);

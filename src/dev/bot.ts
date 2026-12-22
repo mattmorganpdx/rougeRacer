@@ -1,3 +1,4 @@
+import { shiftLight } from '../car/gears';
 import type { CarSpec, CarState } from '../car/types';
 import { curvatureAt } from '../track/inspect';
 import type { Track } from '../track/types';
@@ -9,6 +10,8 @@ export interface BotKeys {
   throttle: boolean;
   brake: boolean;
   showtime: boolean;
+  shiftUp: boolean;
+  shiftDown: boolean;
 }
 
 export interface BotProfile {
@@ -25,6 +28,8 @@ export interface BotProfile {
   driftChance: number;
   /** Seconds sat on a full meter before pressing Showtime; null never does. */
   showtimeDelay: number | null;
+  /** Seconds from the shift light to changing gear in a manual; null never does. */
+  shiftDelay: number | null;
   /** Amplitude in metres of the wander around the intended line. */
   wander: number;
   seed: number;
@@ -32,11 +37,11 @@ export interface BotProfile {
 
 export const PROFILES = {
   /** A player who knows the track and drifts every corner worth drifting. Good, not superhuman. */
-  clean: { name: 'clean', reaction: 0.12, anticipation: 0.12, cornerSpeed: 0.92, line: 0.6, driftChance: 1, showtimeDelay: 0.5, wander: 0.6, seed: 1 },
+  clean: { name: 'clean', reaction: 0.12, anticipation: 0.12, cornerSpeed: 0.92, line: 0.6, driftChance: 1, showtimeDelay: 0.5, shiftDelay: 0.15, wander: 0.6, seed: 1 },
   /** The same player in a car that will not slide, to check that drifting pays. */
-  grip: { name: 'grip', reaction: 0.12, anticipation: 0.12, cornerSpeed: 0.92, line: 0.6, driftChance: 0, showtimeDelay: null, wander: 0.6, seed: 1 },
+  grip: { name: 'grip', reaction: 0.12, anticipation: 0.12, cornerSpeed: 0.92, line: 0.6, driftChance: 0, showtimeDelay: null, shiftDelay: 0.15, wander: 0.6, seed: 1 },
   /** First time on the track: reacts late, brakes late, taps walls, and drifts by accident more than design. */
-  sloppy: { name: 'sloppy', reaction: 0.2, anticipation: 0, cornerSpeed: 1.25, line: 0.1, driftChance: 0.3, showtimeDelay: 2.5, wander: 2, seed: 1 },
+  sloppy: { name: 'sloppy', reaction: 0.2, anticipation: 0, cornerSpeed: 1.25, line: 0.1, driftChance: 0.3, showtimeDelay: 2.5, shiftDelay: 0.6, wander: 2, seed: 1 },
 } satisfies Record<string, BotProfile>;
 
 /** Corners gentler than this (1/m) are never drifted. */
@@ -53,13 +58,14 @@ const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
  * Deterministic for a given profile.
  */
 export class Bot {
-  private keys: BotKeys = { left: false, right: false, throttle: false, brake: false, showtime: false };
+  private keys: BotKeys = { left: false, right: false, throttle: false, brake: false, showtime: false, shiftUp: false, shiftDown: false };
   /** Smoothed curvature per track sample. */
   private curvature: number[];
   private time = 0;
   private steerAt = 0;
   private liftUntil = -1;
   private fullSince: number | null = null;
+  private lightSince: number | null = null;
   /** The corner the last drift-or-not decision was for, as a sample index bucket. */
   private decided: { s: number; drift: boolean } | null = null;
   private seed: number;
@@ -85,6 +91,7 @@ export class Bot {
 
     this.chooseSpeed(car, v);
     this.chooseDrift(car, v);
+    this.chooseGear(car);
     if (this.time < this.liftUntil) this.keys.throttle = false;
     // Set up and turning in: back on the power is what makes it slide.
     else if (this.decided?.drift && car.driftReady > 0 && Math.abs(car.steer) > 0.5 && v < this.speedFor(this.sharpest(car.s, 12), true) + 3) this.keys.throttle = true;
@@ -152,6 +159,19 @@ export class Bot {
     }
     if (excess > 0.5) this.keys.throttle = false;
     if (excess > 2.5) this.keys.brake = true;
+  }
+
+  private chooseGear(car: Readonly<CarState>): void {
+    const { shiftDelay } = this.profile;
+    let light = shiftLight(car, this.spec);
+    // Turning on the power, a lower gear would throw the car into a slide: wait for the straight or the brakes.
+    if (light < 0 && !car.drifting && this.keys.throttle && (this.keys.left || this.keys.right)) light = 0;
+    if (light === 0) this.lightSince = null;
+    else this.lightSince ??= this.time;
+    const press = this.lightSince !== null && shiftDelay !== null && this.time - this.lightSince >= shiftDelay;
+    this.keys.shiftUp = press && light > 0;
+    this.keys.shiftDown = press && light < 0;
+    if (press) this.lightSince = null;
   }
 
   private chooseDrift(car: Readonly<CarState>, v: number): void {

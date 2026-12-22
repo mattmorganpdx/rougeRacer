@@ -501,3 +501,72 @@ describe('Game with a choice of driver', () => {
     expect(game.records).toMatchObject({ bestLapDriver: 'squall', bestTotalDriver: 'squall' });
   });
 });
+
+describe('the transmission', () => {
+  function setupBox(store: KeyValueStore | null = null, transmission?: 'automatic' | 'manual') {
+    const steps: { gear: number; shift: CarInput['shift'] }[] = [];
+    const game: Game = new Game({
+      track,
+      roster: ROSTER,
+      transmission,
+      bus: new EventBus(),
+      store,
+      step: (car, input) => void steps.push({ gear: car.gear, shift: input.shift }),
+    });
+    return { game, steps };
+  }
+  const memory = (): KeyValueStore => {
+    const data = new Map<string, string>();
+    return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) };
+  };
+
+  it('is automatic until toggled, which only the select screen can do', () => {
+    const { game } = setupBox();
+    game.toggleTransmission();
+    expect(game.transmission).toBe('automatic');
+    game.openSelect();
+    game.toggleTransmission();
+    expect(game.transmission).toBe('manual');
+    game.start();
+    game.toggleTransmission();
+    expect(game.transmission).toBe('manual');
+  });
+
+  it('puts the player in first and leaves the rivals automatic, retry after retry', () => {
+    const { game, steps } = setupBox(null, 'manual');
+    for (let race = 0; race < 2; race++) {
+      game.start();
+      while (game.phase === 'countdown') game.update(DT, idle);
+      steps.length = 0;
+      game.update(DT, { ...go, shift: 1 });
+      expect(steps).toEqual([{ gear: 1, shift: 1 }, ...ROSTER.slice(1).map(() => ({ gear: 0, shift: undefined }))]);
+      game.pause();
+    }
+  });
+
+  it('is remembered across visits, ahead of the one it is given', () => {
+    const store = memory();
+    const { game } = setupBox(store);
+    game.openSelect();
+    game.toggleTransmission();
+    expect(setupBox(store).game.transmission).toBe('manual');
+    expect(setupBox(store, 'automatic').game.transmission).toBe('manual');
+    store.setItem('rouge-racer:transmission', 'sequential');
+    expect(setupBox(store).game.transmission).toBe('automatic');
+  });
+
+  it('works without a store that works', () => {
+    const broken: KeyValueStore = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('full');
+      },
+    };
+    const { game } = setupBox(broken);
+    game.openSelect();
+    game.toggleTransmission();
+    expect(game.transmission).toBe('manual');
+  });
+});

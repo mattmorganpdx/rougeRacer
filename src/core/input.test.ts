@@ -98,7 +98,9 @@ describe('default bindings', () => {
     ...(frame.car.throttle > 0 ? (['throttle'] as const) : []),
     ...(frame.car.brake > 0 ? (['brake'] as const) : []),
     ...(frame.car.showtime ? (['showtime'] as const) : []),
-    ...(['confirm', 'pause', 'back', 'retry'] as const).filter((action) => frame.pressed[action]),
+    ...(frame.car.shift === 1 ? (['shiftUp'] as const) : []),
+    ...(frame.car.shift === -1 ? (['shiftDown'] as const) : []),
+    ...(['confirm', 'pause', 'back', 'retry', 'transmission'] as const).filter((action) => frame.pressed[action]),
   ];
 
   it.each(keyboard)('key %s triggers %s', (code, action) => {
@@ -118,10 +120,11 @@ describe('default bindings', () => {
     ['LT', { buttons: { 6: 1 } }, ['brake']],
     ['X', { buttons: { 2: 1 } }, ['brake']],
     ['B', { buttons: { 1: 1 } }, ['showtime']],
-    ['RB', { buttons: { 5: 1 } }, ['showtime']],
+    ['RB', { buttons: { 5: 1 } }, ['shiftUp']],
+    ['LB', { buttons: { 4: 1 } }, ['shiftDown']],
     ['Start', { buttons: { 9: 1 } }, ['pause']],
     ['View', { buttons: { 8: 1 } }, ['back']],
-    ['Y', { buttons: { 3: 1 } }, ['retry']],
+    ['Y', { buttons: { 3: 1 } }, ['retry', 'transmission']],
   ])('pad %s', (_name, state, actions) => {
     const t = setup();
     t.slots[0] = pad(state);
@@ -192,7 +195,7 @@ describe('pads coming and going', () => {
     t.slots[0] = pad({ x: 1, buttons: { 0: 1 }, mapping: '' });
     t.slots[1] = { mapping: 'standard', axes: [], buttons: [] };
     const frame = t.read();
-    expect(frame.car).toEqual({ steer: 0, throttle: 0, brake: 0, showtime: false });
+    expect(frame.car).toEqual({ steer: 0, throttle: 0, brake: 0, showtime: false, shift: 0 });
     expect(frame.pressed.confirm).toBe(false);
   });
 
@@ -232,6 +235,34 @@ describe('menu actions', () => {
     t.read();
     t.slots[0] = start;
     expect(t.read().pressed.pause).toBe(true);
+  });
+});
+
+describe('changing gear', () => {
+  it('happens on one step per press, however long it is held', () => {
+    const t = setup();
+    t.down('KeyE');
+    expect(t.read().car.shift).toBe(1);
+    t.down('KeyE', true);
+    expect(t.read().car.shift).toBe(0);
+    t.up('KeyE');
+    t.slots[0] = pad({ buttons: { 4: 1 } });
+    expect(t.read().car.shift).toBe(-1);
+    expect(t.read(30).car.shift).toBe(0);
+  });
+
+  it('does nothing for both at once', () => {
+    const t = setup();
+    t.down('KeyE');
+    t.down('KeyQ');
+    expect(t.read().car.shift).toBe(0);
+  });
+
+  it('shares no key with anything else', () => {
+    for (const mine of ['shiftUp', 'shiftDown', 'transmission'] as const) {
+      const others = Object.entries(DEFAULT_BINDINGS).filter(([action]) => action !== mine);
+      for (const key of DEFAULT_BINDINGS[mine].keys) expect(others.flatMap(([, { keys }]) => keys)).not.toContain(key);
+    }
   });
 });
 

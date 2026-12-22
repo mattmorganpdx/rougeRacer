@@ -1,18 +1,18 @@
 import { comet } from '../car/specs';
 import type { CarSpec, CarState } from '../car/types';
 
-/** Top speed of each fake gear, m/s. Sixth is only reached with a Showtime boost. */
-const GEAR_TOPS = [13, 24, 36, 49, 65, 95];
+/** Top speed of each gear an automatic is heard to have, m/s. Sixth is only reached with a Showtime boost. */
+export const AUTOMATIC_GEARS: readonly number[] = [13, 24, 36, 49, 65, 95];
 const DOWNSHIFT = 0.85;
 const IDLE = 0.18;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Gear after `speed` settles, starting from `gear`. Downshifts late so it doesn't hunt around a shift point. */
+/** Index of the automatic's gear after `speed` settles, starting from `gear`. Downshifts late so it doesn't hunt around a shift point. */
 export function nextGear(gear: number, speed: number): number {
   let g = gear;
-  while (g < GEAR_TOPS.length - 1 && speed > GEAR_TOPS[g]) g++;
-  while (g > 0 && speed < GEAR_TOPS[g - 1] * DOWNSHIFT) g--;
+  while (g < AUTOMATIC_GEARS.length - 1 && speed > AUTOMATIC_GEARS[g]) g++;
+  while (g > 0 && speed < AUTOMATIC_GEARS[g - 1] * DOWNSHIFT) g--;
   return g;
 }
 
@@ -27,8 +27,9 @@ export interface EngineTone {
   level: number;
 }
 
-export function engineTone(gear: number, speed: number, throttle: number): EngineTone {
-  const rolling = IDLE + (1 - IDLE) * clamp01(speed / GEAR_TOPS[gear]);
+/** `gear` is an index into `gears`, their top speeds in m/s. */
+export function engineTone(gear: number, speed: number, throttle: number, gears = AUTOMATIC_GEARS): EngineTone {
+  const rolling = IDLE + (1 - IDLE) * clamp01(speed / gears[gear]);
   // On the grid the clutch is in, so the throttle alone lifts the revs.
   const launch = 0.6 * throttle * clamp01(1 - speed / 8);
   const revs = Math.max(rolling, launch);
@@ -50,16 +51,19 @@ export interface EngineStyle {
   bright: number;
   /** Filter resonance (Q). */
   bite: number;
+  /** Top speed of each gear when the driver is the one changing them, m/s. */
+  gears: readonly number[];
 }
 
 /** Heavy cars rumble, light ones buzz, fast ones scream, quick ones are bright and drifters rasp. */
-export function engineStyle(spec: Pick<CarSpec, 'mass' | 'maxSpeed' | 'accel' | 'driftSteerRate'>): EngineStyle {
+export function engineStyle(spec: Pick<CarSpec, 'mass' | 'maxSpeed' | 'accel' | 'driftSteerRate' | 'gears'>): EngineStyle {
   const top = spec.maxSpeed / comet.maxSpeed;
   return {
     pitch: spec.mass ** -0.7 * top ** 3,
     sub: Math.min(0.8, Math.max(0.1, 0.35 + 0.9 * (spec.mass - 1))),
     bright: (spec.accel / comet.accel) * top ** 2,
     bite: 1.5 + 25 * Math.max(0, spec.driftSteerRate / comet.driftSteerRate - 1),
+    gears: spec.gears,
   };
 }
 

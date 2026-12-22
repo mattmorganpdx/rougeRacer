@@ -420,6 +420,13 @@
 .rr-boost .rr-speed-value { color: var(--yellow); }
 .rr-boost { border-color: var(--yellow); }
 
+.rr-gear { display: flex; align-items: center; justify-content: space-between; width: 7em; padding: 0.15em 0.6em 0.2em; }
+.rr-gear-value { font-size: 1.9em; line-height: 1; text-shadow: 0.08em 0.08em 0 var(--ink), 0.14em 0.14em 0 var(--pink); }
+.rr-gear .rr-key { opacity: 0.55; }
+.rr-gear[data-light='up'] .rr-gear-up .rr-key, .rr-gear[data-light='down'] .rr-gear-down .rr-key { opacity: 1; background: var(--yellow); animation: rr-press 0.25s steps(1) infinite; }
+.rr-gear[data-light='up'] { border-color: var(--yellow); }
+.rr-gear[data-light='up'] .rr-gear-value { color: var(--yellow); }
+
 .rr-clock { position: absolute; top: 0.6em; left: 50%; width: 10em; margin-left: -5em; }
 .rr-clock-face {
   display: flex;

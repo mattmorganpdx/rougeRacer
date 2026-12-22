@@ -1,5 +1,5 @@
 // Plays the built game in headless Chrome, start to finish and in real time (about eight minutes):
-//   title -> select -> race -> results -> retry -> race -> results -> select -> race as a Misfire -> time up -> title
+//   title -> select -> race -> results -> retry -> race -> results -> select -> race as a Misfire in a manual -> time up -> title
 // `pnpm e2e [shotDir]`. The driving is recorded by the bots, faster than real time, and replayed step for step, first as key presses and
 // then on a pretend gamepad, so lap times on screen must match the recording. Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
@@ -182,6 +182,8 @@ const rest = async (seconds) => {
   await until((n) => window.__e2e.polls >= n, from + seconds * 60);
 };
 const RACE_TIMEOUT = 420;
+const transmission = async () => (await text('.rr-option-value'))[0];
+const gear = async () => (await text('.rr-gear-value'))[0];
 const picked = async () => (await text('.rr-picked .rr-cast-name'))[0];
 /** Moves the highlight along the line-up and checks who it lands on. */
 async function choose(driver, press) {
@@ -260,6 +262,7 @@ await shot('05-drift');
 await atStep(stepOf('checkpoint') + 3);
 await shot('06-gate');
 await atStep(stepOf('showtimeStart') + 8);
+expect('no gear shown in an automatic', await gear(), undefined);
 expect('meter during Showtime', await page.evaluate(() => document.querySelector('.rr-glam').dataset.mode), 'showtime');
 await shot('07-showtime');
 await page.waitForTimeout(1000);
@@ -314,6 +317,9 @@ await reach('select');
 console.log('\nRace 3: as Moxie, with nobody at the wheel');
 await drive([], 'keyboard');
 await choose('MOXIE', () => page.keyboard.press('ArrowRight'));
+expect('transmission until asked', await transmission(), 'AUTOMATIC');
+await page.keyboard.press('KeyT');
+await until(() => document.querySelector('.rr-option-value').textContent === 'MANUAL', null, 10);
 await page.waitForTimeout(1500);
 await shot('16-select-misfire');
 await page.keyboard.press('Enter');
@@ -324,6 +330,16 @@ await rest(0.5);
 await page.keyboard.press('KeyR');
 await reach('countdown');
 await reach('racing');
+expect('gear at GO', await gear(), '1');
+await page.keyboard.press('KeyE');
+await rest(0.2);
+await page.keyboard.press('KeyE');
+await rest(0.2);
+expect('gear after changing up twice', await gear(), '3');
+await page.keyboard.press('KeyQ');
+await rest(0.2);
+expect('gear after changing down', await gear(), '2');
+await shot('16-manual');
 await reach('results', 90);
 await rest(1.2);
 await shot('17-time-up');
@@ -345,6 +361,7 @@ await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
 await page.keyboard.press('Enter');
 await reach('select');
 expect('pick remembered on the next visit', await picked(), 'MOXIE');
+expect('transmission remembered', await transmission(), 'MANUAL');
 
 await browser.close();
 await server.close();

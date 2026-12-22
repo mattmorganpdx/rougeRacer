@@ -47,6 +47,12 @@ describe('engineTone', () => {
     expect(off.level).toBeLessThan(on.level);
   });
 
+  it('follows the gears it is given, and has no more to give past the top of one', () => {
+    const { gears } = comet;
+    expect(engineTone(1, 25, 1, gears).hz).toBeGreaterThan(engineTone(3, 25, 1, gears).hz * 1.4);
+    expect(engineTone(1, gears[1] + 10, 1, gears).hz).toBe(engineTone(1, gears[1], 1, gears).hz);
+  });
+
   it('revs on the grid', () => {
     expect(engineTone(0, 0, 1).hz).toBeGreaterThan(engineTone(0, 0, 0).hz * 1.4);
   });

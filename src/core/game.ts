@@ -10,6 +10,7 @@ import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/recor
 import { type DriverDef, rivalsOf } from '../race/roster';
 import type { Track } from '../track/types';
 import type { EventBus, GamePhase } from './events';
+import { type Transmission, TransmissionPick } from './transmission';
 
 const COUNTDOWN_FROM = 3;
 /** Space is both Showtime and Confirm, so results ignore Confirm briefly or a late boost would skip them. */
@@ -36,6 +37,8 @@ export interface GameView {
   readonly roster: readonly DriverDef[];
   /** The player's pick. The same as `player.driver`, in every phase. */
   readonly driver: DriverDef;
+  /** The player's choice, for the next grid: a race under way keeps the gearbox it started with, which `car.gear` tells. */
+  readonly transmission: Transmission;
   /** The whole field, player first and then in grid order. Only the player in a solo race. */
   readonly racers: readonly Readonly<Racer>[];
   readonly player: Readonly<Racer>;
@@ -55,7 +58,9 @@ export interface GameOptions {
   /** Id of the player's driver until another is selected. A pick remembered in `store` comes first. Default the first of the roster. */
   pick?: string;
   bus: EventBus;
-  /** Keeps the records and the last pick. */
+  /** Until it is toggled. One remembered in `store` comes first. Default automatic. */
+  transmission?: Transmission;
+  /** Keeps the records, the last pick and the transmission. */
   store?: KeyValueStore | null;
   /** Physics step; replaceable in tests. */
   step?: typeof stepCar;
@@ -71,6 +76,7 @@ export class Game implements GameView {
   private currentRace!: Race;
   private book: RecordBook;
   private pick: DriverPick;
+  private gearbox: TransmissionPick;
   /** For everyone in the roster, by id; the player's own sits idle. */
   private drivers: ReadonlyMap<string, Driver>;
   /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
@@ -83,10 +89,11 @@ export class Game implements GameView {
   private phaseTime = 0;
   private resumeTo: GamePhase = 'racing';
 
-  constructor({ track, roster, pick, bus, store = null, step = stepCar }: GameOptions) {
+  constructor({ track, roster, pick, transmission, bus, store = null, step = stepCar }: GameOptions) {
     this.track = track;
     this.roster = roster;
     this.pick = new DriverPick(roster, pick, store);
+    this.gearbox = new TransmissionPick(transmission, store);
     this.drivers = new Map(roster.map((d) => [d.id, createDriver(d.ai, d.spec, track)]));
     this.bus = bus;
     this.step = step;
@@ -96,6 +103,10 @@ export class Game implements GameView {
 
   get driver(): DriverDef {
     return this.pick.current;
+  }
+
+  get transmission(): Transmission {
+    return this.gearbox.current;
   }
 
   get player(): Racer {
@@ -135,6 +146,11 @@ export class Game implements GameView {
     if (this.phase !== 'select' || !this.pick.choose(id)) return;
     this.resetRace();
     this.bus.emit('driverSelected', { id });
+  }
+
+  /** Automatic to manual or back, on the select screen only. Remembered like the driver. */
+  toggleTransmission(): void {
+    if (this.phase === 'select') this.gearbox.toggle();
   }
 
   /** Start a race with the current driver: from select, or again from results or pause. Bots start straight from the title. */
@@ -259,7 +275,7 @@ export class Game implements GameView {
   private resetRace(): void {
     const replacing = this.racers.length > 0;
     if (replacing) this.endEffects();
-    this.racers = createRacers(this.track, this.driver, rivalsOf(this.driver.id, this.roster));
+    this.racers = createRacers(this.track, this.driver, rivalsOf(this.driver.id, this.roster), this.transmission === 'manual');
     for (const driver of this.drivers.values()) driver.reset();
     this.contactAgain.clear();
     this.currentRace = new Race(this.track, this.bus, this.book, this.racers);
