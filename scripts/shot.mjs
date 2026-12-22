@@ -1,12 +1,13 @@
-// Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase] [WxH]`
+// Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase] [WxH] [query]`
 // keys: comma-separated KeyboardEvent codes held for the whole run, e.g. ArrowUp,ArrowRight
 // phase: title | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
 // results is the time-up version: the car waits on the grid until the clock runs out, which takes over half a minute.
 // WxH: viewport, default 960x540
+// query: URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
-const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540'] = process.argv.slice(2);
+const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = ''] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
 const url = server.resolvedUrls.local[0];
@@ -15,7 +16,7 @@ const page = await browser.newPage({ viewport: { width, height } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(url);
+await page.goto(query ? `${url}?${query}` : url);
 await page.click('body');
 if (phase !== 'title') await page.keyboard.press('Enter');
 const reach = (name) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: 120_000 });
