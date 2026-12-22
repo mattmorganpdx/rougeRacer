@@ -90,7 +90,6 @@ export class Commentary {
   private now = 0;
   /** null until the game announces a phase or any racing happens. */
   private phase: GamePhase | null = null;
-  private raceStarted = false;
 
   private queue: Cue[] = [];
   private playing: Playing | null = null;
@@ -113,21 +112,18 @@ export class Commentary {
     this.lines = options.lines ?? LINES;
 
     bus.on('phase', ({ phase }) => this.onPhase(phase));
+    bus.on('gridReset', () => this.resetRace());
     bus.on('countdown', ({ n }) => {
       if (n === 3) this.cueRace('countdown');
     });
-    bus.on('raceStart', () => {
-      this.raceStarted = true;
-      this.cueRace('raceStart');
-    });
+    bus.on('raceStart', () => this.cueRace('raceStart'));
     bus.on('checkpoint', () => this.cueRace('checkpoint'));
     bus.on('lap', ({ lap, best, final }) => {
-      // The last lap is raceFinish's moment. The first is always a best, so it isn't news.
+      // The last lap is raceFinish's moment.
       if (final) return;
-      const calledBest = best && lap > 1;
-      if (calledBest) this.cueRace('bestLap');
+      if (best) this.cueRace('bestLap');
       if (lap === this.laps - 1) this.cueRace('finalLap');
-      else if (!calledBest) this.cueRace('lapComplete');
+      else if (!best) this.cueRace('lapComplete');
     });
     bus.on('driftStart', () => {
       this.drifting = true;
@@ -207,14 +203,9 @@ export class Commentary {
   }
 
   private onPhase(phase: GamePhase): void {
-    const previous = this.phase;
     this.phase = phase;
     if (phase === 'title') {
-      this.resetRace();
       this.idleAt = this.now + TITLE_FIRST_IDLE;
-    } else if (phase === 'countdown') {
-      // Unpausing mid-countdown is not a new race; restarting from the pause menu is.
-      if (previous !== 'paused' || this.raceStarted) this.resetRace();
     } else if (phase === 'results') {
       this.drifting = false;
       this.queue = this.queue.filter((c) => RULES[c.category].priority >= RULES.finish.priority);
@@ -222,7 +213,6 @@ export class Commentary {
   }
 
   private resetRace(): void {
-    this.raceStarted = false;
     this.queue = [];
     this.readyAt.clear();
     this.drifting = false;

@@ -12,6 +12,8 @@ export interface InputFrame {
   pressed: Readonly<Record<MenuAction, boolean>>;
 }
 
+export type InputDevice = 'keyboard' | 'pad';
+
 export interface InputOptions {
   /** Source of `keydown`, `keyup` and `blur`. */
   target?: EventTarget;
@@ -29,6 +31,8 @@ function browserPads(): readonly (Pad | null)[] {
   }
 }
 
+const ACTIONS = Object.keys(DEFAULT_BINDINGS) as Action[];
+
 const isButton = (control: PadAxis | PadButton): control is PadButton => 'button' in control;
 
 /** Keyboard and every connected pad, merged: the strongest input for each action wins. */
@@ -37,6 +41,7 @@ export class Input {
   private newKeys = new Set<string>();
   private padHeld = new Set<MenuAction>();
   private digitalSteer = 0;
+  private lastDevice: InputDevice = 'keyboard';
   private pollPads: () => readonly (Pad | null)[];
   private bindings: Bindings;
 
@@ -46,6 +51,7 @@ export class Input {
     target.addEventListener('keydown', (event) => {
       const e = event as KeyboardEvent;
       if (!e.repeat) this.newKeys.add(e.code);
+      this.lastDevice = 'keyboard';
       this.down.add(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
@@ -56,10 +62,16 @@ export class Input {
     });
   }
 
+  /** What the player last touched, for labelling prompts. */
+  get device(): InputDevice {
+    return this.lastDevice;
+  }
+
   /** Call exactly once per fixed step, in every phase: it advances the steering ramp and consumes presses. */
   read(dt: number): InputFrame {
     // Only the standard mapping says which button is which.
     const pads = this.pollPads().filter((pad): pad is Pad => pad?.mapping === 'standard');
+    if (ACTIONS.some((action) => this.padDown(pads, action))) this.lastDevice = 'pad';
     const frame = {
       car: {
         steer: this.steer(pads, dt),
@@ -71,6 +83,7 @@ export class Input {
         confirm: this.press(pads, 'confirm'),
         pause: this.press(pads, 'pause'),
         back: this.press(pads, 'back'),
+        retry: this.press(pads, 'retry'),
       },
     };
     this.newKeys.clear();

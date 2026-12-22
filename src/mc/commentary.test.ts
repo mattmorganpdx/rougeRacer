@@ -26,6 +26,7 @@ describe('Commentary', () => {
   const categories = () => heard.map((c) => c.category).filter((c, i, a) => c !== a[i - 1]);
   const lap = (n: number, best = false, final = false) => bus.emit('lap', { lap: n, lapTime: 60, best, final });
   const startRace = () => {
+    bus.emit('gridReset', {});
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     bus.emit('phase', { phase: 'racing', previous: 'countdown' });
   };
@@ -44,6 +45,7 @@ describe('Commentary', () => {
     expect(mc.current?.category).toBe('titleIdle');
     run(30);
     expect(heard.length).toBeGreaterThan(2);
+    bus.emit('gridReset', {});
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     expect(mc.current).toBeNull();
     heard = [];
@@ -52,6 +54,7 @@ describe('Commentary', () => {
   });
 
   it('calls the countdown once, then the start cuts in', () => {
+    bus.emit('gridReset', {});
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     for (const n of [3, 2, 1]) {
       bus.emit('countdown', { n });
@@ -134,12 +137,19 @@ describe('Commentary', () => {
 
   it('calls the best lap first and then the final lap', () => {
     startRace();
-    lap(1, true);
+    lap(1);
     expect(mc.current?.category).toBe('lapComplete');
     run(10);
     lap(2, true);
     run(12);
     expect(categories()).toEqual(['lapComplete', 'bestLap', 'finalLap']);
+  });
+
+  it('calls a first lap that beats a record from an earlier race', () => {
+    startRace();
+    lap(1, true);
+    run(12);
+    expect(categories()).toEqual(['bestLap']);
   });
 
   it('remarks on the first drift once a race, and on long drifts', () => {
@@ -208,6 +218,7 @@ describe('Commentary', () => {
     bus.emit('phase', { phase: 'paused', previous: 'racing' });
     run(20);
     expect(mc.card(mc.current!.who)).toEqual(before);
+    bus.emit('gridReset', {});
     bus.emit('phase', { phase: 'countdown', previous: 'paused' });
     expect(mc.current).toBeNull();
     bus.emit('countdown', { n: 3 });
@@ -215,6 +226,7 @@ describe('Commentary', () => {
   });
 
   it('resumes a paused countdown without starting over', () => {
+    bus.emit('gridReset', {});
     bus.emit('phase', { phase: 'countdown', previous: 'title' });
     bus.emit('countdown', { n: 3 });
     run(0.5);
@@ -236,7 +248,7 @@ describe('Commentary', () => {
   });
 
   it('works before any phase has been announced', () => {
-    lap(1, true);
+    lap(1);
     expect(mc.current?.category).toBe('lapComplete');
   });
 

@@ -123,7 +123,7 @@ describe('Race times and records', () => {
   it('reports lap times, total and best lap', () => {
     const { race, last, at } = setup();
     at(1.001, 12);
-    expect(last.lap).toEqual({ lap: 1, lapTime: 12, best: true, final: false });
+    expect(last.lap).toEqual({ lap: 1, lapTime: 12, best: false, final: false });
     at(2.001, 10);
     expect(last.lap).toEqual({ lap: 2, lapTime: 10, best: true, final: false });
     at(3.001, 11);
