@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAR_HALF_LENGTH, resolveContacts } from '../car/contact';
+import { resolveContacts } from '../car/contact';
 import { buildTrack } from '../track/build';
 import { trackDefs } from '../track/tracks';
 import { createRacers, GRID_OFFSET, type Racer, rankRacers, standingsOf, updateLaps } from './racers';
@@ -33,7 +33,7 @@ describe('grid', () => {
   it('leaves room to pull away from the car in front', () => {
     const [, { car: a }, , { car: b }] = createRacers(track, GLIM, RIVALS);
     expect(b.lateral).toBeCloseTo(a.lateral, 1);
-    expect(a.progress - b.progress).toBeGreaterThan(2 * CAR_HALF_LENGTH + 2);
+    expect(a.progress - b.progress).toBeGreaterThan(GLIM.spec.halfLength * 2 + 2);
   });
 
   it('puts a lone car in the middle of the front row', () => {

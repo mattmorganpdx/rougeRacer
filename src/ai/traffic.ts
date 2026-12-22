@@ -1,5 +1,4 @@
 import type { CarSpec } from '../car/types';
-import { CAR_HALF_LENGTH } from '../car/contact';
 import type { Racer } from '../race/racers';
 import type { Track } from '../track/types';
 import type { RacingLine } from './line';
@@ -26,13 +25,13 @@ interface Neighbour {
   /** m/s along the road. */
   speed: number;
   halfWidth: number;
+  /** Metres between the middles of the two cars when they are bumper to bumper. */
+  length: number;
 }
 
 /** Metres ahead that other cars matter, at least; faster cars look `CLOSING_TIME` seconds of closing speed further. */
 const SIGHT = 14;
 const CLOSING_TIME = 2.2;
-/** Bumper to bumper. */
-const LENGTH = 2 * CAR_HALF_LENGTH;
 /** Metres left between the sides of two cars at aggression 0 and at 1. */
 const ROOM = [1.1, 0.35] as const;
 /** Metres from the wall to the side of a car squeezing past. */
@@ -115,11 +114,11 @@ export class Traffic {
     let want = line;
 
     for (const other of this.near(self, racers, v)) {
-      const { gap, id } = other;
+      const { gap, id, length } = other;
       const berth = this.spec.halfWidth + other.halfWidth + this.room;
-      const beside = Math.abs(gap) < LENGTH + 0.8;
+      const beside = Math.abs(gap) < length + 0.8;
       const apart = other.lateral - car.lateral;
-      if (gap < -LENGTH - 0.8) {
+      if (gap < -length - 0.8) {
         this.sides.delete(id);
         want = this.blocked(other, v, want);
         continue;
@@ -133,7 +132,7 @@ export class Traffic {
       }
       const overlapping = Math.abs(apart) < this.spec.halfWidth + other.halfWidth + 0.15;
       if (gap > 0 && overlapping) {
-        const spare = gap - LENGTH - FOLLOW_GAP;
+        const spare = gap - length - FOLLOW_GAP;
         // With a way past, close up as long as there is time to move over.
         const closing = side === null || road.lo > road.hi ? FOLLOW_CLOSING : FOLLOW_CLOSING * 2;
         speed = Math.min(speed, Math.max(other.speed + spare * closing, 0));
@@ -170,7 +169,7 @@ export class Traffic {
       const { tangent } = samples[Math.floor(r.car.s / sampleSpacing) % samples.length];
       const speed = r.car.vx * tangent.x + r.car.vz * tangent.z;
       if (gap > SIGHT + Math.max(0, v - speed) * CLOSING_TIME) continue;
-      found.push({ id: r.id, gap, lateral: r.car.lateral, speed, halfWidth: r.spec.halfWidth });
+      found.push({ id: r.id, gap, lateral: r.car.lateral, speed, halfWidth: r.spec.halfWidth, length: self.spec.halfLength + r.spec.halfLength });
     }
     return found.sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap));
   }

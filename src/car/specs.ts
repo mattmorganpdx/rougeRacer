@@ -38,6 +38,7 @@ export const comet: CarSpec = {
 
   mass: 1,
   halfWidth: 0.95,
+  halfLength: 2.1,
   wallBounce: 0.3,
   wallScrub: 0.5,
   wallDrag: 0.12,
@@ -59,6 +60,8 @@ export const minuet: CarSpec = {
   driftKick: 1.6,
   driftAlign: 7,
   mass: 0.75,
+  halfWidth: 0.84,
+  halfLength: 1.7,
 };
 
 /** Azure's. Goes where it is pointed at any speed, and would rather not slide. */
@@ -82,6 +85,8 @@ export const bluenote: CarSpec = {
   driftMaxAngle: 0.75,
   glamRate: 0.32,
   mass: 1.1,
+  halfWidth: 0.96,
+  halfLength: 2.35,
 };
 
 /** Shay's. Steps out early, holds any angle and gives the speed back; slow of foot when it has to grip. */
@@ -102,6 +107,8 @@ export const sashay: CarSpec = {
   driftExitKick: 4,
   glamRate: 0.38,
   mass: 0.95,
+  halfWidth: 1,
+  halfLength: 2.15,
 };
 
 /** Rev's. Nothing leaves a corner harder, or takes more road getting round it. */
@@ -118,6 +125,8 @@ export const kickdrum: CarSpec = {
   driftSteerRate: 1.2,
   driftGrip: 1.55,
   mass: 1.3,
+  halfWidth: 1,
+  halfLength: 2.2,
 };
 
 /** Razz's. The fastest thing in a straight line, and it has not heard of corners. */
@@ -136,6 +145,8 @@ export const tantrum: CarSpec = {
   driftGrip: 1.6,
   driftKeep: 0.87,
   mass: 1.05,
+  halfWidth: 1.06,
+  halfLength: 2.2,
 };
 
 /** Moxie's. Other cars bounce off it, and so do walls. */
@@ -148,6 +159,8 @@ export const knuckle: CarSpec = {
   gears: [19, 34, 49, 63, 79],
   steerRate: 1.5,
   mass: 1.6,
+  halfWidth: 1,
+  halfLength: 2.2,
   wallScrub: 0.35,
   wallDrag: 0.08,
 };
@@ -165,6 +178,8 @@ export const drizzle: CarSpec = {
   driftSteerRate: 1.2,
   driftAlign: 8,
   glamWallLoss: 0.02,
+  halfWidth: 0.88,
+  halfLength: 2.15,
   wallScrub: 0.35,
 };
 
@@ -185,4 +200,6 @@ export const duchess: CarSpec = {
   driftAlign: 4.5,
   driftMaxAngle: 0.95,
   mass: 1.15,
+  halfWidth: 1,
+  halfLength: 2.35,
 };

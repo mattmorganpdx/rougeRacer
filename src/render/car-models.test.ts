@@ -13,7 +13,7 @@ describe('car models', () => {
     expect(new Set(ROSTER.map((d) => carModel(d.car.body))).size).toBe(ROSTER.length);
   });
 
-  describe.each(ROSTER.map((d) => [d.car.name, d] as const))('%s', (_, { car, band, colors, liveries }) => {
+  describe.each(ROSTER.map((d) => [d.car.name, d] as const))('%s', (_, { car, spec, band, colors, liveries }) => {
     const model = carModel(car.body);
 
     it.each(['lumigrams', 'misfires'] as const)('has a shell, lamps and a mark in the colours of the %s', (band) => {
@@ -31,7 +31,13 @@ describe('car models', () => {
       }
     });
 
-    it('is about as big as the simulation takes it to be, and as it says it is', () => {
+    it('is the same shape in every livery, so that one can be painted over another', () => {
+      const shapes = liveries.map((l) => model.shell(l.colors, band).getAttribute('position').array);
+      for (const shape of shapes) expect(shape).toEqual(shapes[0]);
+    });
+
+    it('is as big as the simulation takes it to be, and as it says it is', () => {
+      expect([model.halfWidth, model.halfLength]).toEqual([spec.halfWidth, spec.halfLength]);
       const { min, max } = bounds(model.shell(colors, 'lumigrams'));
       expect(max.x).toBeCloseTo(-min.x, 1);
       // Mirrors and splitters may stick out past the drawn half-width; nothing may by much.

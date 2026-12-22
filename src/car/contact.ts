@@ -2,8 +2,6 @@ import type { Track } from '../track/types';
 import { settleCar } from './physics';
 import type { CarSpec, CarState } from './types';
 
-/** Metres from centre to bumper. */
-export const CAR_HALF_LENGTH = 2.1;
 /** Fraction of the closing speed that is bounced back. */
 const RESTITUTION = 0.2;
 /** One car has to bring this many times as much of the closing speed as the other to have run into it. */
@@ -92,7 +90,7 @@ function overlap(p: ContactBody, q: ContactBody): Touch | null {
   const dx = q.car.x - p.car.x;
   const dz = q.car.z - p.car.z;
   const centres = Math.hypot(dx, dz);
-  if (centres >= 2 * CAR_HALF_LENGTH) return null;
+  if (centres >= p.spec.halfLength + q.spec.halfLength) return null;
 
   const [a, b] = [spine(p), spine(q)];
   const gaps = [
@@ -112,7 +110,7 @@ type Point = { x: number; z: number };
 type Segment = [Point, Point];
 
 function spine({ car, spec }: ContactBody): Segment {
-  const half = CAR_HALF_LENGTH - spec.halfWidth;
+  const half = spec.halfLength - spec.halfWidth;
   const x = Math.sin(car.heading) * half;
   const z = Math.cos(car.heading) * half;
   return [

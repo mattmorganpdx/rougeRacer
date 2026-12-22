@@ -53,7 +53,7 @@ export class CarFx {
   }
 
   private smoke(share: ParticleShare, { car, view, tint }: FxCar): void {
-    const at = view.at(Math.random() < 0.5 ? 0.9 : -0.9, 0.2, -1.4 + rnd(0.4));
+    const at = view.rearTyre(Math.random() < 0.5 ? 0 : 1, 0.1 + rnd(0.4));
     const v = new THREE.Vector3(car.vx * 0.55 + rnd(4), 0.6 + Math.random() * 1.4, car.vz * 0.55 + rnd(4));
     // Fewer puffs further off, so bigger ones.
     const size = (0.35 + Math.random() * 0.4) * (share === 'player' ? 1 : 1.2 + view.pose.distance / 50);
@@ -85,10 +85,10 @@ export class CarFx {
     }
   }
 
-  /** Two cars have hit each other at `speed` m/s. The cars are the same size, so they touch midway between their centres. */
+  /** Two cars have hit each other at `speed` m/s. They touch between their centres, further from the longer one. */
   contactSparks(share: ParticleShare, a: FxCar, b: FxCar, speed: number): void {
     if (Math.min(a.view.pose.distance, b.view.pose.distance) > SPARK_RANGE) return;
-    const at = a.view.at(0, 0.6, 0).add(b.view.at(0, 0.6, 0)).multiplyScalar(0.5);
+    const at = a.view.at(0, 0.6, 0).lerp(b.view.at(0, 0.6, 0), a.view.halfLength / (a.view.halfLength + b.view.halfLength));
     const [vx, vz] = [(a.car.vx + b.car.vx) / 2, (a.car.vz + b.car.vz) / 2];
     const force = Math.min(1, speed / 10);
     for (let i = 0; i < 8 + force * 14; i++) {
