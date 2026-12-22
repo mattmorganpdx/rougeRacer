@@ -25,7 +25,50 @@ export type McCategory =
   | 'showtime'
   | 'finish'
   | 'newRecord'
-  | 'timeUp';
+  | 'timeUp'
+  | 'overtake'
+  | 'overtaken'
+  | 'topThree'
+  | 'lead'
+  | 'leadLost'
+  | 'lastPlace'
+  | 'contact'
+  | 'rivalWin'
+  | 'rivalHome';
+
+type Misfire = 'razz' | 'moxie' | 'squall' | 'cortina';
+type Bandmate = 'kit' | 'azure' | 'shay' | 'rev';
+
+/**
+ * A set of interchangeable beats: a category's general ones, or `category.variant` for a particular rival or situation.
+ * A variant with no set of its own uses the general one.
+ */
+export type McSlot =
+  | McCategory
+  | 'countdown.grid'
+  | 'countdown.retry'
+  | 'raceStart.field'
+  | `overtake.${Misfire | Bandmate}`
+  | `overtaken.${Misfire | Bandmate}`
+  | 'leadLost.misfires'
+  | `contact.${Misfire}`
+  | 'rivalWin.misfires'
+  | 'finish.win'
+  | 'finish.podium'
+  | 'finish.midfield'
+  | 'finish.last'
+  | 'newRecord.beaten'
+  | 'timeUp.podium'
+  | 'timeUp.last';
+
+/** Fills the `{rival}`, `{place}` and `{speed}` in a line. */
+export interface McFacts {
+  /** Racer id. */
+  rival?: string | null;
+  place?: number;
+  /** m/s. */
+  speed?: number;
+}
 
 /** The line being spoken right now. `id` is unique per line, so a VO player can key off it. */
 export interface McCaption extends McLine {

@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { GameEvents } from '../core/events';
+import { seeded } from './seeded';
+import { type TimedEvent, transcribe } from './transcript';
+
+const at = <K extends keyof GameEvents>(t: number, type: K, payload: GameEvents[K]) => ({ t, type, payload }) as TimedEvent;
+const place = (t: number, position: number, previous: number, rival: string | null) =>
+  at(t, 'position', { position, previous, total: 9, rival });
+const gate = (t: number, index: number) => at(t, 'checkpoint', { index, bonus: 21 });
+
+/** Ninth to third: six passes, two contacts, a place lost to Razz and won back. Times are seconds from GO. */
+const SCRIPTED_RACE: TimedEvent[] = [
+  at(-3, 'gridReset', {}),
+  at(-3, 'phase', { phase: 'countdown', previous: 'title' }),
+  at(-3, 'countdown', { n: 3 }),
+  at(0, 'phase', { phase: 'racing', previous: 'countdown' }),
+  at(0, 'raceStart', {}),
+  at(7, 'driftStart', {}),
+  at(8.4, 'driftEnd', { duration: 1.4 }),
+  place(14, 8, 9, 'kit'),
+  gate(20, 0),
+  at(27, 'contact', { a: 'glim', b: 'squall', speed: 7.2 }),
+  place(27.4, 7, 8, 'squall'),
+  at(38, 'glamFull', {}),
+  at(40, 'showtimeStart', {}),
+  place(41.5, 6, 7, 'shay'),
+  place(42.6, 5, 6, 'cortina'),
+  at(43, 'showtimeEnd', {}),
+  gate(48, 1),
+  at(66, 'lap', { lap: 1, lapTime: 66, best: false, final: false }),
+  gate(66, 2),
+  place(78, 4, 5, 'rev'),
+  gate(85, 0),
+  at(96, 'contact', { a: 'glim', b: 'moxie', speed: 9.4 }),
+  place(103, 3, 4, 'moxie'),
+  gate(108, 1),
+  at(113, 'glamFull', {}),
+  at(115, 'showtimeStart', {}),
+  at(118, 'showtimeEnd', {}),
+  at(128, 'lap', { lap: 2, lapTime: 62, best: true, final: false }),
+  gate(128, 2),
+  at(141, 'wallHit', { speed: 13 }),
+  place(147, 4, 3, 'razz'),
+  gate(152, 0),
+  place(163, 3, 4, 'razz'),
+  gate(171, 1),
+  at(184, 'racerFinish', { id: 'azure', position: 1, time: 184 }),
+  at(190, 'racerFinish', { id: 'glim', position: 3, time: 190 }),
+  at(190, 'lap', { lap: 3, lapTime: 62, best: false, final: true }),
+  at(190, 'raceFinish', { totalTime: 190, bestLap: 62, record: false, position: 3, total: 9 }),
+  at(190, 'phase', { phase: 'results', previous: 'racing' }),
+];
+
+describe('a whole race', () => {
+  const calls = Array.from({ length: 20 }, (_, seed) => transcribe(SCRIPTED_RACE, { total: 9, random: seeded(seed) }));
+
+  it('calls every pass, bump and landmark in the scripted race, whatever lines come up', () => {
+    for (const spoken of calls) {
+      const said = spoken.map((l) => l.category).filter((c, i, a) => c !== a[i - 1]);
+      expect(said).toEqual([
+        'countdown', 'raceStart', 'firstDrift', 'overtake', 'checkpoint', 'contact', 'overtake', 'glamFull', 'showtime',
+        'overtake', 'checkpoint', 'lapComplete', 'overtake', 'checkpoint', 'contact', 'topThree', 'checkpoint', 'glamFull',
+        'showtime', 'bestLap', 'finalLap', 'wallHit', 'overtaken', 'checkpoint', 'overtake', 'checkpoint', 'rivalWin',
+        'finish',
+      ]);
+    }
+  });
+
+  it('never repeats a line, and leaves some silence', () => {
+    for (const spoken of calls) {
+      const texts = spoken.map((l) => l.text);
+      expect(new Set(texts).size).toBe(texts.length);
+      const talking = spoken.reduce((sum, l) => sum + l.duration, 0);
+      expect(talking / 190).toBeLessThan(0.7);
+    }
+  });
+});
