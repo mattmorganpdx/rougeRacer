@@ -18,6 +18,21 @@ describe('mixFor', () => {
     expect(mixFor('results', false, true).chorus).toBe(0);
   });
 
+  it('has the field on the grid and in the race, behind the player in results, and nowhere else', () => {
+    expect(mixFor('racing', false, false)).toMatchObject({ rivals: 1, shimmer: 1, contact: 1 });
+    expect(mixFor('countdown', false, false).rivals).toBeGreaterThan(0);
+    expect(mixFor('results', false, false).rivals).toBeLessThan(mixFor('results', false, false).car);
+    for (const phase of ['title', 'paused'] as const) {
+      expect(mixFor(phase, false, false)).toMatchObject({ rivals: 0, shimmer: 0, contact: 0 });
+    }
+  });
+
+  it("steps the field back for the player's own Showtime", () => {
+    const own = mixFor('racing', false, true);
+    expect(own.rivals).toBeLessThan(1);
+    expect(own.shimmer).toBe(0);
+  });
+
   it('dulls and lowers the music in a tunnel', () => {
     const open = mixFor('racing', false, false);
     const tunnel = mixFor('racing', true, false);

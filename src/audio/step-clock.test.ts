@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STEP_SECONDS } from './song';
 import { StepClock } from './step-clock';
 
 describe('StepClock', () => {
@@ -34,5 +35,32 @@ describe('StepClock', () => {
     clock.due(3);
     clock.start(4);
     expect(clock.due(4)[0]).toEqual({ step: 0, time: 4 });
+  });
+
+  it('finds the next beat to land a cue on, without disturbing the sequence', () => {
+    const clock = new StepClock(0.125, 0.25);
+    clock.start(1);
+    clock.due(1);
+    expect(clock.next(1.01, 2)).toEqual({ step: 2, time: 1.25 });
+    expect(clock.next(1.01, 4)).toEqual({ step: 4, time: 1.5 });
+    expect(clock.next(1.25, 2)).toEqual({ step: 2, time: 1.25 });
+    expect(clock.next(0.2, 4)).toEqual({ step: 0, time: 1 });
+    expect(clock.due(1.13)[0].step).toBe(2);
+  });
+
+  it('puts cues on steps the sequencer really plays, never late and never more than one interval away', () => {
+    const clock = new StepClock(STEP_SECONDS, 0.2);
+    clock.start(0.03);
+    const played = new Map<number, number>();
+    const asked: { step: number; time: number }[] = [];
+    for (let now = 0; now < 120; now += 0.0301) {
+      for (const { step, time } of clock.due(now)) played.set(step, time);
+      const cue = clock.next(now, 2);
+      expect(cue.step % 2).toBe(0);
+      expect(cue.time).toBeGreaterThan(now - 1e-5);
+      expect(cue.time).toBeLessThanOrEqual(now + 2 * STEP_SECONDS + 1e-5);
+      asked.push(cue);
+    }
+    for (const { step, time } of asked.slice(0, -20)) expect(played.get(step)).toBeCloseTo(time, 6);
   });
 });

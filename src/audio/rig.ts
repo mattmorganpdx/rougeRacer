@@ -1,7 +1,10 @@
 import type { CarState } from '../car/types';
 import { CarVoice } from './car-voice';
+import type { Hit } from './contact-hit';
 import { Instruments, gatedImpulse, type Outs } from './instruments';
 import type { Mix } from './mix';
+import { CUE_GRID, type PlaceCue, placeStinger } from './place-cues';
+import { type Rival, RivalVoices } from './rival-voices';
 import { STEP_SECONDS, songStep, type SongNote } from './song';
 import { StepClock } from './step-clock';
 import { STINGERS, type Stinger, type StingerName } from './stingers';
@@ -13,6 +16,8 @@ const LOOKAHEAD = 0.2;
 const KNEE = 0.8;
 const CEILING = 0.98;
 const SHAPER_RANGE = 4;
+/** Headroom for the field. At 1 the song's loudest hits and the player's car already reach the knee by themselves. */
+const TRIM = 0.95;
 
 function softClipCurve(): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(8193);
@@ -32,6 +37,7 @@ function softClipCurve(): Float32Array<ArrayBuffer> {
 export class AudioRig {
   private instruments: Instruments;
   private car: CarVoice;
+  private rivals: RivalVoices;
   private clock = new StepClock(STEP_SECONDS, LOOKAHEAD);
   private playing = false;
 
@@ -41,6 +47,9 @@ export class AudioRig {
   private musicDuck: GainNode;
   private chorusLevel: GainNode;
   private carLevel: GainNode;
+  private rivalLevel: GainNode;
+  private shimmerLevel: GainNode;
+  private contactLevel: GainNode;
   private layers: Record<SongNote['layer'], Outs>;
   private cues: Outs;
 
@@ -56,10 +65,14 @@ export class AudioRig {
     const clipper = ctx.createWaveShaper();
     clipper.curve = softClipCurve();
     clipper.connect(this.master);
-    const bus = gain(1 / SHAPER_RANGE, clipper);
+    const bus = gain(TRIM / SHAPER_RANGE, clipper);
 
     this.carLevel = gain(0, bus);
     this.car = new CarVoice(ctx, this.carLevel);
+    this.rivalLevel = gain(0, bus);
+    this.shimmerLevel = gain(0, bus);
+    this.contactLevel = gain(0, bus);
+    this.rivals = new RivalVoices(ctx, this.rivalLevel, this.shimmerLevel);
 
     this.musicDuck = gain(1, bus);
     this.musicLevel = gain(0, this.musicDuck);
@@ -100,6 +113,9 @@ export class AudioRig {
     this.musicLevel.gain.setTargetAtTime(0.62 * mix.music, now, 0.08);
     this.musicFilter.frequency.setTargetAtTime(mix.cutoff, now, 0.08);
     this.carLevel.gain.setTargetAtTime(mix.car, now, 0.08);
+    this.rivalLevel.gain.setTargetAtTime(mix.rivals, now, 0.08);
+    this.shimmerLevel.gain.setTargetAtTime(mix.shimmer, now, 0.08);
+    this.contactLevel.gain.setTargetAtTime(mix.contact, now, 0.08);
     this.chorusLevel.gain.setTargetAtTime(mix.chorus, now, mix.chorus > 0 ? 0.015 : 0.15);
   }
 
@@ -155,15 +171,24 @@ export class AudioRig {
   }
 
   sting(now: number, name: StingerName): void {
-    const { notes, duck }: Stinger = STINGERS[name];
-    for (const n of notes) this.instruments[n.sound](now + n.at, n.midi, n.seconds, n.velocity, this.cues);
+    this.play(now, STINGERS[name]);
+    if (name === 'showtime') this.instruments.whoosh(now, this.cues);
+  }
+
+  /** Waits for the song: up to an eighth note for a place, up to a beat for the lead. */
+  placeCue(now: number, cue: PlaceCue): void {
+    const { step, time } = this.playing ? this.clock.next(now, CUE_GRID[cue]) : { step: 0, time: now };
+    this.play(time, placeStinger(cue, step));
+  }
+
+  private play(at: number, { notes, duck }: Stinger): void {
+    for (const n of notes) this.instruments[n.sound](at + n.at, n.midi, n.seconds, n.velocity, this.cues);
     if (duck) {
       const g = this.musicDuck.gain;
-      g.cancelScheduledValues(now);
-      g.setTargetAtTime(0.3, now, 0.03);
-      g.setTargetAtTime(1, now + duck, 0.25);
+      g.cancelScheduledValues(at);
+      g.setTargetAtTime(0.3, at, 0.03);
+      g.setTargetAtTime(1, at + duck, 0.25);
     }
-    if (name === 'showtime') this.instruments.whoosh(now, this.cues);
   }
 
   /** `speed` is how fast the car met the wall, m/s. */
@@ -171,7 +196,15 @@ export class AudioRig {
     this.instruments.thump(now, Math.min(1, 0.3 + speed / 25), this.cues);
   }
 
-  updateCar(now: number, car: CarState, throttle: number): void {
+  contact(now: number, { strength, pan }: Hit): void {
+    this.instruments.bump(now, strength, pan, this.contactLevel);
+  }
+
+  updateRivals(now: number, player: Readonly<CarState>, rivals: readonly Rival[]): void {
+    this.rivals.update(now, player, rivals);
+  }
+
+  updateCar(now: number, car: Readonly<CarState>, throttle: number): void {
     this.car.update(now, car, throttle);
   }
 }

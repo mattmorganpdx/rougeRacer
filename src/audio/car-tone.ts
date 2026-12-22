@@ -1,4 +1,5 @@
-import type { CarState } from '../car/types';
+import { comet } from '../car/specs';
+import type { CarSpec, CarState } from '../car/types';
 
 /** Top speed of each fake gear, m/s. Sixth is only reached with a Showtime boost. */
 const GEAR_TOPS = [13, 24, 36, 49, 65, 95];
@@ -36,6 +37,29 @@ export function engineTone(gear: number, speed: number, throttle: number): Engin
     hz: 42 + 138 * revs,
     cutoff: 260 + (500 + 2100 * throttle) * revs,
     level: 0.35 + 0.25 * revs + 0.4 * throttle * (0.5 + 0.5 * revs),
+  };
+}
+
+/** What sets one car's engine apart from another's at the same speed. */
+export interface EngineStyle {
+  /** Multiplier on `EngineTone.hz`. */
+  pitch: number;
+  /** Level of the octave below, 0..1. */
+  sub: number;
+  /** Multiplier on `EngineTone.cutoff`. */
+  bright: number;
+  /** Filter resonance (Q). */
+  bite: number;
+}
+
+/** Heavy cars rumble, light ones buzz, fast ones scream, quick ones are bright and drifters rasp. */
+export function engineStyle(spec: Pick<CarSpec, 'mass' | 'maxSpeed' | 'accel' | 'driftSteerRate'>): EngineStyle {
+  const top = spec.maxSpeed / comet.maxSpeed;
+  return {
+    pitch: spec.mass ** -0.7 * top ** 3,
+    sub: Math.min(0.8, Math.max(0.1, 0.35 + 0.9 * (spec.mass - 1))),
+    bright: (spec.accel / comet.accel) * top ** 2,
+    bite: 1.5 + 25 * Math.max(0, spec.driftSteerRate / comet.driftSteerRate - 1),
   };
 }
 

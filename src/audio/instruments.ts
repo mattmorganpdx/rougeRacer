@@ -262,6 +262,21 @@ export class Instruments {
     this.hiss(t, t + 0.16, lp);
   }
 
+  /** Two cars meeting: bodywork, so shorter, higher and more hollow than a wall. `v` 0..1 is how hard. */
+  bump(t: number, v: number, pan: number, to: AudioNode): void {
+    const out = this.ctx.createStereoPanner();
+    out.pan.value = pan;
+    out.connect(to);
+    const g = this.pluck(t, 0.42 * v, t + 0.2);
+    g.connect(out);
+    this.osc('sine', 190, t, t + 0.2, g).frequency.exponentialRampToValueAtTime(62, t + 0.09);
+    const crunch = this.pluck(t, 0.5 * v, t + 0.09);
+    crunch.connect(out);
+    const bp = this.filter('bandpass', 700 + 900 * v, 1.2);
+    bp.connect(crunch);
+    this.hiss(t, t + 0.09, bp);
+  }
+
   /** Upward noise sweep that opens Showtime. */
   whoosh(t: number, out: Outs): void {
     const end = t + 0.9;

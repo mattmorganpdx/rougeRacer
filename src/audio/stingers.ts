@@ -24,12 +24,27 @@ const stab = (sound: Sound, midis: number[], at: number, seconds: number, veloci
   run(sound, midis, 0, seconds, velocity, at);
 
 const lap = [...run('bell', [74, 77, 81, 86], 0.08, 0.35, 0.8)];
-const finish = [
+/** The whole tune: up through G minor and A to a big D major. */
+const win = [
   ...stab('brass', [55, 62, 67, 70], 0, 0.14, 0.6),
   ...stab('brass', [55, 62, 67, 74], 0.24, 0.1, 0.6),
   ...stab('brass', [57, 61, 64, 76], 0.36, 0.32, 0.65),
-  ...stab('brass', [50, 62, 66, 69, 78], 0.78, 1.3, 0.65),
+  ...stab('brass', [50, 62, 66, 69, 78], 0.78, 1.7, 0.65),
   ...run('bell', [74, 78, 81, 86], 0.09, 0.5, 0.6, 0.8),
+  ...run('bell', [78, 81, 86, 90], 0.09, 0.6, 0.55, 1.25),
+];
+/** The same opening, settling on the bright relative major instead. */
+const podium = [
+  ...stab('brass', [55, 62, 67, 70], 0, 0.14, 0.55),
+  ...stab('brass', [55, 62, 67, 74], 0.24, 0.1, 0.55),
+  ...stab('brass', [53, 60, 65, 69, 72], 0.48, 1.1, 0.6),
+  ...run('bell', [77, 81, 84], 0.09, 0.5, 0.55, 0.5),
+];
+/** Home, no fuss. */
+const finish = [
+  ...stab('brass', [48, 55, 60, 64], 0, 0.2, 0.5),
+  ...stab('brass', [50, 57, 62, 65], 0.3, 0.9, 0.5),
+  ...run('bell', [74, 81], 0.12, 0.4, 0.45, 0.32),
 ];
 
 export const STINGERS = {
@@ -41,8 +56,11 @@ export const STINGERS = {
   glamFull: { notes: run('bell', [86, 88, 93, 96, 100, 98], 0.045, 0.3, 0.55) },
   showtime: { notes: run('bell', [62, 69, 74, 81, 86, 93], 0.035, 0.5, 0.7) },
   lowTime: { notes: run('beep', [88, 88], 0.12, 0.08, 1), duck: 0.35 },
-  finish: { notes: finish, duck: 2 },
-  record: { notes: [...finish, ...run('bell', [86, 90, 93, 98, 102], 0.07, 0.6, 0.6, 1.3)], duck: 2.4 },
+  win: { notes: win, duck: 2.4 },
+  podium: { notes: podium, duck: 1.6 },
+  finish: { notes: finish, duck: 1.3 },
+  /** Follows one of the three above; only D and A, so that it fits them all. */
+  record: { notes: run('bell', [86, 93, 98, 105], 0.08, 0.6, 0.55, 1.75), duck: 2.6 },
   timeUp: {
     notes: [...run('brass', [69, 65, 62], 0.2, 0.18, 0.7), ...stab('brass', [38, 50, 56], 0.6, 1.1, 0.7)],
     duck: 1.8,
@@ -52,3 +70,9 @@ export const STINGERS = {
 } satisfies Record<string, Stinger>;
 
 export type StingerName = keyof typeof STINGERS;
+
+/** What greets the player at the flag. Last of three is not a podium, and a solo race has no winner. */
+export function finishStinger(position: number, total: number): 'win' | 'podium' | 'finish' {
+  if (position === 1 && total > 1) return 'win';
+  return position <= 3 && position < total ? 'podium' : 'finish';
+}
