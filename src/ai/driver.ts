@@ -70,6 +70,15 @@ const SHOWTIME_REACH = 110;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Throttle for being too fast by `excess` m/s. */
+const ease = (excess: number) => clamp(1 - Math.max(0, excess) * 0.45, HOLD, 1);
+
+/** Throttle that keeps a gripping car at `v` on the flat. */
+function steady({ accel, maxSpeed, coastDrag, airDrag }: CarSpec, v: number): number {
+  const drag = coastDrag + airDrag * v * v;
+  return drag / (drag + accel * Math.max(0, 1 - (v / maxSpeed) ** 2));
+}
+
 /** 0..1, the same for the same arguments. */
 function chance(seed: number, a: number, b: number): number {
   let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(a + 1, 0xc2b2ae35) ^ Math.imul(b + 1, 0x27d4eb2f);
@@ -142,12 +151,12 @@ class RacingDriver implements Driver {
     const i = this.index(car.s);
     const need = this.bendNeeded(car, v, plan);
     const limit = Math.min(this.limits[i] * Math.min(scale * this.mood(car, racers), this.reserve), plan.speed);
-    // Easing off for the band is done with the throttle alone, so it never shows.
-    const excess = Math.max(v - limit, scale < 1 ? v - this.usual[i] * scale : -Infinity);
     // More bend than the tyres have means running wide, whatever the plan said.
     const bend = Math.abs(this.line.curvature[this.index(car.s + v * GRIP_LAG)]) * v;
     const wide = car.drifting ? 0 : Math.max(0, bend / gripYaw(this.spec, v) - 1.1);
-    let { throttle, brake } = this.pedals(excess, v - limit + wide * WIDE_BRAKING);
+    let { throttle, brake } = this.pedals(v - limit, v - limit + wide * WIDE_BRAKING);
+    // Easing off for the band only stops them gaining speed; losing any on a straight would show.
+    if (scale < 1) throttle = Math.min(throttle, Math.max(ease(v - this.usual[i] * scale), steady(this.spec, v)));
     let steer = clamp(this.wheel(car, v, need, throttle), -1, 1);
 
     this.lift = Math.max(0, this.lift - dt);
@@ -199,7 +208,7 @@ class RacingDriver implements Driver {
   private pedals(excess: number, over: number): { throttle: number; brake: number } {
     this.braking = over > (this.braking ? BRAKE_RELEASE : BRAKE_EXCESS);
     if (this.braking) return { throttle: 0, brake: clamp((over - BRAKE_EXCESS) / 2, PEDAL_ON, 1) };
-    return { throttle: clamp(1 - Math.max(0, excess) * 0.45, HOLD, 1), brake: 0 };
+    return { throttle: ease(excess), brake: 0 };
   }
 
   /** Radians per second the car's path has to turn, to the right, to follow the plan. */

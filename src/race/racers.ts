@@ -6,7 +6,7 @@ import type { DriverDef } from './roster';
 /** Metres from the start line back to pole. */
 export const GRID_OFFSET = 8;
 /** Metres between rows of the grid. */
-const ROW_SPACING = 8;
+const ROW_SPACING = 10;
 /** Metres the second car of a row sits behind the first. */
 const STAGGER = ROW_SPACING / 2;
 

@@ -1,7 +1,7 @@
 import type { Racer } from '../race/racers';
 
 /** The most the band slows a driver who is ahead of their station, and speeds up one who is behind it. */
-export const EASE = 0.15;
+export const EASE = 0.17;
 export const PUSH = 0.1;
 /** Metres from their station at which most of that is in force. */
 const REACH = 70;
