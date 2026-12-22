@@ -4,6 +4,7 @@ import { LOW_TIME } from '../race/race';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
 import { clockParts, formatTime, ordinalSuffix, speedKmh } from './format';
 import { MiniMap } from './minimap';
+import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
 import { Tower } from './tower';
 import { type GlamMode, glamMode } from './view';
@@ -20,6 +21,7 @@ export class Hud {
   private lapTime: Readout;
   private best: Readout;
 
+  private badge: HTMLElement;
   private placeRoot: HTMLElement;
   private placeNumber: Readout;
   private placeSuffix: Readout;
@@ -62,11 +64,13 @@ export class Hud {
     const left = el('rr-side rr-side-left', hud);
     const right = el('rr-side rr-side-right', hud);
 
-    this.placeRoot = el('rr-place', left);
+    const top = el('rr-side-top', left);
+    this.placeRoot = el('rr-place', top);
     this.placeRoot.hidden = game.racers.length < 2;
     this.placeNumber = new Readout('rr-place-number', this.placeRoot);
     this.placeSuffix = new Readout('rr-place-suffix', this.placeRoot);
     el('rr-place-total', this.placeRoot, `/${game.racers.length}`);
+    this.badge = el('rr-badge', top);
     this.tower = new Tower(bus, left, game);
 
     this.speedPlate = el('rr-plate rr-speed', right);
@@ -126,6 +130,7 @@ export class Hud {
 
     if (this.field !== game.racers) {
       this.field = game.racers;
+      this.badge.innerHTML = portrait(game.driver.id, true);
       this.setPlace(game.player.position);
     }
     this.tower.update(game, this.place, this.timing);

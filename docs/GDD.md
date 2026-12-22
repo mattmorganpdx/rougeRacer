@@ -236,15 +236,22 @@ either end. Retry goes straight to the countdown with the same driver.
 
 - **Title**: logo, "PRESS START", size of the field and laps, best lap and best
   race, controls hint.
-- **Select**: the nine in a row per band with their cars, the highlighted driver's
-  car on a turntable out at sea in front of the sunset, and its name and four ratings.
+- **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
+  portraits along the top, Lumigrams v Misfires; the highlighted driver's
+  portrait, name, instrument and a line in their own words on the left; their
+  car's name, four ratings and any options for it on the right. In the middle,
+  their car on a turntable out at sea in front of the sunset. Confirming cuts to
+  a title card for the driver, which is swept away as the countdown starts.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
   countdown clock, speed, lap n/N, current/best lap time, map, Glam Meter, MC
-  caption cards. Small windows show only the cars ahead and behind.
+  caption cards. The lettering's shadows take the driver's colour, and their
+  portrait is next to their place. Small windows show only the cars ahead and
+  behind.
 - **Pause**: the running order with gaps to the leader.
-- **Results**: a headline for the outcome, the classification as it stood when
-  the player's race ended, total time, laps, new-record callout, retry / drivers /
-  title.
+- **Results**: the driver's portrait and a headline for the outcome (the Misfires
+  do not win, they steal the show), the classification as it stood when the
+  player's race ended, total time, laps, the lap and race records with who holds
+  them, new-record callout, retry / drivers / title.
 
 ## 6. Technical Design
 

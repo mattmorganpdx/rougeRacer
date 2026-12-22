@@ -1,13 +1,17 @@
 import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
 import type { InputDevice } from '../core/input';
+import type { DriverDef } from '../race/roster';
+import { signature } from './cast';
 import { el } from './dom';
+import { cssColor } from './field';
 import { Hud } from './hud';
 import { PauseScreen } from './pause';
 import { ResultsScreen } from './results';
 import { neighbour, SelectScreen } from './select';
 import { RaceTiming } from './timing';
 import { TitleScreen } from './title';
+import { DriverWipe } from './wipe';
 import './ui.css';
 
 /** The sound switch, as the pause screen needs it. */
@@ -25,6 +29,8 @@ export class GameUi {
   private select: SelectScreen;
   private hud: Hud;
   private pause: PauseScreen;
+  private ui: HTMLElement;
+  private driver: DriverDef | null = null;
 
   constructor(
     bus: EventBus,
@@ -32,7 +38,7 @@ export class GameUi {
     private game: Game,
     private sound: SoundControl,
   ) {
-    const ui = el('rr-ui', root);
+    const ui = (this.ui = el('rr-ui', root));
     const start = () => game.start();
     const quit = () => game.quit();
     this.hud = new Hud(bus, ui, game, this.timing);
@@ -46,6 +52,7 @@ export class GameUi {
       quit,
       toggleSound: () => sound.setMuted(!sound.muted),
     });
+    new DriverWipe(bus, ui, game);
   }
 
   /** Left (-1) or right (1) was pressed. Only the select screen has anything to move along. */
@@ -60,7 +67,12 @@ export class GameUi {
     if (dataset.device !== device) dataset.device = device;
     const sound = this.sound.unlocked ? 'on' : 'locked';
     if (dataset.sound !== sound) dataset.sound = sound;
-    const { phase, racers, race } = this.game;
+    const { phase, racers, race, driver } = this.game;
+    if (driver !== this.driver) {
+      this.driver = driver;
+      this.ui.dataset.player = driver.band;
+      this.ui.style.setProperty('--me', cssColor(signature(driver.colors)));
+    }
     // Only these: behind the results the rivals drive on, but `elapsed` has stopped.
     if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
     this.pause.update(this.sound.muted);

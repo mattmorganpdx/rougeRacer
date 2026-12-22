@@ -192,12 +192,12 @@ async function choose(driver, press) {
     await until((name) => document.querySelector('.rr-picked .rr-cast-name').textContent !== name, before, 10);
   }
   expect('picked', await picked(), driver);
-  expect('its car', (await text('.rr-stats .rr-stats-name + .rr-label'))[0], ROSTER[at].car.name.toUpperCase());
+  expect('its car', (await text('.rr-stats-car'))[0], ROSTER[at].car.name.toUpperCase());
   expect('lit pips', await page.evaluate(() => document.querySelectorAll('.rr-stats .rr-lit').length), Object.values(ROSTER[at].car.ratings).reduce((a, b) => a + b));
 }
 
 async function checkResults(label, run) {
-  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: ROSTER.length }));
+  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: ROSTER.length }, ROSTER[0]));
   expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
   const field = await text('.rr-results .rr-field-row[data-band]');
   expect(`${label} cars classified`, field.length, ROSTER.length);

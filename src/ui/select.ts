@@ -1,8 +1,10 @@
 import type { CarRatings } from '../car/ratings';
 import type { GameView } from '../core/game';
 import type { DriverDef } from '../race/roster';
-import { button, CAPS, el, keyCaps, prompt, Readout } from './dom';
+import { CAST } from './cast';
+import { button, CAPS, type Caps, el, keyCaps, prompt, Readout, replay } from './dom';
 import { BANDS, cssColor } from './field';
+import { portrait } from './portraits';
 
 const MAX_RATING = 5;
 const AXES: [axis: keyof CarRatings, label: string][] = [
@@ -18,70 +20,137 @@ export function neighbour(roster: readonly Pick<DriverDef, 'id'>[], current: str
   return roster[(at + step + roster.length) % roster.length].id;
 }
 
+/** Which segments of a stat bar are lit. */
+export function pips(rating: number): boolean[] {
+  return Array.from({ length: MAX_RATING }, (_, i) => i < rating);
+}
+
+/** Lettering size for a name, in em, so that the short ones shout and the long ones fit the same column. */
+export function nameSize(name: string): number {
+  return Math.min(4.6, 21 / name.length);
+}
+
 export interface SelectActions {
   select(id: string): void;
   race(): void;
   back(): void;
 }
 
-/** Who to race as: everyone in a row per band, and the car of whoever is highlighted. The renderer shows the car itself. */
+/**
+ * A choice about the car, other than whose it is, as a row under its stats: the slot for transmission and livery.
+ * There is room for two; with none the row's space closes up.
+ */
+export interface SelectOption {
+  label: string;
+  caps: Caps;
+  /** What to show as the current choice. Asked every frame. */
+  value(game: GameView): string;
+  /** Clicked. Keys and pad buttons go through `main.ts` like all the others. */
+  change(): void;
+}
+
+/**
+ * Tonight's line-up: the cast along the top, the highlighted driver on the left, their car's numbers on the right and
+ * the prompts between the MC cards. The middle is left to the renderer, which shows the car itself.
+ */
 export class SelectScreen {
+  private screen: HTMLElement;
   private cards = new Map<string, HTMLElement>();
+  private face: HTMLElement;
   private name: Readout;
+  private role: Readout;
+  private band: Readout;
+  private bio: Readout;
   private car: Readout;
-  private bars: { axis: keyof CarRatings; root: HTMLElement }[];
+  private bars: { axis: keyof CarRatings; pips: HTMLElement[] }[];
+  private options: { option: SelectOption; value: Readout }[];
   private shown: DriverDef | null = null;
 
-  constructor(root: HTMLElement, { roster }: GameView, { select, race, back }: SelectActions) {
-    const screen = el('rr-screen rr-select', root);
-    el('rr-headline', screen, 'WHO ARE YOU?');
-    const rows = el('rr-cast', screen);
-    for (const [band, title] of Object.entries(BANDS)) {
-      const members = roster.filter((d) => d.band === band);
-      if (members.length === 0) continue;
-      const row = el('rr-cast-row', rows);
+  constructor(root: HTMLElement, { roster, track }: GameView, { select, race, back }: SelectActions, options: readonly SelectOption[] = []) {
+    const screen = (this.screen = el('rr-screen rr-select', root));
+    const bill = el('rr-bill', screen);
+    el('rr-live', bill, 'LIVE');
+    el('rr-headline', bill, "TONIGHT'S LINE-UP");
+    el('rr-venue', bill, track.def.name.toUpperCase());
+
+    const lineup = el('rr-cast', screen);
+    const bands = Object.entries(BANDS)
+      .map(([band, title]) => ({ band, title, members: roster.filter((d) => d.band === band) }))
+      .filter(({ members }) => members.length > 0);
+    bands.forEach(({ band, title, members }, i) => {
+      if (i > 0) el('rr-versus', lineup, 'VS');
+      const row = el('rr-cast-row', lineup);
       row.dataset.band = band;
-      el('rr-label', row, title);
-      for (const { id, name, colors, car } of members) {
+      el('rr-cast-band', row, title);
+      for (const { id, name, colors } of members) {
         const card = button('rr-cast-card', row, () => select(id));
         card.style.setProperty('--body', cssColor(colors.body));
         card.style.setProperty('--accent', cssColor(colors.accent));
-        el('rr-chip', card);
+        el('rr-cast-face', card).innerHTML = portrait(id, true);
         el('rr-cast-name', card, name.toUpperCase());
-        el('rr-cast-car', card, car.name.toUpperCase());
         this.cards.set(id, card);
       }
-    }
+    });
+
+    const stage = el('rr-stage', screen);
+    const star = el('rr-star', stage);
+    const frame = el('rr-star-frame', star);
+    el('rr-star-rays', frame);
+    this.face = el('rr-star-face', frame);
+    const words = el('rr-star-words', star);
+    this.name = new Readout('rr-star-name', words);
+    const billing = el('rr-star-billing', words);
+    this.role = new Readout('rr-star-role', billing);
+    this.band = new Readout('rr-star-band', billing);
+    this.bio = new Readout('rr-star-bio', words);
+
+    const plate = el('rr-plate rr-stats', stage);
+    el('rr-label', plate, 'DRIVES');
+    this.car = new Readout('rr-stats-car', plate);
+    this.bars = AXES.map(([axis, label]) => {
+      const row = el('rr-row rr-stat', plate);
+      el('rr-label', row, label);
+      const bar = el('rr-pips', row);
+      return { axis, pips: pips(0).map(() => el('rr-pip', bar)) };
+    });
+    const slots = el('rr-options', plate);
+    this.options = options.map((option) => {
+      const row = button('rr-option', slots, () => option.change());
+      keyCaps(row, option.caps);
+      el('rr-label', row, option.label);
+      return { option, value: new Readout('rr-option-value', row) };
+    });
 
     const foot = el('rr-select-foot', screen);
+    prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', race);
     const prompts = el('rr-prompts', foot);
     const choose = el('rr-prompt', prompts);
     keyCaps(choose, CAPS.steer);
     el('rr-prompt-label', choose, 'CHOOSE');
-    prompt(prompts, CAPS.confirm, 'RACE', race);
     prompt(prompts, CAPS.back, 'TITLE', back);
-    // Narrow enough to stand between the MC cards.
-    const plate = el('rr-plate rr-stats', foot);
-    this.name = new Readout('rr-stats-name', plate);
-    this.car = new Readout('rr-label', plate);
-    this.bars = AXES.map(([axis, label]) => {
-      const row = el('rr-row rr-stat', plate);
-      el('rr-label', row, label);
-      const pips = el('rr-pips', row);
-      for (let i = 0; i < MAX_RATING; i++) el('rr-pip', pips);
-      return { axis, root: pips };
-    });
   }
 
-  update({ driver }: GameView): void {
+  update(game: GameView): void {
+    for (const { option, value } of this.options) value.set(option.value(game));
+    const { driver } = game;
     if (driver === this.shown) return;
     this.shown = driver;
+    const name = driver.name.toUpperCase();
+    const notes = CAST[driver.id];
     for (const [id, card] of this.cards) card.classList.toggle('rr-picked', id === driver.id);
-    this.name.set(driver.name.toUpperCase());
+    this.screen.dataset.band = driver.band;
+    this.face.innerHTML = portrait(driver.id);
+    this.name.set(name);
+    // The face of the lettering is laid over an outlined copy of itself, which CSS draws from this.
+    this.name.el.dataset.text = name;
+    this.name.el.style.setProperty('--size', `${nameSize(name).toFixed(2)}em`);
+    this.role.set(notes?.instrument ?? '');
+    this.band.set(BANDS[driver.band]);
+    this.bio.set(notes ? `“${notes.bio}”` : '');
     this.car.set(driver.car.name.toUpperCase());
-    for (const { axis, root } of this.bars) {
-      const rating = driver.car.ratings[axis];
-      [...root.children].forEach((pip, i) => pip.classList.toggle('rr-lit', i < rating));
+    for (const { axis, pips: segments } of this.bars) {
+      pips(driver.car.ratings[axis]).forEach((lit, i) => segments[i].classList.toggle('rr-lit', lit));
     }
+    replay(this.screen, 'rr-switch');
   }
 }
