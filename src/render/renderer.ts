@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { CarInput, CarState } from '../car/types';
 import type { EventBus, GamePhase } from '../core/events';
-import { surfaceY } from '../track/query';
+import type { Racer } from '../race/racers';
+import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
 import { attractPose } from './attract-camera';
+import { CarView } from './car-view';
 import { ChaseCamera, slipAngle, TOP_SPEED } from './chase-camera';
-import { Comet } from './comet';
 import { applyDebugView, readDebugView, type DebugView } from './debug';
 import { TrackField } from './field';
 import { Overlay, Particles } from './fx';
@@ -19,9 +20,6 @@ import { FOG_FAR, FOG_NEAR, Sea, Sky } from './sky';
 
 const INTERNAL_HEIGHT = 270;
 const SECTORS = 14;
-/** Drawn size of the car, for keeping it out of the walls. */
-const HALF_LENGTH = 2.1;
-const HALF_WIDTH = 0.95;
 
 // Palette hex in, same hex out: no linear-light round trip anywhere.
 THREE.ColorManagement.enabled = false;
@@ -33,7 +31,10 @@ export class Renderer {
   private camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.4, 3200);
   private field: TrackField;
   private chase: ChaseCamera;
-  private comet = new Comet();
+  /** Player first, like the racers. */
+  private cars: CarView[] = [];
+  /** Who `cars` were built for. */
+  private cast: DriverDef[] = [];
   private particles = new Particles();
   private overlay = new Overlay();
   private sky: Sky;
@@ -58,9 +59,6 @@ export class Renderer {
   private shake = 0;
   private smokeDebt = 0;
   private starDebt = 0;
-  private lastSpeed = 0;
-  private lean = 0;
-  private dive = 0;
   private internalHeight = INTERNAL_HEIGHT;
 
   constructor(
@@ -115,7 +113,6 @@ export class Renderer {
       this.crowd.group,
       this.lights.mesh,
       ...this.gates.map((g) => g.mesh),
-      this.comet.root,
       this.particles.points,
     );
     if (this.wheel) this.scene.add(this.wheel.group);
@@ -149,13 +146,14 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
   }
 
-  /** The car is about to jump back to the grid: leave the last race's effects behind and cut the camera. */
+  /** The cars are about to jump back to the grid: leave the last race's effects behind and cut the camera. */
   private reset(): void {
     this.chase.snap();
     this.particles.clear();
     this.overlay.clear();
     this.boosting = false;
-    this.showtime = this.shake = this.lean = this.dive = this.lastSpeed = 0;
+    this.showtime = this.shake = 0;
+    for (const view of this.cars) view.reset();
   }
 
   private frameTime(): number {
@@ -165,10 +163,11 @@ export class Renderer {
     return this.phase === 'paused' ? 0 : dt;
   }
 
-  /** Draw one frame. `input.brake` lights the brake lamps. */
-  render(state: CarState, input?: Pick<CarInput, 'brake'>): void {
+  /** Draw one frame. The camera and effects follow the first racer, the player, whose brake lamps `input.brake` lights. */
+  render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>): void {
     const dt = this.frameTime();
     this.time += dt;
+    const { car: state } = racers[0];
     const car = this.debug ? applyDebugView(this.debug, state, this.track) : state;
     const slip = slipAngle(car);
 
@@ -179,7 +178,11 @@ export class Renderer {
     this.shake *= Math.exp(-7 * dt);
     if (this.debug?.fx === 'hit' && this.shake < 0.01) this.onWallHit(12);
 
-    this.placeCar(car, slip, (input?.brake ?? 0) > 0.05 || this.debug?.fx === 'brake', dt);
+    const [player, ...rivals] = this.viewsFor(racers);
+    const braking = (input?.brake ?? 0) > 0.05 || this.debug?.fx === 'brake';
+    player.update(car, this.track, { braking, showtime: this.showtime }, this.time, dt);
+    rivals.forEach((view, i) => view.update(racers[i + 1].car, this.track, { braking: false, showtime: 0 }, this.time, dt));
+    this.lightTunnel(car, dt);
     this.placeCamera(car, dt);
     this.emit(car, slip, dt);
 
@@ -202,42 +205,20 @@ export class Renderer {
     if (this.debug) Object.assign(globalThis, { __renderStats: this.stats });
   }
 
-  private placeCar(car: CarState, slip: number, braking: boolean, dt: number): void {
-    const c = this.track.sampleAt(car.s);
-    // Sit the car on the drawn road surface, banking and gradient included.
-    const up = new THREE.Vector3(c.up.x, c.up.y, c.up.z);
-    const forward = new THREE.Vector3(Math.sin(car.heading), 0, Math.cos(car.heading));
-    forward.addScaledVector(up, -forward.dot(up)).normalize();
-    const left = new THREE.Vector3().crossVectors(up, forward);
-    this.comet.root.matrixAutoUpdate = false;
-    // The sim's wall contact ignores the car's length, so a yawed car is drawn nudged in until its corners clear.
-    const across = Math.abs(forward.x * c.right.x + forward.z * c.right.z);
-    const room = Math.max(0, c.width / 2 - HALF_LENGTH * across - HALF_WIDTH * Math.sqrt(Math.max(0, 1 - across * across)));
-    const lateral = Math.max(-room, Math.min(room, car.lateral));
-    const nudge = lateral - car.lateral;
-    this.comet.root.matrix
-      .makeBasis(left, up, forward)
-      .setPosition(car.x + c.right.x * nudge, surfaceY(c, lateral), car.z + c.right.z * nudge);
+  /** One view per racer, in the order given. The cast can only change between races, so views are kept until it does. */
+  private viewsFor(racers: readonly Readonly<Racer>[]): CarView[] {
+    const cast = racers.map((r) => r.driver);
+    if (cast.length !== this.cast.length || cast.some((d, i) => d !== this.cast[i])) {
+      for (const { root } of this.cars) this.scene.remove(root);
+      this.cast = cast;
+      this.cars = cast.map((d) => new CarView(d.colors));
+      this.scene.add(...this.cars.map((v) => v.root));
+    }
+    return this.cars;
+  }
 
-    const accel = dt > 0 ? (car.speed - this.lastSpeed) / dt : 0;
-    this.lastSpeed = car.speed;
-    const ease = 1 - Math.exp(-9 * dt);
-    const grip = Math.min(1, Math.abs(car.speed) / 25);
-    this.lean += (-car.steer * 0.055 * grip - slip * 0.24 - this.lean) * ease;
-    this.dive += (Math.max(-0.05, Math.min(0.06, -accel * 0.0028)) - this.dive) * ease;
-    this.comet.update(
-      {
-        travel: car.speed * dt,
-        steer: Math.max(-0.6, Math.min(0.6, -car.steer * 0.35 + slip * 0.8)),
-        roll: this.lean,
-        pitch: this.dive,
-        yaw: -slip * 0.18,
-        braking,
-        showtime: this.showtime,
-      },
-      this.time,
-    );
-
+  /** The tunnel swaps the sun for its own lights as the player's car passes through. */
+  private lightTunnel(car: CarState, dt: number): void {
     const inside = this.field.zones[Math.floor(car.s / this.track.sampleSpacing) % this.field.zones.length] === 'tunnel' ? 1 : 0;
     this.tunnel += (inside - this.tunnel) * (1 - Math.exp(-8 * dt));
     const pulse = 0.5 + 0.5 * Math.cos((car.s / (8 * this.track.sampleSpacing)) * Math.PI * 2);
@@ -248,7 +229,7 @@ export class Renderer {
   private placeCamera(car: CarState, dt: number): void {
     this.titleTime += dt;
     const attract = this.phase === 'title' && this.debug?.at == null;
-    const p = attract ? attractPose(this.track, this.titleTime) : this.chase.update(car, this.showtime, dt);
+    const p = attract ? attractPose(this.track, this.titleTime, car.s) : this.chase.update(car, this.showtime, dt);
     const t = this.time * 60;
     const shake = this.shake + this.showtime * 0.025;
     this.camera.position.set(
@@ -266,7 +247,7 @@ export class Renderer {
 
   /** World position of a point given in the car's frame (x left, y up, z forward). */
   private onCar(x: number, y: number, z: number): THREE.Vector3 {
-    return new THREE.Vector3(x, y, z).applyMatrix4(this.comet.root.matrix);
+    return new THREE.Vector3(x, y, z).applyMatrix4(this.cars[0].root.matrix);
   }
 
   private emit(car: CarState, slip: number, dt: number): void {
@@ -296,7 +277,7 @@ export class Renderer {
   private onWallHit(speed: number): void {
     const force = Math.min(1, speed / 14);
     this.shake = Math.max(this.shake, 0.15 + 0.45 * force);
-    const car = this.comet.root.matrix.elements;
+    const car = this.cars[0].root.matrix.elements;
     const at = new THREE.Vector3(car[12], car[13] + 0.6, car[14]);
     const p = this.track.project(at.x, at.z);
     const side = Math.sign(p.lateral) || 1;

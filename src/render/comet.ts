@@ -42,14 +42,30 @@ const CABIN: [z: number, baseW: number, baseY: number, roofW: number, roofY: num
   [-1.72, 0.8, 0.9, 0.7, 0.94],
 ];
 
-function bodyGeometry(): THREE.BufferGeometry {
+export interface CometColors {
+  body: number;
+  /** Stripes and spoiler edge. */
+  accent: number;
+}
+
+/** The same colour, more saturated: turns the Comet's pink into its hot pink trim. */
+function deepen(hex: number): number {
+  const ch = (shift: number) => {
+    const c = (hex >> shift) & 255;
+    return Math.max(0, Math.round(c - (255 - c) / 6));
+  };
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+function bodyGeometry({ body, accent }: CometColors): THREE.BufferGeometry {
+  const trim = deepen(body);
   const g = new GeoBuilder();
   const ring = ([z, sw, sy, bw, by, dw, dy]: Section): V3[] => [
     [sw, sy, z], [bw, by, z], [dw, dy, z], [-dw, dy, z], [-bw, by, z], [-sw, sy, z],
   ];
   const faces: V3[] = [[1, -0.3, 0], [1, 0.6, 0], UP, [-1, 0.6, 0], [-1, -0.3, 0]];
-  const lower = scaleHex(PAL.hotPink, 0.78);
-  const paint = [lower, PAL.pink, PAL.pink, PAL.pink, lower];
+  const lower = scaleHex(trim, 0.78);
+  const paint = [lower, body, body, body, lower];
   for (let i = 0; i < BODY.length - 1; i++) {
     const [a, b] = [ring(BODY[i]), ring(BODY[i + 1])];
     for (let k = 0; k < 5; k++) g.quad(a[k], a[k + 1], b[k + 1], b[k], paint[k], faces[k]);
@@ -57,7 +73,7 @@ function bodyGeometry(): THREE.BufferGeometry {
     for (const k of [1, 4]) {
       const out = k === 1 ? 0.012 : -0.012;
       const p = (q: V3, dy: number): V3 => [q[0] + out, q[1] + dy, q[2]];
-      g.quad(p(a[k], -0.07), p(a[k], 0), p(b[k], 0), p(b[k], -0.07), PAL.cyan, [out, 0, 0]);
+      g.quad(p(a[k], -0.07), p(a[k], 0), p(b[k], 0), p(b[k], -0.07), accent, [out, 0, 0]);
       g.quad(p(a[k], -0.12), p(a[k], -0.07), p(b[k], -0.07), p(b[k], -0.12), PAL.yellow, [out, 0, 0]);
     }
   }
@@ -74,16 +90,16 @@ function bodyGeometry(): THREE.BufferGeometry {
     const [z0, bw0, by0, rw0, ry0] = CABIN[i];
     const [z1, bw1, by1, rw1, ry1] = CABIN[i + 1];
     for (const s of [-1, 1]) {
-      g.quad([s * bw0, by0, z0], [s * rw0, ry0, z0], [s * rw1, ry1, z1], [s * bw1, by1, z1], i === 1 ? glass : PAL.pink, [s, 0.4, 0]);
+      g.quad([s * bw0, by0, z0], [s * rw0, ry0, z0], [s * rw1, ry1, z1], [s * bw1, by1, z1], i === 1 ? glass : body, [s, 0.4, 0]);
     }
-    g.quad([rw0, ry0, z0], [-rw0, ry0, z0], [-rw1, ry1, z1], [rw1, ry1, z1], i === 1 ? PAL.pink : glass, UP);
+    g.quad([rw0, ry0, z0], [-rw0, ry0, z0], [-rw1, ry1, z1], [rw1, ry1, z1], i === 1 ? body : glass, UP);
   }
   // Windscreen glint.
   g.quad([0.45, 0.93, 0.43], [0.25, 0.93, 0.43], [0.02, 1.13, 0.05], [0.2, 1.13, 0.05], 0x7fd8ff, [0, 1, 1], true);
   for (let i = 0; i < 4; i++) {
     const t = (i + 0.7) / 4.4;
     const z = -0.85 - t * 0.9;
-    g.box([0, 1.2 - t * 0.27, z], [1.12 + t * 0.2, 0.05, 0.1], PAL.pink);
+    g.box([0, 1.2 - t * 0.27, z], [1.12 + t * 0.2, 0.05, 0.1], body);
   }
 
   // Bonnet star, lying on the slope between the nose and the cowl.
@@ -92,21 +108,21 @@ function bodyGeometry(): THREE.BufferGeometry {
 
   // Pop-up headlights, always up.
   for (const s of [-1, 1]) {
-    g.box([s * 0.55, 0.48, 1.62], [0.42, 0.3, 0.26], PAL.pink);
+    g.box([s * 0.55, 0.48, 1.62], [0.42, 0.3, 0.26], body);
     g.box([s * 0.55, 0.53, 1.75], [0.34, 0.2, 0.03], 0xfffbd0, { unlit: true });
-    g.box([s * 0.97, 0.78, 0.38], [0.16, 0.13, 0.2], PAL.hotPink);
+    g.box([s * 0.97, 0.78, 0.38], [0.16, 0.13, 0.2], trim);
     g.tube([s * 0.4, 0.42, -1.9], [s * 0.4, 0.42, -2.2], 0.08, 0.08, 6, PAL.steel);
   }
 
   // Rear bumper with the same two-tone stripe, and a plate.
-  g.box([0, 0.5, -2.1], [1.8, 0.05, 0.03], PAL.cyan, { unlit: true });
+  g.box([0, 0.5, -2.1], [1.8, 0.05, 0.03], accent, { unlit: true });
   g.box([0, 0.45, -2.1], [1.76, 0.05, 0.03], PAL.yellow, { unlit: true });
   g.box([0, 0.55, -2.11], [0.4, 0.12, 0.03], PAL.white, { unlit: true });
 
   // Tail spoiler.
-  for (const s of [-1, 1]) g.box([s * 0.72, 0.88, -1.86], [0.08, 0.27, 0.3], PAL.hotPink);
-  g.box([0, 1.13, -1.92], [1.86, 0.07, 0.42], PAL.pink, { top: PAL.hotPink });
-  g.box([0, 1.135, -2.14], [1.86, 0.06, 0.03], PAL.cyan);
+  for (const s of [-1, 1]) g.box([s * 0.72, 0.88, -1.86], [0.08, 0.27, 0.3], trim);
+  g.box([0, 1.13, -1.92], [1.86, 0.07, 0.42], body, { top: trim });
+  g.box([0, 1.135, -2.14], [1.86, 0.06, 0.03], accent);
 
   // Wheel arches.
   for (const z of [FRONT_AXLE, REAR_AXLE]) {
@@ -151,7 +167,7 @@ function glowGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** Glim's car. The root sits on the road at the car's position; the body rolls and yaws above the wheels. */
+/** Glim's car, which everyone drives until M3. The root sits on the road at the car's position; the body rolls and yaws above the wheels. */
 export class Comet {
   readonly root = new THREE.Group();
   private chassis = new THREE.Group();
@@ -162,10 +178,10 @@ export class Comet {
   private glow: THREE.MeshBasicMaterial;
   private spin = 0;
 
-  constructor() {
+  constructor(private colors: CometColors) {
     const paint = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.lamps = new THREE.MeshBasicMaterial({ vertexColors: true });
-    this.body.add(new THREE.Mesh(bodyGeometry(), paint), new THREE.Mesh(lampGeometry(), this.lamps));
+    this.body.add(new THREE.Mesh(bodyGeometry(colors), paint), new THREE.Mesh(lampGeometry(), this.lamps));
 
     const wheel = wheelGeometry();
     for (const z of [FRONT_AXLE, REAR_AXLE]) {
@@ -186,7 +202,7 @@ export class Comet {
       new THREE.MeshBasicMaterial({ color: PAL.ink, transparent: true, opacity: 0.55, depthWrite: false }),
     );
     this.glow = new THREE.MeshBasicMaterial({
-      color: PAL.hotPink,
+      color: deepen(colors.body),
       vertexColors: true,
       transparent: true,
       opacity: 0.7,
@@ -206,6 +222,6 @@ export class Comet {
     for (const h of this.front) h.rotation.y = pose.steer;
     this.lamps.color.setHex(pose.braking ? 0xff4a58 : 0x8c1238);
     this.glow.opacity = 0.7 + pose.showtime * (0.25 + 0.2 * Math.sin(time * 30));
-    this.glow.color.setHex(pose.showtime > 0.1 && Math.floor(time * 10) % 2 ? PAL.cyan : PAL.hotPink);
+    this.glow.color.setHex(pose.showtime > 0.1 && Math.floor(time * 10) % 2 ? this.colors.accent : deepen(this.colors.body));
   }
 }

@@ -1,14 +1,14 @@
 import type { EventBus } from '../core/events';
 import { surfaceY } from '../track/query';
-import type { Track } from '../track/types';
+import type { Track, TrackProjection } from '../track/types';
 import type { CarInput, CarSpec, CarState } from './types';
 
 /** Steering response, 1/s. */
 const STEER_SMOOTHING = 10;
 /** Pedal below this counts as lifted; above it, as pressed. */
-const PEDAL_ON = 0.3;
+export const PEDAL_ON = 0.3;
 /** Steering beyond this can start a drift. */
-const DRIFT_STEER = 0.4;
+export const DRIFT_STEER = 0.4;
 /** Steering below this counts as straightening up. */
 const STRAIGHT_STEER = 0.25;
 /** Seconds the rear takes to step out: the kick fades over it and the drift cannot end for lack of angle. */
@@ -20,19 +20,19 @@ const WALL_HIT_COOLDOWN = 0.3;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createCar(track: Track, startS = 0): CarState {
+export function createCar(track: Track, startS = 0, lateral = 0): CarState {
   const c = track.sampleAt(startS);
   return {
-    x: c.pos.x,
-    y: c.pos.y,
-    z: c.pos.z,
+    x: c.pos.x + c.right.x * lateral,
+    y: surfaceY(c, lateral),
+    z: c.pos.z + c.right.z * lateral,
     heading: Math.atan2(c.tangent.x, c.tangent.z),
     vx: 0,
     vz: 0,
     speed: 0,
     steer: 0,
     s: c.s,
-    lateral: 0,
+    lateral,
     progress: 0,
     drifting: false,
     driftAngle: 0,
@@ -64,6 +64,12 @@ export function stepCar(car: CarState, input: CarInput, spec: CarSpec, track: Tr
     const angle = Math.max(0, car.driftAngle * car.driftSide) / spec.driftMaxAngle;
     addGlam(car, spec.glamRate * angle * (groundSpeed(car) / spec.maxSpeed) * dt, bus);
   }
+}
+
+/** Bring the rest of the state into line after something other than `stepCar` has moved the car or changed its velocity. */
+export function settleCar(car: CarState, spec: CarSpec, track: Track): void {
+  locate(car, keepOnRoad(car, spec, track), track);
+  measureSlide(car);
 }
 
 function groundSpeed(car: CarState): number {
@@ -184,9 +190,9 @@ function updateVelocity(car: CarState, input: CarInput, spec: CarSpec, dt: numbe
   car.vz = fz * speed - fx * slide;
 }
 
-function collideWalls(car: CarState, spec: CarSpec, track: Track, dt: number, bus?: EventBus): void {
+/** Move the car back between the walls. `onTouch` gets the outward normal of the wall, once, if there was one in the way. */
+function keepOnRoad(car: CarState, spec: CarSpec, track: Track, onTouch?: (nx: number, nz: number) => void): TrackProjection {
   let p = track.project(car.x, car.z, car.s);
-  let touching = false;
   // Correcting the position can shift the projection onto a slightly different frame on curves, so settle iteratively.
   for (let pass = 0; pass < 3; pass++) {
     const over = Math.abs(p.lateral) - (p.sample.width / 2 - spec.halfWidth);
@@ -196,15 +202,27 @@ function collideWalls(car: CarState, spec: CarSpec, track: Track, dt: number, bu
     const nz = p.sample.right.z * side;
     car.x -= nx * over;
     car.z -= nz * over;
-    if (!touching) hitWall(car, spec, nx, nz, bus);
-    touching = true;
+    if (pass === 0) onTouch?.(nx, nz);
     p = track.project(car.x, car.z, p.s);
   }
+  return p;
+}
+
+function collideWalls(car: CarState, spec: CarSpec, track: Track, dt: number, bus?: EventBus): void {
+  let touching = false;
+  const p = keepOnRoad(car, spec, track, (nx, nz) => {
+    touching = true;
+    hitWall(car, spec, nx, nz, bus);
+  });
   if (touching || car.wallCooldown > 0) {
     const side = Math.sign(p.lateral);
     alignToWall(car, spec, p.sample.right.x * side, p.sample.right.z * side, dt);
   }
+  locate(car, p, track);
+}
 
+/** Record where on the track the car now is. */
+function locate(car: CarState, p: TrackProjection, track: Track): void {
   let ds = p.s - car.s;
   if (ds > track.length / 2) ds -= track.length;
   if (ds < -track.length / 2) ds += track.length;

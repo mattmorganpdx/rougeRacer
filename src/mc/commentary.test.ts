@@ -89,7 +89,7 @@ describe('Commentary', () => {
     bus.emit('checkpoint', { index: 0, bonus: 25 });
     run(0.2);
     lap(3, false, true);
-    bus.emit('raceFinish', { totalTime: 180, bestLap: 60, record: false });
+    bus.emit('raceFinish', { totalTime: 180, bestLap: 60, record: false, position: 1, total: 1 });
     bus.emit('phase', { phase: 'results', previous: 'racing' });
     bus.emit('checkpoint', { index: 1, bonus: 25 });
     run(20);
@@ -99,7 +99,7 @@ describe('Commentary', () => {
   it('distinguishes a record finish, and still speaks if results come first', () => {
     startRace();
     bus.emit('phase', { phase: 'results', previous: 'racing' });
-    bus.emit('raceFinish', { totalTime: 170, bestLap: 55, record: true });
+    bus.emit('raceFinish', { totalTime: 170, bestLap: 55, record: true, position: 1, total: 1 });
     expect(mc.current?.category).toBe('newRecord');
   });
 

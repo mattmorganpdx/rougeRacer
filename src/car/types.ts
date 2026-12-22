@@ -59,7 +59,9 @@ export interface CarSpec {
   /** Multiplier on accel during Showtime. */
   showtimeAccel: number;
 
-  /** Metres from centre to side, for wall contact. */
+  /** Relative to the Comet's 1. Only matters in contact with other cars: heavier gives way less. */
+  mass: number;
+  /** Metres from centre to side, for contact with walls and other cars. */
   halfWidth: number;
   /** Fraction of the into-the-wall speed that is bounced back. */
   wallBounce: number;

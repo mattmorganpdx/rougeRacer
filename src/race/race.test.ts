@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createCar } from '../car/physics';
 import { EventBus, type GameEvents } from '../core/events';
 import { buildTrack } from '../track/build';
 import type { TrackDef } from '../track/types';
 import { Race } from './race';
+import { createRacers } from './racers';
 import { type KeyValueStore, RecordBook } from './records';
+import { GLIM } from './roster';
 
 const def: TrackDef = {
   id: 'test-oval',
@@ -38,12 +39,12 @@ function setup(records = new RecordBook(track)) {
       Object.assign(last, { [type]: e });
     });
   }
-  const race = new Race(track, bus, records);
-  const car = createCar(track);
+  const racers = createRacers(track, GLIM, []);
+  const race = new Race(track, bus, records, racers);
   /** Put the car at `laps` laps of progress after `dt` seconds. */
   const at = (laps: number, dt = 1) => {
-    car.progress = laps * track.length;
-    race.update(dt, car);
+    racers[0].car.progress = laps * track.length;
+    race.update(dt);
   };
   const finish = (lapTime: number) => {
     for (let lap = 0; lap < def.laps; lap++) {
@@ -128,7 +129,7 @@ describe('Race times and records', () => {
     expect(last.lap).toEqual({ lap: 2, lapTime: 10, best: true, final: false });
     at(3.001, 11);
     expect(last.lap).toEqual({ lap: 3, lapTime: 11, best: false, final: true });
-    expect(last.raceFinish).toEqual({ totalTime: 33, bestLap: 10, record: true });
+    expect(last.raceFinish).toEqual({ totalTime: 33, bestLap: 10, record: true, position: 1, total: 1 });
     expect(race.result).toEqual({
       outcome: 'finish',
       totalTime: 33,
@@ -136,6 +137,9 @@ describe('Race times and records', () => {
       bestLap: 10,
       lapRecord: true,
       totalRecord: true,
+      position: 1,
+      total: 1,
+      standings: [{ id: 'glim', position: 1, finishTime: 33, gap: 0, lapsDown: 0 }],
     });
   });
 

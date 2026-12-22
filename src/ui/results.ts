@@ -7,6 +7,8 @@ import { resultsView } from './view';
 export class ResultsScreen {
   private screen: HTMLElement;
   private headline: Readout;
+  private placeRow: HTMLElement;
+  private place: Readout;
   private totalLabel: Readout;
   private total: Readout;
   private best: Readout;
@@ -29,6 +31,9 @@ export class ResultsScreen {
     const totals = el('rr-totals', board);
     this.totalLabel = new Readout('rr-label', totals);
     this.total = new Readout('rr-time rr-total', totals);
+    this.placeRow = el('rr-row', totals);
+    el('rr-label', this.placeRow, 'POSITION');
+    this.place = new Readout('rr-time', this.placeRow);
     const bestRow = el('rr-row', totals);
     el('rr-label', bestRow, 'BEST LAP');
     this.best = new Readout('rr-time', bestRow);
@@ -52,6 +57,8 @@ export class ResultsScreen {
     const view = resultsView(lastResult, race.laps);
     this.screen.dataset.outcome = lastResult.outcome;
     this.headline.set(view.headline);
+    this.place.set(view.place ?? '');
+    this.placeRow.hidden = view.place === null;
     this.totalLabel.set(view.totalLabel);
     this.total.set(formatTime(lastResult.totalTime));
     this.best.set(formatTime(lastResult.bestLap));

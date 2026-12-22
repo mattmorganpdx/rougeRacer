@@ -1,10 +1,12 @@
-import type { CarState } from '../car/types';
 import type { EventBus } from '../core/events';
 import type { Track } from '../track/types';
+import { type Racer, rankRacers, type Standing, standingsOf, updateLaps } from './racers';
 import type { RecordBook } from './records';
 
 /** `lowTime` fires when the clock drops below this many seconds. */
 export const LOW_TIME = 10;
+/** Seconds the player has to hold a new place before it is announced. */
+const PLACE_SETTLE = 0.3;
 
 export interface RaceState {
   /** Lap in progress, 1-based. Stays on the last lap once finished. */
@@ -37,9 +39,17 @@ export interface RaceResult {
   lapRecord: boolean;
   /** The total is a new all-time best. */
   totalRecord: boolean;
+  /** The player's final place out of `total`, by progress on a time-up. 1 of 1 in a solo race. */
+  position: number;
+  total: number;
+  /** The whole field, winner first, as it stood when the player's race ended. Names and colours are in the roster. */
+  standings: readonly Standing[];
 }
 
-/** Race rules from GO to the flag: laps, checkpoints and the clock. Countdown and phases live in `Game`. */
+/**
+ * Race rules from GO to the flag: laps, places, and the player's checkpoints and clock. Countdown and phases live in
+ * `Game`.
+ */
 export class Race {
   readonly state: RaceState;
   result: RaceResult | null = null;
@@ -50,12 +60,21 @@ export class Race {
   private gates: number[];
   /** Gates crossed since the start. Only ever goes up, so reversing cannot re-award one. */
   private crossed = 0;
+  /** Seconds since GO. Unlike `state.elapsed` it runs on after the player's race, to time the remaining rivals. */
+  private time = 0;
+  private player: Racer;
+  /** The place last announced, who was ahead then, and for how long it has been out of date. */
+  private announced: { position: number; ahead: ReadonlySet<Racer>; stale: number };
 
   constructor(
     private track: Track,
     private bus: EventBus,
     private records: RecordBook,
+    /** Player first, on the grid. The race keeps their places, laps and finishes up to date. */
+    private racers: readonly Racer[],
   ) {
+    this.player = racers[0];
+    this.announced = { position: this.player.position, ahead: this.ahead(), stale: 0 };
     this.gates = [...track.def.checkpoints, 1];
     this.state = {
       lap: 1,
@@ -70,8 +89,17 @@ export class Race {
     };
   }
 
-  update(dt: number, car: CarState): void {
-    if (this.result) return;
+  /** Call after the cars have moved, and on after the player's race ends for as long as rivals are still driving. */
+  update(dt: number): void {
+    this.time += dt;
+    if (this.result) {
+      updateLaps(this.racers.slice(1), this.track, this.time);
+      return;
+    }
+    const flagged = updateLaps(this.racers, this.track, this.time);
+    this.updatePlaces(flagged, dt);
+
+    const { car } = this.player;
     const st = this.state;
     st.elapsed += dt;
     st.clock -= dt;
@@ -84,6 +112,7 @@ export class Race {
     if (st.clock <= 0) {
       st.clock = 0;
       st.timedOut = true;
+      this.announcePlace();
       this.result = this.buildResult('timeUp', false);
       this.bus.emit('timeUp', {});
     } else if (st.clock >= LOW_TIME) {
@@ -92,6 +121,32 @@ export class Race {
       this.low = true;
       this.bus.emit('lowTime', { remaining: st.clock });
     }
+  }
+
+  private updatePlaces(flagged: readonly Racer[], dt: number): void {
+    rankRacers(this.racers).forEach((r, i) => {
+      // Places behind the flag are settled, however far each car rolls on.
+      if (!r.finished || flagged.includes(r)) r.position = i + 1;
+    });
+    for (const { id, position } of flagged) this.bus.emit('racerFinish', { id, position, time: this.time });
+
+    if (this.player.position === this.announced.position) this.announced.stale = 0;
+    else if ((this.announced.stale += dt) >= PLACE_SETTLE) this.announcePlace();
+  }
+
+  private ahead(): ReadonlySet<Racer> {
+    return new Set(this.racers.filter((r) => r.position < this.player.position));
+  }
+
+  private announcePlace(): void {
+    const { position } = this.player;
+    const { position: previous, ahead: before } = this.announced;
+    if (position === previous) return;
+    const ahead = this.ahead();
+    const swapped = this.racers.filter((r) => ahead.has(r) !== before.has(r));
+    this.announced = { position, ahead, stale: 0 };
+    const rival = swapped.length === 1 ? swapped[0].id : null;
+    this.bus.emit('position', { position, previous, total: this.racers.length, rival });
   }
 
   private nextGateDistance(): number {
@@ -125,8 +180,10 @@ export class Race {
     if (final) {
       st.clock = Math.max(0, st.clock);
       const totalRecord = this.records.submitTotal(st.elapsed);
+      this.announcePlace();
       this.result = this.buildResult('finish', totalRecord);
-      this.bus.emit('raceFinish', { totalTime: st.elapsed, bestLap, record: totalRecord });
+      const { position, total } = this.result;
+      this.bus.emit('raceFinish', { totalTime: st.elapsed, bestLap, record: totalRecord, position, total });
     } else {
       this.lapStart = st.elapsed;
       st.lapTime = 0;
@@ -136,6 +193,16 @@ export class Race {
 
   private buildResult(outcome: RaceResult['outcome'], totalRecord: boolean): RaceResult {
     const { elapsed, lapTimes, bestLap } = this.state;
-    return { outcome, totalTime: elapsed, lapTimes, bestLap, lapRecord: this.lapRecord, totalRecord };
+    return {
+      outcome,
+      totalTime: elapsed,
+      lapTimes,
+      bestLap,
+      lapRecord: this.lapRecord,
+      totalRecord,
+      position: this.player.position,
+      total: this.racers.length,
+      standings: standingsOf(this.racers, this.track),
+    };
   }
 }

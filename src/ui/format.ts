@@ -9,6 +9,12 @@ export function formatTime(seconds: number | null): string {
   return `${m}'${s}"`;
 }
 
+/** 1 → 1st */
+export function ordinal(n: number): string {
+  const teen = n % 100 > 10 && n % 100 < 14;
+  return `${n}${(!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
+}
+
 /** The checkpoint clock, split so the tenths can be set smaller. Rounds up: 0.0 only appears when time is really out. */
 export function clockParts(seconds: number): { whole: string; tenth: string } {
   const tenths = Math.ceil(Math.max(0, seconds) * 10 - 1e-6);

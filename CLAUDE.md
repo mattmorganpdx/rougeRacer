@@ -11,7 +11,7 @@ Browser arcade drift racer. Read `docs/GDD.md` (design) and `docs/ROADMAP.md` (m
 ## Rules
 
 - All content is original. Never use names, characters, track layouts, music or art from existing games or shows.
-- `src/track`, `src/car`, `src/race` are pure simulation: no Three.js, no DOM, no `window`. They are unit-tested in Node.
+- `src/track`, `src/car`, `src/race`, `src/ai` are pure simulation: no Three.js, no DOM, no `window`. They are unit-tested in Node.
 - `src/render`, `src/ui`, `src/audio`, `src/mc` read sim state and subscribe to `GameEvents` (`src/core/events.ts`). They never mutate sim state.
 - Cross-module contracts live in each module's `types.ts` and in `src/core/events.ts`. Changing one is allowed when the issue needs it, but call it out in the PR description — other work depends on them.
 - Coordinates: Y up, heading θ means forward = (sin θ, 0, cos θ), positive steer turns right (θ decreases). Units are metres and seconds.

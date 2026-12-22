@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, PAD } from '../core/bindings';
 import type { RaceResult } from '../race/race';
 import { CAPS } from './dom';
-import { clockParts, formatTime, NO_TIME, speedKmh } from './format';
+import { clockParts, formatTime, NO_TIME, ordinal, speedKmh } from './format';
 import { glamMode, resultsView } from './view';
 
 describe('formatTime', () => {
@@ -11,6 +11,12 @@ describe('formatTime', () => {
     expect(formatTime(65.432)).toBe(`1'05.43"`);
     expect(formatTime(59.999)).toBe(`1'00.00"`);
     expect(formatTime(null)).toBe(NO_TIME);
+  });
+});
+
+describe('ordinal', () => {
+  it('gets the suffix right', () => {
+    expect([1, 2, 3, 4, 9, 11, 12, 13, 21].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '9th', '11th', '12th', '13th', '21st']);
   });
 });
 
@@ -46,12 +52,20 @@ describe('resultsView', () => {
     bestLap: 62,
     lapRecord: true,
     totalRecord: true,
+    position: 3,
+    total: 9,
+    standings: [],
   };
 
   it('marks the best lap and prefers the race record callout', () => {
     const view = resultsView(finish, 3);
     expect(view.laps.map((l) => l.best)).toEqual([false, true, false]);
     expect(view.callout).toBe('NEW RECORD!');
+  });
+
+  it('shows the place, except after a solo race', () => {
+    expect(resultsView(finish, 3).place).toBe('3rd / 9');
+    expect(resultsView({ ...finish, position: 1, total: 1 }, 3).place).toBeNull();
   });
 
   it('calls out a lap record on its own', () => {
@@ -61,7 +75,7 @@ describe('resultsView', () => {
 
   it('leaves laps not completed blank on a time-up', () => {
     const view = resultsView(
-      { outcome: 'timeUp', totalTime: 90, lapTimes: [70], bestLap: 70, lapRecord: false, totalRecord: false },
+      { ...finish, outcome: 'timeUp', totalTime: 90, lapTimes: [70], bestLap: 70, lapRecord: false, totalRecord: false },
       3,
     );
     expect(view.headline).toBe("THAT'S A WRAP!");
@@ -74,7 +88,7 @@ describe('resultsView', () => {
 
   it('marks no best lap when none was completed', () => {
     const view = resultsView(
-      { outcome: 'timeUp', totalTime: 35, lapTimes: [], bestLap: null, lapRecord: false, totalRecord: false },
+      { ...finish, outcome: 'timeUp', totalTime: 35, lapTimes: [], bestLap: null, lapRecord: false, totalRecord: false },
       3,
     );
     expect(view.laps.some((l) => l.best)).toBe(false);

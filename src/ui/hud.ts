@@ -3,12 +3,12 @@ import type { GameView } from '../core/game';
 import { LOW_TIME } from '../race/race';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
 import { clockParts, formatTime, speedKmh } from './format';
-import { type GlamMode, glamMode } from './view';
+import { type GlamMode, glamMode, placeText } from './view';
 
 const GLAM_LABEL: Record<GlamMode, string> = { charging: 'GLAM', ready: 'SHOWTIME', showtime: 'SHOWTIME!' };
 
 /**
- * The race overlay. Laps top-left, clock top-centre, speed top-right and the Glam Meter bottom-centre:
+ * The race overlay. Laps and place top-left, clock top-centre, speed top-right and the Glam Meter bottom-centre:
  * the bottom corners belong to the MC cards.
  */
 export class Hud {
@@ -16,6 +16,9 @@ export class Hud {
   private lap: Readout;
   private lapTime: Readout;
   private best: Readout;
+
+  private placePlate: HTMLElement;
+  private place: Readout;
 
   private clock: HTMLElement;
   private clockWhole: Readout;
@@ -57,6 +60,9 @@ export class Hud {
     el('rr-label', bestRow, 'BEST');
     this.best = new Readout('rr-time', bestRow);
 
+    this.placePlate = el('rr-plate rr-place', hud);
+    this.place = new Readout('rr-place-value', this.placePlate);
+
     this.clock = el('rr-clock', hud);
     const face = el('rr-clock-face', this.clock);
     this.clockWhole = new Readout('rr-clock-whole', face);
@@ -96,6 +102,10 @@ export class Hud {
     this.lapPlate.classList.toggle('rr-final', race.lap === race.laps);
     this.lapTime.set(formatTime(race.lapTime));
     this.best.set(formatTime(game.records.bestLap));
+
+    const place = placeText(game.player.position, game.racers.length);
+    this.place.set(place ?? '');
+    this.placePlate.hidden = place === null;
 
     const { whole, tenth } = clockParts(race.clock);
     this.clockWhole.set(whole);

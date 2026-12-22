@@ -136,6 +136,10 @@
 .rr-lap-count { font-size: 1.9em; line-height: 1; text-shadow: 0.09em 0.09em 0 var(--ink), 0.14em 0.14em 0 var(--pink); }
 .rr-final .rr-lap-count { color: var(--yellow); }
 
+.rr-place { position: absolute; top: 7em; left: 1.4em; padding: 0.3em 0.8em 0.35em; }
+.rr-place-value { font-size: 1.5em; line-height: 1; white-space: nowrap; text-shadow: 0.09em 0.09em 0 var(--ink); }
+.rr-place[hidden], .rr-row[hidden] { display: none; }
+
 .rr-speed { position: absolute; top: 1em; right: 1.4em; display: flex; align-items: baseline; justify-content: flex-end; gap: 0.4em; width: 10.5em; padding: 0.3em 0.8em 0.35em; border-color: var(--pink); }
 .rr-speed-value { font-size: 2.9em; line-height: 1; text-shadow: 0.06em 0.06em 0 var(--ink), 0.1em 0.1em 0 var(--pink); }
 .rr-boost .rr-speed-value { color: var(--yellow); }

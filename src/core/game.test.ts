@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CarInput, CarState } from '../car/types';
 import { comet } from '../car/specs';
+import { GRID_OFFSET } from '../race/racers';
+import { RIVALS } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
-import { EventBus } from './events';
-import { Game, GRID_OFFSET } from './game';
+import { EventBus, type GameEvents } from './events';
+import { Game } from './game';
 
 const DT = 1 / 60;
 const track = buildTrack(neonBoardwalk);
@@ -43,6 +45,162 @@ function setup() {
 }
 
 const START = ['title>countdown', 'count 3', 'count 2', 'count 1', 'count 0', 'countdown>racing', 'raceStart'];
+
+describe('Game with rivals', () => {
+  /** Rivals sit on the grid unless a test moves them; the player covers a lap in 20 s at full throttle. */
+  function setupField() {
+    const bus = new EventBus();
+    const events: [keyof GameEvents, unknown][] = [];
+    for (const type of ['position', 'contact', 'racerFinish', 'lap', 'raceFinish', 'timeUp', 'driftStart'] as const) {
+      bus.on(type, (e) => events.push([type, e]));
+    }
+    const buses: (EventBus | undefined)[] = [];
+    const game: Game = new Game({
+      track,
+      spec: comet,
+      rivals: RIVALS.slice(0, 3),
+      bus,
+      step: (car, input, _spec, _track, _dt, b) => {
+        buses.push(b);
+        if (car === game.car) fakeStep(car, input);
+      },
+    });
+    const run = (seconds: number, input = idle) => {
+      for (let i = 0; i < Math.round(seconds / DT); i++) game.update(DT, input);
+    };
+    const start = () => {
+      game.start();
+      while (game.phase === 'countdown') run(DT);
+    };
+    const of = <K extends keyof GameEvents>(type: K) => events.filter(([t]) => t === type).map(([, e]) => e as GameEvents[K]);
+    return { game, events, buses, run, start, of };
+  }
+
+  it('starts the player last, with everyone held until GO', () => {
+    const { game, buses, run } = setupField();
+    expect(game.racers.map((r) => r.position)).toEqual([4, 1, 2, 3]);
+    expect(game.player).toBe(game.racers[0]);
+    expect(game.car).toBe(game.player.car);
+    game.start();
+    run(2.9, go);
+    expect(buses).toHaveLength(0);
+  });
+
+  it('steps rivals without the bus', () => {
+    const { buses, run, start } = setupField();
+    start();
+    run(DT);
+    expect(buses.map((b) => b !== undefined)).toEqual([true, false, false, false]);
+  });
+
+  it('announces a pass once it has held, naming the car if there was only one', () => {
+    const { game, run, start, of } = setupField();
+    start();
+    const { car } = game;
+    car.progress = game.racers[3].car.progress + 1;
+    run(0.1);
+    expect(game.player.position).toBe(3);
+    expect(of('position')).toEqual([]);
+    run(0.3);
+    expect(of('position')).toEqual([{ position: 3, previous: 4, total: 4, rival: RIVALS[2].id }]);
+
+    car.progress = 100;
+    run(0.4);
+    expect(of('position').at(-1)).toEqual({ position: 1, previous: 3, total: 4, rival: null });
+
+    game.racers[1].car.progress = 200;
+    run(0.4);
+    expect(of('position').at(-1)).toEqual({ position: 2, previous: 1, total: 4, rival: RIVALS[0].id });
+  });
+
+  it('says nothing about a place that is lost and won back at once', () => {
+    const { game, run, start, of } = setupField();
+    start();
+    const rival = game.racers[3].car.progress;
+    for (let i = 0; i < 20; i++) {
+      game.car.progress = rival + (i % 2 ? -1 : 1);
+      run(0.1);
+    }
+    expect(of('position')).toEqual([]);
+  });
+
+  it('announces a hit once, player first, and not again while the cars lean on each other', () => {
+    const { game, run, start, of } = setupField();
+    start();
+    const { car } = game.racers[2];
+    const ram = () => Object.assign(game.car, { x: car.x + 1, z: car.z - 1, s: car.s, vx: car.vx - 10, vz: car.vz });
+    ram();
+    run(DT);
+    expect(of('contact')).toHaveLength(1);
+    expect(of('contact')[0]).toMatchObject({ a: 'glim', b: RIVALS[1].id });
+    expect(of('contact')[0].speed).toBeGreaterThan(1.5);
+    ram();
+    run(DT);
+    expect(of('contact')).toHaveLength(1);
+    run(0.6);
+    ram();
+    run(DT);
+    expect(of('contact')).toHaveLength(2);
+  });
+
+  it('ends on the player\'s finish, classifies everyone, and lets the rest race on unannounced', () => {
+    const { game, events, run, start, of } = setupField();
+    start();
+    const [, winner, second, third] = game.racers;
+    const flag = 3 * track.length;
+    winner.car.progress = flag + 1;
+    second.car.progress = flag - 500;
+    run(DT);
+    expect(of('racerFinish')).toEqual([{ id: winner.id, position: 1, time: DT }]);
+    expect(game.phase).toBe('racing');
+
+    // In two goes, so that the laps before the last are out of the way.
+    game.car.progress = flag - 0.01;
+    run(DT);
+    run(DT, go);
+    expect(game.phase).toBe('results');
+    expect(events.slice(-4).map(([type]) => type)).toEqual(['racerFinish', 'lap', 'position', 'raceFinish']);
+    expect(of('raceFinish')[0]).toMatchObject({ position: 2, total: 4 });
+    expect(game.lastResult).toMatchObject({ outcome: 'finish', position: 2, total: 4 });
+    expect(game.lastResult?.standings.map((s) => s.id)).toEqual([winner.id, 'glim', second.id, third.id]);
+    expect(game.lastResult?.standings[1].finishTime).toBe(game.lastResult?.totalTime);
+
+    const count = events.length;
+    second.car.progress = flag + 1;
+    run(1);
+    expect(second).toMatchObject({ finished: true, position: 3 });
+    expect(second.finishTime).toBeGreaterThan(game.player.finishTime!);
+    expect(events).toHaveLength(count);
+    expect(game.lastResult?.standings[2].finishTime).toBeNull();
+  });
+
+  it('classifies the player by progress when time runs out, and never flags them after that', () => {
+    const { game, run, start } = setupField();
+    start();
+    game.racers[1].car.progress = 3 * track.length + 1;
+    game.car.progress = 3 * track.length - 0.5;
+    run(DT);
+    game.race.clock = 0;
+    run(DT);
+    expect(game.lastResult).toMatchObject({ outcome: 'timeUp', position: 2, total: 4 });
+    game.car.progress += 1;
+    run(1);
+    expect(game.player).toMatchObject({ finished: false, finishTime: null, position: 2 });
+  });
+
+  it('puts everyone back on a new grid for a retry', () => {
+    const { game, run, start } = setupField();
+    start();
+    const before = game.racers;
+    game.racers[1].car.progress = 3 * track.length + 1;
+    run(1);
+    game.togglePause();
+    game.start();
+    expect(game.racers).not.toBe(before);
+    expect(game.racers.map((r) => r.position)).toEqual([4, 1, 2, 3]);
+    expect(game.racers.some((r) => r.finished)).toBe(false);
+  });
+});
 
 describe('Game', () => {
   it('walks title → countdown → racing → results → title', () => {
