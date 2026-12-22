@@ -134,6 +134,20 @@
 @keyframes mc-sweep { from { background-position: 0 100%, 0 0; } to { background-position: 0 0, 0 0; } }
 @keyframes mc-shimmer { 0% { opacity: 1; } 46% { opacity: 0.86; } 50% { opacity: 1; } 81% { opacity: 0.92; } 84% { opacity: 1; } }
 
+/* Small windows: three lines at most, so the results keep clear of the cards. */
+@media (max-width: 720px) {
+  .mc-panel { font-size: 12px; }
+}
+
+/* Too narrow for two cards of the usual width, so they split it. */
+@media (max-width: 530px) {
+  .mc-card { width: calc(50vw - 12px); }
+  .mc-rex { left: 8px; }
+  .mc-synthia { right: 8px; }
+  .mc-face { width: 46px; border-width: 2px; }
+  .mc-panel { min-height: 46px; padding: 0.85em 0.5em 0.4em; border-width: 2px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mc-stage *, .mc-stage *::before, .mc-stage *::after { animation: none !important; transition: none !important; }
 }

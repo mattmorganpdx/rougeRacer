@@ -65,7 +65,10 @@ export class GameAudio {
       if (record) this.sting('record');
     });
     bus.on('gridReset', () => this.places.reset());
-    bus.on('position', (change) => this.places.moved(change));
+    bus.on('position', (change) => {
+      // One from before the browser allowed sound would play the moment it did.
+      if (this.listening) this.places.moved(change);
+    });
     bus.on('contact', (contact) => {
       const hit = this.listening && contactHit(contact, this.racers);
       if (!hit) return;

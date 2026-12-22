@@ -90,6 +90,24 @@ describe('rivals alone on Neon Boardwalk', () => {
   });
 });
 
+describe('the rubber band on a straight', () => {
+  it('holds a rival back without slowing them', () => {
+    const [player, self] = createRacers(track, GLIM, RIVALS.slice(0, 1));
+    put(player, 1000, 0);
+    put(self, track.length - 80, 0, 0, 54);
+    const alone = structuredClone(self.car);
+    const [driver, free] = [createDriver(self.driver.ai, self.spec, track), createDriver(self.driver.ai, self.spec, track)];
+    for (let i = 0; i < 90; i++) {
+      const before = self.car.speed;
+      stepCar(self.car, driver.update({ self, racers: [player, self], dt: DT }), self.spec, track, DT);
+      expect(self.car.speed).toBeGreaterThan(before - 0.02);
+      const solo = { ...self, car: alone };
+      stepCar(alone, free.update({ self: solo, racers: [solo], dt: DT }), self.spec, track, DT);
+    }
+    expect(alone.speed).toBeGreaterThan(self.car.speed + 1);
+  });
+});
+
 describe('recovery', () => {
   const away = (other: Racer) => put(other, 1500, 0);
 

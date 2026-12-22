@@ -5,7 +5,7 @@ import type { CameraPose } from './chase-camera';
 /** Seconds, less than the countdown's three so that the player has settled in by GO. */
 export const PAN_TIME = 2.4;
 /** Where the pan starts: metres ahead of the player, metres in from the right-hand wall, metres up. */
-const START = { ahead: 33, inset: 1.3, height: 1.5 };
+const START = { ahead: 30, inset: 1.3, height: 1.5 };
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 

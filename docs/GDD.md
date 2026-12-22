@@ -105,7 +105,17 @@ understatement. Rex is the hype; SYNTHIA is the data.
   four Lumigrams. They line up in staggered pairs behind the start line and the
   player starts last.
 - **The clock is the player's alone.** Rivals have none: they race the full
-  distance and are ranked by finish time, then by progress.
+  distance and are ranked by finish time, then by progress. It is set so that a
+  first-timer who keeps hitting walls usually sees the flag with a few seconds
+  left; for a good player the race is against the field.
+- **Nobody runs away, and nobody is seen waiting.** Each rival has a place on the
+  road they like to be, ahead of the player or behind. Ahead of it they take up
+  to 17% off their pace, behind it they add up to 10%, and it wanders from lap to
+  lap so that no two finishes are alike. On a straight that only ever
+  stops a rival gaining speed; it never slows them.
+- What that should come to: a good player reaches the podium nearly every time
+  and wins about half; one who never drifts finishes 4th to 6th; a first-timer
+  passes somebody.
 - The race ends when the player takes the flag or runs out of time, and their
   place is part of the result. On a time-up they are classified by progress.
 - Rivals who have finished lift off and roll round slowly; the rest race on
@@ -127,7 +137,8 @@ Arcade, not sim. Automatic gearbox in MLP.
 - **Walls**: scrub speed and bounce you back; no spin-outs, no damage. The
   punishment is lost time, never lost control.
 - **Other cars**: contact pushes cars apart and trades some speed, heavier cars
-  giving way less. It never turns a car or ends a drift by itself.
+  giving way less. It never turns a car or ends a drift by itself, and no car can
+  hold another against a wall. The game knows who ran into whom, and so do the MCs.
 - **Off-line penalty**: none in MLP (track is walled).
 
 ### 3.3 Glam Meter & Showtime

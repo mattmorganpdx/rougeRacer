@@ -26,7 +26,7 @@ Goal: the experience in GDD §7. Each item is one issue, owned by one module.
 | CI & deploy | infra | GitHub Actions: typecheck, test, build; static deploy |
 | MLP playtest pass | all | Integration tuning: handling numbers, clock balance, camera, bug sweep |
 
-## M2 — Rivals
+## M2 — Rivals ✅
 
 Eight named rivals to race: the Misfires and the rest of the Lumigrams, in
 recoloured Comets until M3.
@@ -44,6 +44,7 @@ rest can then go in parallel:
 | Standings & map | `ui/` | Gaps, full classification on the results, track map |
 | Call-outs | `mc/` | Rex & SYNTHIA on passes, contact and the finishing order, by name |
 | Rival audio | `audio/` | Engines going by, contact, place gained and lost |
+| M2 playtest pass | all | Field balance, clock, first corner, contact blame, presentation in a pack |
 
 ## M3 — The bands
 

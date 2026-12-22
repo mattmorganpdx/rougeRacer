@@ -12,7 +12,7 @@ export const neonBoardwalk: TrackDef = {
   name: 'Neon Boardwalk',
   laps: 3,
   defaultWidth: WIDTH,
-  // Runs out at an average lap of 71 s. Weighted to the start, so a poor first lap is forgiven more than a poor last one.
+  // Runs out at an average lap of 74.7 s. Weighted to the start, so a poor first lap is forgiven more than a poor last one.
   startTime: 48,
   checkpointBonus: 22,
   // Before the pier, and on the climb out of the hairpin
