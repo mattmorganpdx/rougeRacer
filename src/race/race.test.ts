@@ -5,7 +5,9 @@ import type { TrackDef } from '../track/types';
 import { Race } from './race';
 import { createRacers } from './racers';
 import { type KeyValueStore, RecordBook } from './records';
-import { GLIM } from './roster';
+import { findDriver } from './roster';
+
+const GLIM = findDriver('glim')!;
 
 const def: TrackDef = {
   id: 'test-oval',
@@ -156,7 +158,7 @@ describe('Race times and records', () => {
     const faster = setup(new RecordBook(track, store));
     faster.finish(7);
     expect(faster.last.raceFinish?.record).toBe(true);
-    expect(new RecordBook(track, store).current).toEqual({ bestLap: 7, bestTotal: 21 });
+    expect(new RecordBook(track, store).current).toEqual({ bestLap: 7, bestTotal: 21, bestLapDriver: 'glim', bestTotalDriver: 'glim' });
   });
 
   it('keeps a lap record from a race that later times out', () => {
@@ -165,20 +167,20 @@ describe('Race times and records', () => {
     at(1.001, 9);
     at(1.1, 999);
     expect(race.result).toMatchObject({ outcome: 'timeUp', bestLap: 9, lapRecord: true, totalRecord: false });
-    expect(records.current).toEqual({ bestLap: 9, bestTotal: null });
+    expect(records.current).toMatchObject({ bestLap: 9, bestTotal: null });
   });
 });
 
 describe('RecordBook', () => {
   it('ignores corrupt data and times from another layout', () => {
     const store = memoryStore();
-    new RecordBook(track, store).submitLap(9);
+    new RecordBook(track, store).submitLap(9, 'kit');
     const [key] = store.data.keys();
     const shorter = buildTrack({ ...def, nodes: def.nodes.map((n) => ({ ...n, z: n.z / 2 })) });
     expect(new RecordBook(shorter, store).current.bestLap).toBeNull();
     for (const junk of ['{', 'null', '7', store.data.get(key)!.replace(':9', ':"9"')]) {
       store.data.set(key, junk);
-      expect(new RecordBook(track, store).current).toEqual({ bestLap: null, bestTotal: null });
+      expect(new RecordBook(track, store).current).toMatchObject({ bestLap: null, bestTotal: null, bestLapDriver: null });
     }
   });
 
@@ -187,8 +189,8 @@ describe('RecordBook', () => {
       throw new Error('blocked');
     };
     const book = new RecordBook(track, { getItem: blocked, setItem: blocked });
-    expect(book.submitLap(9)).toBe(true);
-    expect(book.submitLap(10)).toBe(false);
+    expect(book.submitLap(9, 'kit')).toBe(true);
+    expect(book.submitLap(10, 'rev')).toBe(false);
     expect(book.current.bestLap).toBe(9);
   });
 });

@@ -17,6 +17,7 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
 await page.goto(`${server.resolvedUrls.local[0]}src/audio/rig.ts`);
 
+const engines = await page.evaluate(async () => (await import('/src/race/roster.ts')).ROSTER.map((d) => `engine ${d.id}`));
 const stingers = await page.evaluate(async () => Object.keys((await import('/src/audio/stingers.ts')).STINGERS));
 
 /** A race with a rival going by, one source at a time and then together: `pass:<source>`. */
@@ -30,7 +31,9 @@ const render = (name, raw = false) =>
     const { AudioRig } = await import('/src/audio/rig.ts');
     const { mixFor } = await import('/src/audio/mix.ts');
     const { contactHit } = await import('/src/audio/contact-hit.ts');
-    const { RIVALS } = await import('/src/race/roster.ts');
+    const { ROSTER, rivalsOf } = await import('/src/race/roster.ts');
+    const { engineStyle } = await import('/src/audio/car-tone.ts');
+    const RIVALS = rivalsOf('glim');
     const solo = { music: 0, cutoff: 18000, car: 0, chorus: 0, rivals: 0, shimmer: 0, contact: 0 };
     const racing = mixFor('racing', false, false);
     const showtime = mixFor('racing', false, true);
@@ -104,7 +107,8 @@ const render = (name, raw = false) =>
       'music-chorus': { seconds: 63, music: true, mix: { ...showtime, car: 0 } },
       tunnel: { seconds: 12, music: true, mix: { ...mixFor('racing', true, false), car: 0 } },
       title: { seconds: 12, music: true, mix: mixFor('title', false, false) },
-      engine: { seconds: 14, mix: { ...solo, car: 1 }, car: launch, throttle: (t) => (t < 11 ? 1 : 0) },
+      // The same launch in each of the nine cars.
+      ...Object.fromEntries(ROSTER.map(({ id, spec }) => [`engine ${id}`, { seconds: 14, mix: { ...solo, car: 1 }, car: launch, throttle: (t) => (t < 11 ? 1 : 0), spec }])),
       drift: { seconds: 6, mix: { ...solo, car: 1 }, car: drift, throttle: () => 1 },
       wall: { seconds: 1, mix: solo, at0: (rig) => rig.wallHit(0.05, 15) },
       everything: {
@@ -135,7 +139,7 @@ const render = (name, raw = false) =>
     if (sc.music) rig.startMusic(0.05);
     const tick = (t) => {
       rig.pump(t);
-      if (sc.car) rig.updateCar(t, sc.car(t), sc.throttle(t));
+      if (sc.car) rig.updateCar(t, sc.car(t), sc.throttle(t), engineStyle(sc.spec ?? ROSTER[0].spec));
       if (sc.pack) rig.updateRivals(t, sc.car(t), sc.pack(t));
       while (sc.events?.[0]?.time <= t) sc.events.shift().play(rig, t);
     };
@@ -204,7 +208,7 @@ function wav(pcm) {
 }
 
 if (wavDir) mkdirSync(wavDir, { recursive: true });
-const continuous = ['music', 'music-chorus', 'tunnel', 'title', 'engine', 'drift', 'everything'];
+const continuous = ['music', 'music-chorus', 'tunnel', 'title', ...engines, 'drift', 'everything'];
 const problems = [];
 const measured = {};
 for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...PASS]) {

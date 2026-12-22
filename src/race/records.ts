@@ -11,13 +11,18 @@ export interface TrackRecords {
   bestLap: number | null;
   /** Seconds for the full race distance; null until a race has been finished. */
   bestTotal: number | null;
+  /** Ids of the drivers who set them; null without a time, or if it is from before this was noted. */
+  bestLapDriver: string | null;
+  bestTotalDriver: string | null;
 }
+
+const NONE: TrackRecords = { bestLap: null, bestTotal: null, bestLapDriver: null, bestTotalDriver: null };
 
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 /** All-time bests for one track. Keeps working in memory if the store is missing, full or blocked. */
 export class RecordBook {
-  private best: TrackRecords = { bestLap: null, bestTotal: null };
+  private best = NONE;
   private key: string;
   /** Times set on an older layout of the same track are not comparable, so they are dropped on load. */
   private layout: string;
@@ -36,19 +41,19 @@ export class RecordBook {
   }
 
   /** Returns true, and saves, if this beats the best lap. */
-  submitLap(time: number): boolean {
-    return this.submit('bestLap', time);
+  submitLap(time: number, driver: string): boolean {
+    return this.submit('bestLap', time, driver);
   }
 
   /** Returns true, and saves, if this beats the best race total. */
-  submitTotal(time: number): boolean {
-    return this.submit('bestTotal', time);
+  submitTotal(time: number, driver: string): boolean {
+    return this.submit('bestTotal', time, driver);
   }
 
-  private submit(field: keyof TrackRecords, time: number): boolean {
+  private submit(field: 'bestLap' | 'bestTotal', time: number, driver: string): boolean {
     const old = this.best[field];
     if (old !== null && time >= old) return false;
-    this.best = { ...this.best, [field]: time };
+    this.best = { ...this.best, [field]: time, [`${field}Driver`]: driver };
     try {
       this.store?.setItem(this.key, JSON.stringify({ layout: this.layout, ...this.best }));
     } catch {
@@ -61,9 +66,14 @@ export class RecordBook {
     try {
       const saved = JSON.parse(this.store?.getItem(this.key) ?? 'null');
       if (saved?.layout !== this.layout) return;
+      const bestLap = isTime(saved.bestLap) ? saved.bestLap : null;
+      const bestTotal = isTime(saved.bestTotal) ? saved.bestTotal : null;
+      const setBy = (time: number | null, driver: unknown) => (time !== null && typeof driver === 'string' ? driver : null);
       this.best = {
-        bestLap: isTime(saved.bestLap) ? saved.bestLap : null,
-        bestTotal: isTime(saved.bestTotal) ? saved.bestTotal : null,
+        bestLap,
+        bestTotal,
+        bestLapDriver: setBy(bestLap, saved.bestLapDriver),
+        bestTotalDriver: setBy(bestTotal, saved.bestTotalDriver),
       };
     } catch {
       // Unreadable or corrupt: start fresh.

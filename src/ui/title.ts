@@ -14,6 +14,8 @@ const CONTROLS: [caps: Caps, label: string][] = [
 export class TitleScreen {
   private bestLap: Readout;
   private bestTotal: Readout;
+  private lapDriver: Readout;
+  private totalDriver: Readout;
 
   constructor(root: HTMLElement, { track, racers }: GameView, onStart: () => void) {
     const screen = el('rr-screen rr-title', root);
@@ -39,14 +41,19 @@ export class TitleScreen {
     el('rr-title-format', card, `${racers.length > 1 ? `${racers.length} CARS · ` : ''}${laps} LAPS`);
     const lapRow = el('rr-row', card);
     el('rr-label', lapRow, 'BEST LAP');
+    this.lapDriver = new Readout('rr-label rr-record-driver', lapRow);
     this.bestLap = new Readout('rr-time', lapRow);
     const totalRow = el('rr-row', card);
     el('rr-label', totalRow, 'BEST RACE');
+    this.totalDriver = new Readout('rr-label rr-record-driver', totalRow);
     this.bestTotal = new Readout('rr-time', totalRow);
   }
 
-  update(game: GameView): void {
-    this.bestLap.set(formatTime(game.records.bestLap));
-    this.bestTotal.set(formatTime(game.records.bestTotal));
+  update({ records, roster }: GameView): void {
+    const nameOf = (id: string | null) => roster.find((d) => d.id === id)?.name.toUpperCase() ?? '';
+    this.bestLap.set(formatTime(records.bestLap));
+    this.lapDriver.set(nameOf(records.bestLapDriver));
+    this.bestTotal.set(formatTime(records.bestTotal));
+    this.totalDriver.set(nameOf(records.bestTotalDriver));
   }
 }

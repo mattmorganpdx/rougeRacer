@@ -1,4 +1,5 @@
-export type GamePhase = 'title' | 'countdown' | 'racing' | 'paused' | 'results';
+/** `select` is the driver select screen, with the field parked on the grid behind it. */
+export type GamePhase = 'title' | 'select' | 'countdown' | 'racing' | 'paused' | 'results';
 
 /**
  * Everything the simulation announces. Presentation modules subscribe; they never mutate sim state.
@@ -11,10 +12,17 @@ export interface GameEvents {
    */
   phase: { phase: GamePhase; previous: GamePhase };
   /**
-   * New cars and a new race have replaced the old ones: on start, retry and quit, just before the `phase` they lead to.
-   * Drop anything left over from the race before. An unfinished drift or Showtime has already been ended.
+   * New cars and a new race have replaced the old ones: on start, retry, quit and going back to select, just before the
+   * `phase` they lead to, and on every change of driver. Drop anything left over from the race before. An unfinished
+   * drift or Showtime has already been ended. `player` is the id of the player's driver, who may be somebody else than
+   * last time; the rest of the roster are the rivals.
    */
-  gridReset: Record<string, never>;
+  gridReset: { player: string };
+  /**
+   * The highlight on the select screen has moved to this driver, who is now the player: `GameView` and `gridReset` have
+   * already caught up. The driver remembered from the last visit is not announced; read `GameView.driver`.
+   */
+  driverSelected: { id: string };
   /** n = 3, 2, 1, then 0 for GO. */
   countdown: { n: number };
   raceStart: Record<string, never>;

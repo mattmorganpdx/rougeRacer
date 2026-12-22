@@ -22,7 +22,7 @@ describe('mixFor', () => {
     expect(mixFor('racing', false, false)).toMatchObject({ rivals: 1, shimmer: 1, contact: 1 });
     expect(mixFor('countdown', false, false).rivals).toBeGreaterThan(0);
     expect(mixFor('results', false, false).rivals).toBeLessThan(mixFor('results', false, false).car);
-    for (const phase of ['title', 'paused'] as const) {
+    for (const phase of ['title', 'select', 'paused'] as const) {
       expect(mixFor(phase, false, false)).toMatchObject({ rivals: 0, shimmer: 0, contact: 0 });
     }
   });

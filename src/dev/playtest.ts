@@ -3,7 +3,6 @@ import { EventBus, type GameEvents } from '../core/events';
 import { Game } from '../core/game';
 import { Input } from '../core/input';
 import { STEP } from '../core/loop';
-import type { CarSpec } from '../car/types';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
 import { Bot, type BotKeys, type BotProfile } from './bot';
@@ -59,16 +58,16 @@ export const packKeys = (keys: Readonly<BotKeys>): number => KEYS.reduce((bits, 
 const GIVE_UP = 600;
 
 /**
- * One whole race through the real `Game` and `Input`, with the bot pressing keys. A profile that never drifts gets a
+ * One whole race through the real `Game` and `Input`, with the bot as `driver` pressing keys. A profile that never drifts gets a
  * car that cannot: otherwise braking into a corner would start one anyway. Solo unless given `rivals`, whom the bot
  * does not look out for.
  */
-export function playtest(track: Track, car: CarSpec, profile: BotProfile, rivals: readonly DriverDef[] = []): PlaytestReport {
-  const spec = profile.driftChance > 0 ? car : { ...car, driftMinSpeed: Infinity };
+export function playtest(track: Track, driver: DriverDef, profile: BotProfile, rivals: readonly DriverDef[] = []): PlaytestReport {
+  const spec = profile.driftChance > 0 ? driver.spec : { ...driver.spec, driftMinSpeed: Infinity };
   const bus = new EventBus();
   const target = new EventTarget();
   const input = new Input({ target, pads: () => [] });
-  const game = new Game({ track, spec, rivals, bus });
+  const game = new Game({ track, roster: [{ ...driver, spec }, ...rivals], pick: driver.id, bus });
   const bot = new Bot(track, spec, profile);
 
   const events: PlaytestReport['events'] = [];

@@ -1,9 +1,9 @@
-import { DRIFT_STEER, PEDAL_ON } from '../car/physics';
+import { DRIFT_STEER, gripYaw, PEDAL_ON } from '../car/physics';
 import type { CarInput, CarSpec, CarState } from '../car/types';
 import type { Track } from '../track/types';
 import { type RacingLine, racingLine } from './line';
 import { bandScale } from './pace';
-import { type DriftZone, driftZones, flyingLap, gripYaw, speedLimits } from './speed';
+import { type DriftZone, driftZones, flyingLap, speedLimits } from './speed';
 import { Traffic, type TrafficPlan } from './traffic';
 import type { AiProfile, CreateDriver, Driver, DriverContext } from './types';
 

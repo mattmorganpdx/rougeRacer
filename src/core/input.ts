@@ -1,5 +1,5 @@
 import type { CarInput } from '../car/types';
-import { type Action, type Bindings, DEFAULT_BINDINGS, type MenuAction, type PadAxis, type PadButton } from './bindings';
+import { type Action, type Bindings, DEFAULT_BINDINGS, type PadAxis, type PadButton, type PressAction } from './bindings';
 import { rampSteer, stickCurve, triggerCurve } from './input-curves';
 
 /** The part of the browser's `Gamepad` that is read. */
@@ -8,8 +8,8 @@ export type Pad = Pick<Gamepad, 'mapping' | 'axes'> & { readonly buttons: readon
 export interface InputFrame {
   /** Held controls, for the physics. */
   car: CarInput;
-  /** Menu actions pressed since the previous read. */
-  pressed: Readonly<Record<MenuAction, boolean>>;
+  /** Pressed since the previous read. `left` and `right` fire once per push however long they are held, and steer as well. */
+  pressed: Readonly<Record<PressAction, boolean>>;
 }
 
 export type InputDevice = 'keyboard' | 'pad';
@@ -31,6 +31,10 @@ function browserPads(): readonly (Pad | null)[] {
   }
 }
 
+/** Stick deflection that counts as a press, and the less it has to fall to before it can be another. */
+const STICK_PRESS = 0.5;
+const STICK_RELEASE = 0.25;
+
 const ACTIONS = Object.keys(DEFAULT_BINDINGS) as Action[];
 
 const isButton = (control: PadAxis | PadButton): control is PadButton => 'button' in control;
@@ -39,7 +43,7 @@ const isButton = (control: PadAxis | PadButton): control is PadButton => 'button
 export class Input {
   private down = new Set<string>();
   private newKeys = new Set<string>();
-  private padHeld = new Set<MenuAction>();
+  private padHeld = new Set<PressAction>();
   private digitalSteer = 0;
   private lastDevice: InputDevice = 'keyboard';
   private pollPads: () => readonly (Pad | null)[];
@@ -84,6 +88,8 @@ export class Input {
         pause: this.press(pads, 'pause'),
         back: this.press(pads, 'back'),
         retry: this.press(pads, 'retry'),
+        left: this.press(pads, 'left'),
+        right: this.press(pads, 'right'),
       },
     };
     this.newKeys.clear();
@@ -113,13 +119,13 @@ export class Input {
     return stickCurve(Math.max(0, ...values));
   }
 
-  private padDown(pads: Pad[], action: Action): boolean {
-    const deflected = this.axis(pads, action) > 0.5;
+  private padDown(pads: Pad[], action: Action, threshold = STICK_PRESS): boolean {
+    const deflected = this.axis(pads, action) > threshold;
     return deflected || pads.some((pad) => this.bindings[action].pad.some((c) => isButton(c) && pad.buttons[c.button]?.pressed));
   }
 
-  private press(pads: Pad[], action: MenuAction): boolean {
-    const held = this.padDown(pads, action);
+  private press(pads: Pad[], action: PressAction): boolean {
+    const held = this.padDown(pads, action, this.padHeld.has(action) ? STICK_RELEASE : STICK_PRESS);
     const padPress = held && !this.padHeld.has(action);
     if (held) this.padHeld.add(action);
     else this.padHeld.delete(action);

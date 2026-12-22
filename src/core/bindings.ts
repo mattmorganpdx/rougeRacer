@@ -3,6 +3,8 @@ export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime';
 /** Fire once per press. */
 export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry';
 export type Action = DriveAction | MenuAction;
+/** What `InputFrame.pressed` reports: the menu actions, and steering for moving a highlight. */
+export type PressAction = MenuAction | 'left' | 'right';
 
 /** Half of a stick axis, in one direction. */
 export interface PadAxis {

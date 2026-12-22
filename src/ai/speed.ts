@@ -1,3 +1,4 @@
+import { gripYaw } from '../car/physics';
 import type { CarSpec } from '../car/types';
 import type { RacingLine } from './line';
 
@@ -20,14 +21,6 @@ const SLIDE_USE = 0.78;
 /** Fraction of the brakes the plan counts on. */
 const PLANNED_BRAKING = 0.65;
 const CEILING = 100;
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
-/** Radians per second a gripping car can turn at `v`, at full lock. */
-export function gripYaw(spec: CarSpec, v: number): number {
-  const pushing = clamp((v / spec.maxSpeed - 2 / 3) * 3, 0, 1);
-  return (spec.steerRate / (1 + v / spec.steerFalloffSpeed)) * (1 - spec.understeer * pushing);
-}
 
 /** Radians per second a sliding car's path can turn at full throttle. */
 export function slideYaw(spec: CarSpec): number {

@@ -1,7 +1,7 @@
 import type { EventBus, GamePhase } from '../core/events';
 import type { Racer } from '../race/racers';
 import type { Track } from '../track/types';
-import { inferThrottle } from './car-tone';
+import { engineStyle, inferThrottle } from './car-tone';
 import { contactHit } from './contact-hit';
 import { inTunnel, mixFor } from './mix';
 import { PlaceCues } from './place-cues';
@@ -118,7 +118,7 @@ export class GameAudio {
   /** Called once per rendered frame with the whole field, player first (`GameView.racers`). */
   update(racers: readonly Readonly<Racer>[]): void {
     this.racers = racers;
-    const [{ car }, ...rivals] = racers;
+    const [{ car, spec }, ...rivals] = racers;
     if (Math.abs(car.speed) > 2) this.hasMoved = true;
     if (!this.rig) return;
     const now = this.now();
@@ -135,7 +135,7 @@ export class GameAudio {
     this.rig.setMix(now, mixFor(phase, tunnel, car.showtime > 0));
     // Behind the results screen the car is rolling to a stop, whatever the player is still holding.
     const throttle = phase === 'results' ? 0 : (this.throttle ?? this.inferredThrottle);
-    this.rig.updateCar(now, car, throttle);
+    this.rig.updateCar(now, car, throttle, engineStyle(spec));
     this.rig.updateRivals(now, car, rivals);
 
     const cue = phase === 'racing' ? this.places.due(now) : null;
@@ -177,7 +177,7 @@ export class GameAudio {
     this.phase = phase;
     if (phase === 'results') this.places.reset();
     if (phase === 'paused') this.sting('pause');
-    else if (previous === 'title' || previous === 'paused' || previous === 'results') this.sting('confirm');
+    else if (previous !== 'countdown' && previous !== 'racing') this.sting('confirm');
 
     if (phase === 'countdown') this.rig?.stopMusic();
     // A pause during the countdown stays silent; every other phase has music.

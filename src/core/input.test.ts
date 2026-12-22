@@ -235,6 +235,31 @@ describe('menu actions', () => {
   });
 });
 
+describe('moving a highlight', () => {
+  it('counts one press per push of a key or the stick, while still steering', () => {
+    const t = setup();
+    t.down('ArrowRight');
+    const first = t.read();
+    expect(first.pressed).toMatchObject({ right: true, left: false });
+    expect(first.car.steer).toBeGreaterThan(0);
+    expect(t.read().pressed.right).toBe(false);
+    t.up('ArrowRight');
+    t.slots[0] = pad({ x: -1 });
+    expect(t.read().pressed.left).toBe(true);
+    expect(t.read(30).pressed.left).toBe(false);
+  });
+
+  it('does not count a stick wavering round the threshold as several', () => {
+    const t = setup();
+    let presses = 0;
+    for (const x of [0.5, 0.6, 0.7, 0.78, 0.8, 0.75, 0.7, 0.8, 0.74, 0.82]) {
+      t.slots[0] = pad({ x });
+      if (t.read().pressed.right) presses++;
+    }
+    expect(presses).toBe(1);
+  });
+});
+
 describe('last-used device', () => {
   it('follows whichever was pressed last, ignoring a pad that is only plugged in', () => {
     const t = setup();

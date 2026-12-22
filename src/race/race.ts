@@ -167,7 +167,7 @@ export class Race {
     const st = this.state;
     const lapTime = this.player.lapTimes[st.lap - 1];
     const standing = this.records.current.bestLap;
-    const record = this.records.submitLap(lapTime);
+    const record = this.records.submitLap(lapTime, this.player.id);
     const final = st.lap >= st.laps;
     const fastest = this.racers.every((r) => r.bestLap === null || r.bestLap >= lapTime);
     const bestLap = Math.min(st.bestLap ?? Infinity, lapTime);
@@ -179,7 +179,7 @@ export class Race {
 
     if (final) {
       st.clock = Math.max(0, st.clock);
-      const totalRecord = this.records.submitTotal(st.elapsed);
+      const totalRecord = this.records.submitTotal(st.elapsed, this.player.id);
       this.announcePlace();
       this.result = this.buildResult('finish', totalRecord);
       const { position, total } = this.result;

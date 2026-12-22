@@ -1,5 +1,5 @@
 import type { CarState } from '../car/types';
-import { engineTone, nextGear, squealLevel } from './car-tone';
+import { type EngineStyle, engineTone, nextGear, squealLevel } from './car-tone';
 import { noiseBuffer } from './instruments';
 
 const GLIDE = 0.035;
@@ -8,7 +8,7 @@ const GLIDE = 0.035;
 export class CarVoice {
   private gear = 0;
   private showtimeFrom: number | null = null;
-  private oscs: { node: OscillatorNode; ratio: number }[];
+  private oscs: { node: OscillatorNode; level: GainNode; ratio: number }[];
   private engineFilter: BiquadFilterNode;
   private engineGain: GainNode;
   private shiftGain: GainNode;
@@ -26,7 +26,6 @@ export class CarVoice {
 
     this.engineFilter = ctx.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
-    this.engineFilter.Q.value = 2.5;
     this.engineGain = gain(0);
     this.shiftGain = gain(1);
     this.engineFilter.connect(this.engineGain).connect(this.shiftGain).connect(out);
@@ -40,9 +39,10 @@ export class CarVoice {
       const node = ctx.createOscillator();
       node.type = type;
       node.detune.value = detune;
-      node.connect(gain(level)).connect(this.engineFilter);
+      const out = gain(level);
+      node.connect(out).connect(this.engineFilter);
       node.start();
-      return { node, ratio };
+      return { node, level: out, ratio };
     });
 
     const noise = ctx.createBufferSource();
@@ -66,7 +66,7 @@ export class CarVoice {
     this.whine.start();
   }
 
-  update(now: number, car: Readonly<CarState>, throttle: number): void {
+  update(now: number, car: Readonly<CarState>, throttle: number, style: EngineStyle): void {
     const speed = Math.abs(car.speed);
     const gear = nextGear(this.gear, speed);
     if (gear !== this.gear) {
@@ -76,8 +76,13 @@ export class CarVoice {
       this.gear = gear;
     }
     const tone = engineTone(gear, speed, throttle);
-    for (const { node, ratio } of this.oscs) node.frequency.setTargetAtTime(tone.hz * ratio, now, GLIDE);
-    this.engineFilter.frequency.setTargetAtTime(tone.cutoff, now, GLIDE);
+    for (const { node, level, ratio } of this.oscs) {
+      node.frequency.setTargetAtTime(tone.hz * style.pitch * ratio, now, GLIDE);
+      // The octave below comes and goes with the size of the engine.
+      if (ratio < 1) level.gain.setTargetAtTime(0.3 + 0.43 * style.sub, now, GLIDE);
+    }
+    this.engineFilter.Q.setTargetAtTime(1 + style.bite, now, GLIDE);
+    this.engineFilter.frequency.setTargetAtTime(tone.cutoff * style.bright, now, GLIDE);
     this.engineGain.gain.setTargetAtTime(0.2 * tone.level, now, GLIDE);
 
     const squeal = squealLevel(car);

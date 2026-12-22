@@ -1,5 +1,5 @@
 // Plays the built game in headless Chrome, start to finish and in real time (about eight minutes):
-//   title -> race -> results -> retry -> race -> results -> title -> race -> time up -> title
+//   title -> select -> race -> results -> retry -> race -> results -> select -> race as a Misfire -> time up -> title
 // `pnpm e2e [shotDir]`. The driving is recorded by the bots, faster than real time, and replayed step for step, first as key presses and
 // then on a pretend gamepad, so lap times on screen must match the recording. Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
@@ -14,7 +14,7 @@ const vite = await createServer({ server: { port: 0, watch: null, hmr: false }, 
 await vite.listen();
 const { ordinal, formatTime } = await vite.ssrLoadModule('/src/ui/format.ts');
 const { headline } = await vite.ssrLoadModule('/src/ui/view.ts');
-const { RIVALS } = await vite.ssrLoadModule('/src/race/roster.ts');
+const { ROSTER } = await vite.ssrLoadModule('/src/race/roster.ts');
 const { trackDefs } = await vite.ssrLoadModule('/src/track/tracks/index.ts');
 const { buildTrack } = await vite.ssrLoadModule('/src/track/build.ts');
 const track = buildTrack(trackDefs[0]);
@@ -30,10 +30,10 @@ async function record() {
   const page = await browser.newPage();
   await page.goto(vite.resolvedUrls.local[0]);
   const reports = await page.evaluate(async () => {
-    const paths = ['/src/dev/bot.ts', '/src/dev/playtest.ts', '/src/track/tracks/index.ts', '/src/track/build.ts', '/src/car/specs.ts', '/src/race/roster.ts'];
-    const [{ PROFILES }, { playtest }, { trackDefs }, { buildTrack }, { comet }, { RIVALS }] = await Promise.all(paths.map((p) => import(p)));
+    const paths = ['/src/dev/bot.ts', '/src/dev/playtest.ts', '/src/track/tracks/index.ts', '/src/track/build.ts', '/src/race/roster.ts'];
+    const [{ PROFILES }, { playtest }, { trackDefs }, { buildTrack }, { findDriver, rivalsOf }] = await Promise.all(paths.map((p) => import(p)));
     const track = buildTrack(trackDefs[0]);
-    return [PROFILES.clean, PROFILES.sloppy].map((profile) => playtest(track, comet, profile, RIVALS));
+    return [PROFILES.clean, PROFILES.sloppy].map((profile) => playtest(track, findDriver('glim'), profile, rivalsOf('glim')));
   });
   await page.close();
   await vite.close();
@@ -178,20 +178,45 @@ const rest = async (seconds) => {
   await until((n) => window.__e2e.polls >= n, from + seconds * 60);
 };
 const RACE_TIMEOUT = 420;
+const picked = async () => (await text('.rr-picked .rr-cast-name'))[0];
+/** Moves the highlight along the line-up and checks who it lands on. */
+async function choose(driver, press) {
+  const at = ROSTER.findIndex((d) => d.name.toUpperCase() === driver);
+  for (let i = 0; i < ROSTER.length && (await picked()) !== driver; i++) {
+    const before = await picked();
+    await press();
+    await until((name) => document.querySelector('.rr-picked .rr-cast-name').textContent !== name, before, 10);
+    // Two taps on neighbouring steps would be one long press.
+    await rest(0.1);
+  }
+  expect('picked', await picked(), driver);
+  expect('its car', (await text('.rr-stats .rr-stats-name + .rr-label'))[0], ROSTER[at].car.name.toUpperCase());
+  expect('lit pips', await page.evaluate(() => document.querySelectorAll('.rr-stats .rr-lit').length), Object.values(ROSTER[at].car.ratings).reduce((a, b) => a + b));
+}
 
 async function checkResults(label, run) {
-  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: RIVALS.length + 1 }));
+  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: ROSTER.length }));
   expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
   const field = await text('.rr-results .rr-field-row[data-band]');
-  expect(`${label} cars classified`, field.length, RIVALS.length + 1);
+  expect(`${label} cars classified`, field.length, ROSTER.length);
   expect(`${label} player's row`, (await text('.rr-results .rr-me'))[0], (row) => row === field[run.position - 1] && row.startsWith(`${run.position}GLIM`));
-  if (run.position > 1) expect(`${label} place`, (await text('.rr-results .rr-tagline'))[0], (s) => s.includes(`${ordinal(run.position).toUpperCase()} OF ${RIVALS.length + 1}`));
+  if (run.position > 1) expect(`${label} place`, (await text('.rr-results .rr-tagline'))[0], (s) => s.includes(`${ordinal(run.position).toUpperCase()} OF ${ROSTER.length}`));
   const laps = await text('.rr-results .rr-lap-row .rr-time');
   expect(`${label} laps`, laps.join(' '), track.def.laps === run.laps.length ? run.laps.map(formatTime).join(' ') : (s) => run.laps.every((t) => s.includes(formatTime(t))));
 }
 
 console.log('Gamepad only, in a browser that does not count its buttons as permission for sound');
 await drive([], 'pad');
+await tap(0);
+await reach('select');
+await choose('KIT', () => tap(15));
+await choose('CORTINA', () => tap(14));
+await tap(8);
+await reach('title');
+await rest(0.5);
+await tap(0);
+await reach('select');
+expect('pick kept through the title', await picked(), 'CORTINA');
 await tap(0);
 await reach('racing');
 expect('sound', await page.evaluate(() => document.getElementById('ui').dataset.sound), 'locked');
@@ -214,6 +239,11 @@ await shot('02-title-flight');
 
 console.log('\nRace 1: clean, keyboard');
 await drive(clean.keys, 'keyboard');
+await page.keyboard.press('Enter');
+await reach('select');
+expect('first pick', await picked(), 'GLIM');
+await page.waitForTimeout(1500);
+await shot('02-select');
 await page.keyboard.press('Enter');
 await reach('countdown');
 await page.waitForTimeout(1200);
@@ -277,10 +307,13 @@ await rest(1.2);
 await shot('15-results-sloppy');
 await checkResults('race 2', sloppy);
 await tap(0);
-await reach('title');
+await reach('select');
 
-console.log('\nRace 3: nobody at the wheel');
+console.log('\nRace 3: as Moxie, with nobody at the wheel');
 await drive([], 'keyboard');
+await choose('MOXIE', () => page.keyboard.press('ArrowRight'));
+await page.waitForTimeout(1500);
+await shot('16-select-misfire');
 await page.keyboard.press('Enter');
 await reach('racing');
 await page.keyboard.press('Escape');
@@ -291,16 +324,25 @@ await reach('countdown');
 await reach('racing');
 await reach('results', 90);
 await rest(1.2);
-await shot('16-time-up');
+await shot('17-time-up');
 expect('race 3 headline', (await text('.rr-headline'))[0], "THAT'S A WRAP!");
-await page.keyboard.press('Enter');
+expect("race 3 player's row", (await text('.rr-results .rr-me'))[0], (row) => row.startsWith(`${ROSTER.length}MOXIE`));
+await page.keyboard.press('Backspace');
 await reach('title');
 await page.waitForTimeout(500);
 expect('best lap on the title', (await text('.rr-title-best .rr-time'))[0], formatTime(Math.min(...clean.laps, ...sloppy.laps)));
+expect('who set it', (await text('.rr-title-best .rr-record-driver'))[0], 'GLIM');
 expect('back on the title', await phase(), 'title');
 
 console.log('\nCaptions');
 for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
+
+console.log('\nThe next visit');
+await page.reload();
+await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+await page.keyboard.press('Enter');
+await reach('select');
+expect('pick remembered on the next visit', await picked(), 'MOXIE');
 
 await browser.close();
 await server.close();

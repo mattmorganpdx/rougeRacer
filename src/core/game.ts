@@ -2,11 +2,12 @@ import { createDriver } from '../ai/driver';
 import type { Driver } from '../ai/types';
 import { resolveContacts } from '../car/contact';
 import { stepCar } from '../car/physics';
-import type { CarInput, CarSpec, CarState } from '../car/types';
+import type { CarInput, CarState } from '../car/types';
+import { DriverPick } from '../race/pick';
 import { Race, type RaceResult, type RaceState } from '../race/race';
 import { createRacers, type Racer } from '../race/racers';
 import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
-import { type DriverDef, GLIM } from '../race/roster';
+import { type DriverDef, rivalsOf } from '../race/roster';
 import type { Track } from '../track/types';
 import type { EventBus, GamePhase } from './events';
 
@@ -24,13 +25,17 @@ const COOLDOWN_SPEED = 18;
 
 /**
  * Read-only view for presentation modules. Read it afresh every frame:
- * `racers`, `player`, `car` and `race` are new objects after each `start()`.
+ * `racers`, `player`, `car` and `race` are new objects after each `gridReset`.
  */
 export interface GameView {
   readonly phase: GamePhase;
   /** 3, 2, 1 during the countdown, 0 ("GO") for the first second of racing, otherwise null. */
   readonly countdown: number | null;
   readonly track: Track;
+  /** Everyone there is to pick from, in the order to show them. All of them race. */
+  readonly roster: readonly DriverDef[];
+  /** The player's pick. The same as `player.driver`, in every phase. */
+  readonly driver: DriverDef;
   /** The whole field, player first and then in grid order. Only the player in a solo race. */
   readonly racers: readonly Readonly<Racer>[];
   readonly player: Readonly<Racer>;
@@ -45,28 +50,29 @@ export interface GameView {
 
 export interface GameOptions {
   track: Track;
-  /** The player's car. */
-  spec: CarSpec;
-  /** In grid order from pole; the player starts behind them. Default none: a solo race. */
-  rivals?: readonly DriverDef[];
+  /** Everyone in the race, player included. They line up by `DriverDef.grid` with the player last; one alone is a solo race. */
+  roster: readonly DriverDef[];
+  /** Id of the player's driver until another is selected. A pick remembered in `store` comes first. Default the first of the roster. */
+  pick?: string;
   bus: EventBus;
+  /** Keeps the records and the last pick. */
   store?: KeyValueStore | null;
   /** Physics step; replaceable in tests. */
   step?: typeof stepCar;
 }
 
-/** The phase machine: title → countdown → racing → results → title, with pause. */
+/** The phase machine: title → select → countdown → racing → results → select or title, with pause. */
 export class Game implements GameView {
   readonly track: Track;
+  readonly roster: readonly DriverDef[];
   phase: GamePhase = 'title';
   racers: readonly Racer[] = [];
   lastResult: RaceResult | null = null;
   private currentRace!: Race;
   private book: RecordBook;
-  private driver: DriverDef;
-  private rivals: readonly DriverDef[];
-  /** One per rival, in the same order. */
-  private drivers: readonly Driver[];
+  private pick: DriverPick;
+  /** For everyone in the roster, by id; the player's own sits idle. */
+  private drivers: ReadonlyMap<string, Driver>;
   /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
   private contactAgain = new Map<string, number>();
   private bus: EventBus;
@@ -77,15 +83,19 @@ export class Game implements GameView {
   private phaseTime = 0;
   private resumeTo: GamePhase = 'racing';
 
-  constructor({ track, spec, rivals = [], bus, store = null, step = stepCar }: GameOptions) {
+  constructor({ track, roster, pick, bus, store = null, step = stepCar }: GameOptions) {
     this.track = track;
-    this.driver = { ...GLIM, spec };
-    this.rivals = rivals;
-    this.drivers = rivals.map((r) => createDriver(r.ai, r.spec, track));
+    this.roster = roster;
+    this.pick = new DriverPick(roster, pick, store);
+    this.drivers = new Map(roster.map((d) => [d.id, createDriver(d.ai, d.spec, track)]));
     this.bus = bus;
     this.step = step;
     this.book = new RecordBook(track, store);
     this.resetRace();
+  }
+
+  get driver(): DriverDef {
+    return this.pick.current;
   }
 
   get player(): Racer {
@@ -110,7 +120,24 @@ export class Game implements GameView {
     return phase === 'racing' && this.timer > -1 ? 0 : null;
   }
 
-  /** Start a race from the title, or retry from results or pause. */
+  /** Go to the select screen, from the title or the results. */
+  openSelect(): void {
+    if (this.phase !== 'title' && this.phase !== 'results') return;
+    if (this.phase === 'results') this.resetRace();
+    this.setPhase('select');
+  }
+
+  /**
+   * Make this driver the player and put them on a new grid, on the select screen only. Remembered from now on, through
+   * retries and across visits. Ignores an id that is not in the roster or is the pick already.
+   */
+  selectDriver(id: string): void {
+    if (this.phase !== 'select' || !this.pick.choose(id)) return;
+    this.resetRace();
+    this.bus.emit('driverSelected', { id });
+  }
+
+  /** Start a race with the current driver: from select, or again from results or pause. Bots start straight from the title. */
   start(): void {
     if (this.phase === 'countdown' || this.phase === 'racing') return;
     this.resetRace();
@@ -128,17 +155,18 @@ export class Game implements GameView {
     if (this.phaseTime >= MENU_DELAY) this.quit();
   }
 
-  /** Back to the title from results, or abandon a paused race. */
+  /** Back to the title from select or results, or abandon a paused race. */
   quit(): void {
-    if (this.phase !== 'results' && this.phase !== 'paused') return;
+    if (this.phase !== 'select' && this.phase !== 'results' && this.phase !== 'paused') return;
     this.resetRace();
     this.setPhase('title');
   }
 
-  /** The single "advance" button: title → race, results → title. */
+  /** The single "advance" button: title → select → race, results → select. */
   confirm(): void {
-    if (this.phase === 'title') this.start();
-    else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.quit();
+    if (this.phase === 'title') this.openSelect();
+    else if (this.phase === 'select') this.start();
+    else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.openSelect();
   }
 
   togglePause(): void {
@@ -181,9 +209,8 @@ export class Game implements GameView {
   /** Rivals are always stepped without the bus: its car events are about the player. */
   private moveCars(dt: number, input: CarInput, bus?: EventBus): void {
     const { racers, track } = this;
-    const inputs = this.drivers.map((driver, i) => {
-      const self = racers[i + 1];
-      const wanted = driver.update({ self, racers, dt });
+    const inputs = racers.slice(1).map((self) => {
+      const wanted = this.drivers.get(self.id)!.update({ self, racers, dt });
       return self.finished ? coolDown(wanted, self.car) : wanted;
     });
     this.player.input = input;
@@ -232,12 +259,12 @@ export class Game implements GameView {
   private resetRace(): void {
     const replacing = this.racers.length > 0;
     if (replacing) this.endEffects();
-    this.racers = createRacers(this.track, this.driver, this.rivals);
-    for (const driver of this.drivers) driver.reset();
+    this.racers = createRacers(this.track, this.driver, rivalsOf(this.driver.id, this.roster));
+    for (const driver of this.drivers.values()) driver.reset();
     this.contactAgain.clear();
     this.currentRace = new Race(this.track, this.bus, this.book, this.racers);
     this.timer = COUNTDOWN_FROM;
-    if (replacing) this.bus.emit('gridReset', {});
+    if (replacing) this.bus.emit('gridReset', { player: this.driver.id });
   }
 
   private setPhase(phase: GamePhase): void {

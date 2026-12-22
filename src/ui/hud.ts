@@ -84,7 +84,7 @@ export class Hud {
     el('rr-label', bestRow, 'BEST');
     this.best = new Readout('rr-time', bestRow);
 
-    this.map = new MiniMap(right, game.track, game.racers);
+    this.map = new MiniMap(right, game.track);
 
     this.clock = el('rr-clock', hud);
     const face = el('rr-clock-face', this.clock);

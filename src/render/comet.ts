@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { DriverDef } from '../race/roster';
+import type { Band, CarColors, CarModel } from './car-models';
 import { GeoBuilder, scaleHex, UP, type V3 } from './geometry';
 import { PAL } from './palette';
 
@@ -7,9 +7,9 @@ export const WHEEL_RADIUS = 0.35;
 const FRONT_AXLE = 1.38;
 const REAR_AXLE = -1.36;
 /** Wheel centres in the car's frame, front pair first. */
-export const HUBS: readonly V3[] = [FRONT_AXLE, REAR_AXLE].flatMap((z) => [-1, 1].map((s): V3 => [s * (z > 0 ? 0.88 : 0.95), WHEEL_RADIUS, z]));
+const HUBS: readonly V3[] = [FRONT_AXLE, REAR_AXLE].flatMap((z) => [-1, 1].map((s): V3 => [s * (z > 0 ? 0.88 : 0.95), WHEEL_RADIUS, z]));
 /** Centres of the two rear lamp clusters in the body's frame. */
-export const LAMPS: readonly V3[] = [[-0.62, 0.78, -2.14], [0.62, 0.78, -2.14]];
+const LAMPS: readonly V3[] = [[-0.62, 0.78, -2.14], [0.62, 0.78, -2.14]];
 
 /** A body cross-section: half-width and height at sill, beltline and deck. */
 type Section = [z: number, sillW: number, sillY: number, beltW: number, beltY: number, deckW: number, deckY: number];
@@ -32,9 +32,6 @@ const CABIN: [z: number, baseW: number, baseY: number, roofW: number, roofY: num
   [-1.72, 0.8, 0.9, 0.7, 0.94],
 ];
 
-export type Band = DriverDef['band'];
-export type CometColors = DriverDef['colors'];
-
 /** The same colour, more saturated: turns the Comet's pink into its hot pink trim. */
 export function deepen(hex: number): number {
   const ch = (shift: number) => {
@@ -49,7 +46,7 @@ export function deepen(hex: number): number {
  * the band away before the mark can be read: Lumigrams have the second colour on the wing, Misfires on the roof,
  * fastback and sills.
  */
-export function bodyGeometry({ body, accent }: CometColors, band: Band): THREE.BufferGeometry {
+function bodyGeometry({ body, accent }: CarColors, band: Band): THREE.BufferGeometry {
   const misfire = band === 'misfires';
   const trim = deepen(body);
   const top = misfire ? accent : body;
@@ -132,7 +129,7 @@ export function bodyGeometry({ body, accent }: CometColors, band: Band): THREE.B
 }
 
 /** Rear lamps, white for tinting. Lumigrams have one bar right across, Misfires three slashes at each corner. */
-export function lampGeometry(band: Band): THREE.BufferGeometry {
+function lampGeometry(band: Band): THREE.BufferGeometry {
   const g = new GeoBuilder();
   if (band === 'lumigrams') {
     g.box([0, 0.735, -2.1], [1.76, 0.1, 0.04], 0xffffff);
@@ -148,7 +145,7 @@ export function lampGeometry(band: Band): THREE.BufferGeometry {
 }
 
 /** The band's mark between the rear lamps, lit up so that it shows with the sun on the far side. */
-export function markGeometry(band: Band): THREE.BufferGeometry {
+function markGeometry(band: Band): THREE.BufferGeometry {
   const g = new GeoBuilder();
   if (band === 'lumigrams') {
     g.star([0, 0.79, -2.12], [1, 0, 0], UP, 0.25, 0.04, PAL.yellow);
@@ -160,6 +157,18 @@ export function markGeometry(band: Band): THREE.BufferGeometry {
   return g.build();
 }
 
+export const cometModel: CarModel = {
+  shell: bodyGeometry,
+  lamps: lampGeometry,
+  mark: markGeometry,
+  lampSpots: LAMPS,
+  hubs: HUBS,
+  wheelRadius: WHEEL_RADIUS,
+  halfLength: 2.1,
+  halfWidth: 0.95,
+};
+
+/** For every car, at `WHEEL_RADIUS`; other sizes are scaled from it. */
 export function wheelGeometry(): THREE.BufferGeometry {
   const g = new GeoBuilder();
   g.tube([-0.16, 0, 0], [0.16, 0, 0], WHEEL_RADIUS, WHEEL_RADIUS, 10, 0x1c1230);
@@ -169,4 +178,3 @@ export function wheelGeometry(): THREE.BufferGeometry {
   }
   return g.build();
 }
-

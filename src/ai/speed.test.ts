@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { gripYaw } from '../car/physics';
 import { comet } from '../car/specs';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { racingLine } from './line';
-import { cornerSpeed, driftZones, flyingLap, gripYaw, speedLimits } from './speed';
+import { cornerSpeed, driftZones, flyingLap, speedLimits } from './speed';
 
 const track = buildTrack(neonBoardwalk);
 const line = racingLine(track, 2.3);

@@ -43,25 +43,25 @@ of star-shaped holo-projector hair clips — she is **Glim**, mysterious pink-ha
 frontwoman and the Glamour Prix's fastest rookie. Nobody knows they're the same
 person. Not even her boyfriend.
 
-| Member | Role | Car style | Notes |
-|---|---|---|---|
-| **Glim** / Jess Bright | Lead vocals | Balanced | Secret identity. Catchphrase: *"Light it up, Synthia!"* |
-| **Kit Bright** | Keytar | Light, twitchy | Jess's little sister. Writes the songs. Gets carsick, races anyway. |
-| **Azure** | Lead guitar | Grip, top speed | The band's actual mechanic. Blue hair, zero patience. |
-| **Shay** | Bass | Drift specialist | Designs the outfits and the liveries. |
-| **Rev Reyes** | Drums | Heavy, fast accel | Newest member. Won her seat in a drum-off *and* a drag race. |
+| Member | Role | Car | Drives like | Notes |
+|---|---|---|---|---|
+| **Glim** / Jess Bright | Lead vocals | the **Comet**, a wedge coupé | Balanced | Secret identity. Catchphrase: *"Light it up, Synthia!"* |
+| **Kit Bright** | Keytar | the **Minuet**, a tiny hatchback | Light, twitchy, low top speed | Jess's little sister. Writes the songs. Gets carsick, races anyway. |
+| **Azure** | Lead guitar | the **Bluenote**, a long grand tourer | Grip, top speed, reluctant to drift | The band's actual mechanic. Blue hair, zero patience. |
+| **Shay** | Bass | the **Sashay**, a fastback coupé | Drift specialist | Designs the outfits and the liveries. |
+| **Rev Reyes** | Drums | the **Kickdrum**, a muscle car | Heavy, big launch, wide in corners | Newest member. Won her seat in a drum-off *and* a drag race. |
 
 ### 2.2 The Misfires (the rivals)
 
 Loud, rich, and incapable of winning clean. Their songs are better than they
 have any right to be.
 
-| Member | Role | Car style | Notes |
-|---|---|---|---|
-| **Razz** (Razzmatazz) | Lead vocals | Top speed, poor handling | Heiress. Has never been told no. Will ram you. |
-| **Moxie** | Bass | Heavy bruiser | Street racer. Reads the rulebook only to find loopholes. |
-| **Squall** | Keytar | Balanced | The nice one. Apologises after bumping you. |
-| **Cortina** | Saxophone | Drift | Claims to be minor British nobility. Is not. |
+| Member | Role | Car | Drives like | Notes |
+|---|---|---|---|---|
+| **Razz** (Razzmatazz) | Lead vocals | the **Tantrum**, a low, wide supercar | Top speed, poor handling | Heiress. Has never been told no. Will ram you. |
+| **Moxie** | Bass | the **Knuckle**, a slab-sided bruiser | Heavy, hard to shove | Street racer. Reads the rulebook only to find loopholes. |
+| **Squall** | Keytar | the **Drizzle**, a sensible saloon | Balanced, forgiving | The nice one. Apologises after bumping you. |
+| **Cortina** | Saxophone | the **Duchess**, a faded luxury coupé with fins | Drift, erratic | Claims to be minor British nobility. Is not. |
 
 Managed by **Derek Payola** of Misfire Music, who bribes stewards and employs
 **Gearweasel**, a sewer-dwelling gadget engineer responsible for the Misfires'
@@ -101,9 +101,11 @@ understatement. Rex is the hype; SYNTHIA is the data.
   adds time. Clock hits zero → *"That's a wrap!"* (game over). Finish the
   final lap → results.
 - Default race: 3 laps, rolling stage-lights start (3‑2‑1‑SHOWTIME).
-- **The field**: the player and eight rivals, the four Misfires and the other
-  four Lumigrams. They line up in staggered pairs behind the start line and the
-  player starts last.
+- **Any of the nine can be the player**, Misfires included. The pick is made on
+  the select screen before the race, survives a retry and is remembered on the
+  next visit. Whoever is not picked races as a rival, Glim included.
+- **The field**: the player and the other eight. They line up in staggered pairs
+  behind the start line in a fixed order, less the player, who starts last.
 - **The clock is the player's alone.** Rivals have none: they race the full
   distance and are ranked by finish time, then by progress. It is set so that a
   first-timer who keeps hitting walls usually sees the flag with a few seconds
@@ -113,7 +115,7 @@ understatement. Rex is the hype; SYNTHIA is the data.
   to 17% off their pace, behind it they add up to 10%, and it wanders from lap to
   lap so that no two finishes are alike. On a straight that only ever
   stops a rival gaining speed; it never slows them.
-- What that should come to: a good player reaches the podium nearly every time
+- What that should come to, in the Comet: a good player reaches the podium nearly every time
   and wins about half; one who never drifts finishes 4th to 6th; a first-timer
   passes somebody.
 - The race ends when the player takes the flag or runs out of time, and their
@@ -141,6 +143,12 @@ Arcade, not sim. Automatic gearbox in MLP.
   hold another against a wall. The game knows who ran into whom, and so do the MCs.
 - **Off-line penalty**: none in MLP (track is walled).
 
+**Nine cars.** Each is the Comet with some numbers moved (`car/specs.ts`), and
+rated 1 to 5 for speed, acceleration, handling and drift on the select screen.
+The ratings are worked out from those same numbers. The Comet has a 3 for
+everything and is the one to start with; every other car is worse than that at
+something. A track's records are shared by all nine and say who set them.
+
 ### 3.3 Glam Meter & Showtime
 
 - Drifting fills the Glam Meter (faster at higher slip angle and speed).
@@ -154,7 +162,7 @@ Arcade, not sim. Automatic gearbox in MLP.
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Steer | ← → / A D | Left stick / D-pad |
+| Steer, choose a driver | ← → / A D | Left stick / D-pad |
 | Throttle | ↑ / W | RT / A |
 | Brake / reverse | ↓ / S | LT / X |
 | Showtime | Space | B / RB |
@@ -170,7 +178,8 @@ Touch controls are post-MLP.
 
 ### 4.1 MLP content
 
-- **Car: the Comet** — Glim's pink wedge-shaped 80s sports coupé with pop-up
+- **Cars**: the nine in §2. Until each has a body of its own they are all drawn as
+  the Comet: Glim's pink wedge-shaped 80s sports coupé with pop-up
   headlights and a star on the bonnet. Balanced stats.
 - **Track: Neon Boardwalk** — a ~3 km seaside city circuit at permanent
   sunset. Start/finish straight passes under a concert stage arch; fast
@@ -214,16 +223,20 @@ Touch controls are post-MLP.
 
 ### 5.3 Screens (MLP)
 
-`Title → (countdown) Race → Results → Title`
+`Title → Select → (countdown) Race → Results → Select`, and back to the title from
+either end. Retry goes straight to the countdown with the same driver.
 
 - **Title**: logo, "PRESS START", size of the field and laps, best lap and best
   race, controls hint.
+- **Select**: the nine in a row per band with their cars, the highlighted driver's
+  car on the grid, and its name and four ratings.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
   countdown clock, speed, lap n/N, current/best lap time, map, Glam Meter, MC
   caption cards. Small windows show only the cars ahead and behind.
 - **Pause**: the running order with gaps to the leader.
 - **Results**: a headline for the outcome, the classification as it stood when
-  the player's race ended, total time, laps, new-record callout, retry / title.
+  the player's race ended, total time, laps, new-record callout, retry / drivers /
+  title.
 
 ## 6. Technical Design
 
@@ -241,7 +254,7 @@ Touch controls are post-MLP.
 | `track/` | Track definitions, spline sampling, projection queries |
 | `car/` | Car specs, car state, arcade physics step, car-to-car contact |
 | `ai/` | Rival drivers: read the sim, return the same inputs a player gives |
-| `race/` | The cast and grid, laps, places, checkpoints, clock, best-time persistence |
+| `race/` | The cast, the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence |
 | `render/` | Three.js scene, track/car/scenery meshes, camera, effects |
 | `ui/` | DOM overlay: title, HUD, results |
 | `audio/` | WebAudio engine/tyre SFX, music sequencer |
@@ -251,7 +264,7 @@ Touch controls are post-MLP.
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
   player; rivals only appear in events that carry a racer id. Presentation
   modules subscribe. No presentation module mutates sim state.
-- **Persistence**: `localStorage` for best times and settings.
+- **Persistence**: `localStorage` for best times, the last driver and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
   no network requests after first load.
 

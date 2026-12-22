@@ -5,8 +5,9 @@ import type { EventBus, GamePhase } from '../core/events';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
-import { attractPose } from './attract-camera';
+import { attractPose, selectPose } from './attract-camera';
 import { CarFx, type FxCar } from './car-fx';
+import { carModel } from './car-models';
 import { CarView } from './car-view';
 import { ChaseCamera, TOP_SPEED, type CameraPose } from './chase-camera';
 import { applyDebugView, readDebugView, type DebugView } from './debug';
@@ -60,8 +61,8 @@ export class Renderer {
   private time = 0;
   private lastFrame: number | null = null;
   private phase: GamePhase = 'title';
-  /** Seconds since the title screen came up. */
-  private titleTime = 0;
+  /** Seconds since the phase last changed. */
+  private phaseTime = 0;
   /** Seconds into the countdown. */
   private gridTime = 0;
   private boosting = false;
@@ -128,7 +129,7 @@ export class Renderer {
 
     bus.on('phase', ({ phase }) => {
       this.phase = phase;
-      this.titleTime = 0;
+      this.phaseTime = 0;
     });
     bus.on('gridReset', () => this.reset());
     // Keeps the pan across the grid in step with the clock when frames are slow.
@@ -215,7 +216,7 @@ export class Renderer {
     this.lights.update(this.time, this.camera.position);
     this.wheel?.update(this.time);
     for (const g of this.gates) g.update(this.time, dt);
-    const racing = this.phase !== 'title' && this.phase !== 'results';
+    const racing = this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'paused';
     const tagged = rivals.map(({ driver, position }, i) => ({ driver, position, root: this.views[i + 1].pose.root }));
     tags.update(tagged, racing, this.camera, this.renderer.getSize(this.size), this.time, dt);
 
@@ -234,15 +235,16 @@ export class Renderer {
     const cast = racers.map((r) => r.driver);
     let { fleet, tags } = this;
     if (!fleet || !tags || cast.length !== this.cast.length || cast.some((d, i) => d !== this.cast[i])) {
-      fleet?.dispose();
-      tags?.dispose();
+      const old = [fleet, tags];
       this.cast = cast;
-      this.views = cast.map(() => new CarView());
+      this.views = cast.map((d) => new CarView(carModel(d.car.body)));
       this.fleet = fleet = new Fleet(cast);
       this.tags = tags = new NameTags(Math.max(1, cast.length - 1));
       this.scene.add(fleet.group, tags.mesh);
       // Brake flares, Showtime stars and tags are hidden at first; without this the first of each would drop a frame.
       this.renderer.compile(this.scene, this.camera);
+      // Last, so that the shaders they share with the new ones are never without a user and compiled again.
+      for (const part of old) part?.dispose();
     }
     this.drawn = new Map(racers.map((r, i) => [r.id, { car: r.car, view: this.views[i], tint: glowColor(r.driver.colors) }]));
     return { fleet, tags };
@@ -258,7 +260,7 @@ export class Renderer {
   }
 
   private placeCamera(car: CarState, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): void {
-    this.titleTime += dt;
+    this.phaseTime += dt;
     if (this.phase === 'countdown') this.gridTime += dt;
     const p = this.cameraPose(car, rivals, showtime, dt);
     const t = this.time * 60;
@@ -278,7 +280,8 @@ export class Renderer {
 
   private cameraPose(car: CarState, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): CameraPose {
     const parked = this.debug?.at != null;
-    if (this.phase === 'title' && !parked) return attractPose(this.track, this.titleTime, car.s);
+    if (this.phase === 'title' && !parked) return attractPose(this.track, this.phaseTime, car.s);
+    if (this.phase === 'select' && !parked) return selectPose(this.track, this.phaseTime, car);
     // A pause during the countdown must not end the grid view.
     const onGrid = this.phase === 'countdown' || (this.phase === 'paused' && this.gridTime > 0 && this.gridTime < 3);
     const chase = this.chase.update(car, showtime, dt, rivals.map((r) => r.car), onGrid && !parked);

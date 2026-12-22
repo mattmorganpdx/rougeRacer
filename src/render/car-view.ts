@@ -2,13 +2,9 @@ import * as THREE from 'three';
 import type { CarState } from '../car/types';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
+import type { CarModel } from './car-models';
 import { slipAngle } from './chase-camera';
-import { WHEEL_RADIUS } from './comet';
 import type { CarPose } from './fleet';
-
-/** Drawn size of a car, for keeping it out of the walls. */
-const HALF_LENGTH = 2.1;
-const HALF_WIDTH = 0.95;
 
 /** How one car sits on screen: puts it where the sim says and leans it with what the car is doing. */
 export class CarView {
@@ -25,6 +21,8 @@ export class CarView {
   };
   private lastSpeed = 0;
 
+  constructor(private model: Pick<CarModel, 'halfLength' | 'halfWidth' | 'wheelRadius'>) {}
+
   /** The car is about to jump back to the grid. */
   reset(): void {
     this.lastSpeed = this.pose.roll = this.pose.pitch = this.pose.showtime = 0;
@@ -36,7 +34,7 @@ export class CarView {
   }
 
   update(car: CarState, track: Track, braking: boolean, eye: THREE.Vector3, dt: number): void {
-    const { pose } = this;
+    const { pose, model } = this;
     const slip = slipAngle(car);
     const c = track.sampleAt(car.s);
     // Sit the car on the drawn road surface, banking and gradient included.
@@ -46,7 +44,7 @@ export class CarView {
     const left = new THREE.Vector3().crossVectors(up, forward);
     // The sim's wall contact ignores the car's length, so a yawed car is drawn nudged in until its corners clear.
     const across = Math.abs(forward.x * c.right.x + forward.z * c.right.z);
-    const room = Math.max(0, c.width / 2 - HALF_LENGTH * across - HALF_WIDTH * Math.sqrt(Math.max(0, 1 - across * across)));
+    const room = Math.max(0, c.width / 2 - model.halfLength * across - model.halfWidth * Math.sqrt(Math.max(0, 1 - across * across)));
     const lateral = Math.max(-room, Math.min(room, car.lateral));
     const nudge = lateral - car.lateral;
     const y = surfaceY(c, lateral);
@@ -60,7 +58,7 @@ export class CarView {
     pose.pitch += (Math.max(-0.05, Math.min(0.06, -accel * 0.0028)) - pose.pitch) * ease;
     pose.steer = Math.max(-0.6, Math.min(0.6, -car.steer * 0.35 + slip * 0.8));
     pose.yaw = -slip * 0.18;
-    pose.spin = (pose.spin + (car.speed * dt) / WHEEL_RADIUS) % (Math.PI * 2);
+    pose.spin = (pose.spin + (car.speed * dt) / model.wheelRadius) % (Math.PI * 2);
     pose.braking = braking;
     pose.distance = Math.hypot(car.x - eye.x, y - eye.y, car.z - eye.z);
 

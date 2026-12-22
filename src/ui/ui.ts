@@ -5,6 +5,7 @@ import { el } from './dom';
 import { Hud } from './hud';
 import { PauseScreen } from './pause';
 import { ResultsScreen } from './results';
+import { neighbour, SelectScreen } from './select';
 import { RaceTiming } from './timing';
 import { TitleScreen } from './title';
 import './ui.css';
@@ -21,6 +22,7 @@ export interface SoundControl {
 export class GameUi {
   private timing = new RaceTiming();
   private title: TitleScreen;
+  private select: SelectScreen;
   private hud: Hud;
   private pause: PauseScreen;
 
@@ -34,14 +36,22 @@ export class GameUi {
     const start = () => game.start();
     const quit = () => game.quit();
     this.hud = new Hud(bus, ui, game, this.timing);
-    this.title = new TitleScreen(ui, game, start);
-    new ResultsScreen(bus, ui, game, this.timing, start, quit);
+    const openSelect = () => game.openSelect();
+    this.title = new TitleScreen(ui, game, openSelect);
+    this.select = new SelectScreen(ui, game, { select: (id) => game.selectDriver(id), race: start, back: quit });
+    new ResultsScreen(bus, ui, game, this.timing, { retry: start, drivers: openSelect, title: quit });
     this.pause = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),
       restart: start,
       quit,
       toggleSound: () => sound.setMuted(!sound.muted),
     });
+  }
+
+  /** Left (-1) or right (1) was pressed. Only the select screen has anything to move along. */
+  moveHighlight(step: -1 | 1): void {
+    const { phase, roster, driver } = this.game;
+    if (phase === 'select') this.game.selectDriver(neighbour(roster, driver.id, step));
   }
 
   /** Call once per rendered frame, in every phase. */
@@ -55,6 +65,7 @@ export class GameUi {
     if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
     this.pause.update(this.sound.muted);
     this.title.update(this.game);
+    this.select.update(this.game);
     this.hud.update(this.game);
   }
 }
