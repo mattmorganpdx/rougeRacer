@@ -1,0 +1,237 @@
+# ROUGE RACER — Game Design Document
+
+> *Glamour and gasoline. Fashion and fast lanes.*
+
+A browser arcade racer that mashes up two things that never met but should have:
+the powerslide-everything polygon racers of the mid-90s arcade, and the neon,
+big-hair, secret-identity pop-star cartoons of the mid-80s.
+
+Everything in this game is **original**: the bands, characters, cars, tracks,
+music and art are our own inventions. It is an homage to two genres, not a
+recreation of any specific game or show. No names, likenesses, layouts, songs or
+assets from existing properties are used.
+
+---
+
+## 1. Pillars
+
+1. **Drift is the verb.** Corners are taken sideways. The handling model is
+   forgiving, exaggerated and readable — lift, turn, floor it, slide. A new
+   player should hold a drift within their first lap.
+2. **Every race is a broadcast.** The race is a TV music special. Two MCs talk
+   over it, the HUD is a holographic projection, the start line is a stage.
+3. **Glam is power.** Style feeds speed. Drifting fills the **Glam Meter**;
+   a full meter triggers **Showtime** — a boost wrapped in a hologram light show.
+4. **Instant on.** Loads in a browser tab in seconds. Title → racing in two
+   key presses. A lap is about a minute.
+5. **Looks like a memory.** Low-poly, low-res, flat-shaded 3D with a saturated
+   Saturday-morning palette. It should look how people *remember* 1994, with
+   1986's colours.
+
+## 2. The Fiction
+
+It is 198X. Music television and motorsport have merged into the
+**Glamour Prix**: a televised league where bands race between gigs, and the
+winner of each race takes the headline slot at that night's concert. Record
+labels field race teams. Guitar techs are pit crew.
+
+### 2.1 Glim & the Lumigrams (the heroes)
+
+By day **Jess Bright** runs Starbright Records and the **Starbright Garage**, a
+workshop-slash-home for wayward teenage gearheads. By night — thanks to a pair
+of star-shaped holo-projector hair clips — she is **Glim**, mysterious pink-haired
+frontwoman and the Glamour Prix's fastest rookie. Nobody knows they're the same
+person. Not even her boyfriend.
+
+| Member | Role | Car style | Notes |
+|---|---|---|---|
+| **Glim** / Jess Bright | Lead vocals | Balanced | Secret identity. Catchphrase: *"Showtime, Synthia!"* |
+| **Kit Bright** | Keytar | Light, twitchy | Jess's little sister. Writes the songs. Gets carsick, races anyway. |
+| **Azure** | Lead guitar | Grip, top speed | The band's actual mechanic. Blue hair, zero patience. |
+| **Shay** | Bass | Drift specialist | Designs the outfits and the liveries. |
+| **Rev Reyes** | Drums | Heavy, fast accel | Newest member. Won her seat in a drum-off *and* a drag race. |
+
+### 2.2 The Misfires (the rivals)
+
+Loud, rich, and incapable of winning clean. Their songs are better than they
+have any right to be.
+
+| Member | Role | Car style | Notes |
+|---|---|---|---|
+| **Razz** (Razzmatazz) | Lead vocals | Top speed, poor handling | Heiress. Has never been told no. Will ram you. |
+| **Moxie** | Bass | Heavy bruiser | Street racer. Reads the rulebook only to find loopholes. |
+| **Squall** | Keytar | Balanced | The nice one. Apologises after bumping you. |
+| **Cortina** | Saxophone | Drift | Claims to be minor British nobility. Is not. |
+
+Managed by **Derek Payola** of Misfire Music, who bribes stewards and employs
+**Gearweasel**, a sewer-dwelling gadget engineer responsible for the Misfires'
+dirty tricks (oil slicks, signal jammers, "accidental" track detours).
+
+### 2.3 The MCs — Rex & SYNTHIA
+
+The game's hosts, commentators and tutorial voice. They are a double act.
+
+- **Rex Rialto** — Road manager for the Lumigrams and the Glamour Prix's
+  earnest colour commentator. Teal pompadour, satin tour jacket, headset.
+  Dating Jess. Also sort of dating Glim. Deeply conflicted about this and it
+  leaks into the commentary. Emotional, hype, slightly behind the action.
+- **SYNTHIA** — *SYNTHesized Holographic Image & Audio.* A room-sized music
+  synthesizer / holographic supercomputer built by Jess's late father, hidden
+  behind a wall at Starbright Garage. Serene, precise, faintly amused. She
+  projects the HUD, the checkpoint gates, the ghost cars and the Showtime light
+  show — every piece of game UI is diegetically *her*. She knows Glim's secret
+  and enjoys watching Rex not figure it out.
+
+Dynamic: Rex reacts with feeling, SYNTHIA responds with facts and dry
+understatement. Rex is the hype; SYNTHIA is the data.
+
+> **Rex:** "She's sideways! She's SIDEWAYS! Is she supposed to be sideways?!"
+> **SYNTHIA:** "Slip angle thirty-one degrees. This is optimal, Rex."
+
+### 2.4 Later additions (post-MLP)
+
+- **The Zingers** — a third band of smug European art-rockers fronted by
+  **Ruckus**, who arrive mid-tour and play both sides.
+
+## 3. Core Gameplay
+
+### 3.1 Race format
+
+- Arcade checkpoint racing. You start with a countdown clock; each checkpoint
+  adds time. Clock hits zero → *"That's a wrap!"* (game over). Finish the
+  final lap → results.
+- Default race: 3 laps, rolling stage-lights start (3‑2‑1‑SHOWTIME).
+- MLP is solo time attack. Rivals arrive in M2 (see ROADMAP).
+
+### 3.2 Handling
+
+Arcade, not sim. Automatic gearbox in MLP.
+
+- **Grip driving**: responsive steering that tightens with speed; mild
+  understeer near top speed so drifting is the *better* way round a corner.
+- **Drift**: at speed, **lift off the throttle (or tap brake), steer, then get
+  back on the throttle** → rear steps out. During a drift the car rotates
+  faster than it changes direction, loses very little speed, and can be
+  steered and counter-steered. Straightening the wheel or running out of angle
+  ends it; the car snaps back in line with a small exit kick.
+- **Walls**: scrub speed and bounce you back; no spin-outs, no damage. The
+  punishment is lost time, never lost control.
+- **Off-line penalty**: none in MLP (track is walled).
+
+### 3.3 Glam Meter & Showtime
+
+- Drifting fills the Glam Meter (faster at higher slip angle and speed).
+  Wall hits drain a chunk.
+- Full meter → press **Showtime**: ~3 s of boosted top speed and acceleration,
+  SYNTHIA floods the track with holographic stars, music lifts into its chorus
+  layer, Rex loses his mind.
+- This is the core loop: **drift → glam → showtime → faster into the next drift**.
+
+### 3.4 Controls
+
+| Action | Keyboard | Gamepad |
+|---|---|---|
+| Steer | ← → / A D | Left stick / D-pad |
+| Throttle | ↑ / W | RT / A |
+| Brake / reverse | ↓ / S | LT / X |
+| Showtime | Space | B / RB |
+| Pause | Esc / P | Start |
+| Confirm (menus) | Enter / Space | A |
+
+Touch controls are post-MLP.
+
+## 4. Content
+
+### 4.1 MLP content
+
+- **Car: the Comet** — Glim's pink wedge-shaped 80s sports coupé with pop-up
+  headlights and a star on the bonnet. Balanced stats.
+- **Track: Neon Boardwalk** — a ~3 km seaside city circuit at permanent
+  sunset. Start/finish straight passes under a concert stage arch; fast
+  beachfront sweepers; a tunnel through the pier arcade; a tight uphill
+  hairpin past the Starbright Records billboard; a downhill chicane back to
+  the stage. Target lap ≈ 60–70 s.
+- **MCs**: Rex & SYNTHIA captions for race start, checkpoints, laps, drifts,
+  wall hits, Showtime, low time, finish, game over.
+- **Music**: one original procedural synth-pop loop with a chorus layer.
+
+### 4.2 Full-game content (target)
+
+- 9+ cars (one per band member), 4 circuits × variants (reverse, night,
+  extended), Tour mode, rival AI with personalities and dirty tricks,
+  unlockable liveries, a soundtrack of original tracks per band.
+- **Music Video stages** — bonus rounds between tour stops where the track
+  dissolves into a surreal hologram dreamscape and you drive to the beat.
+
+## 5. Presentation
+
+### 5.1 Visual style
+
+- Real-time 3D, low-poly, flat/vertex colours, minimal textures.
+- Rendered at a low internal resolution (~480×270) and upscaled with
+  nearest-neighbour for chunky pixels. Optional dithering / vertex wobble as
+  toggles later.
+- Palette: hot pink, electric cyan, violet, sunshine yellow, on deep
+  indigo/sunset-orange skies. Star sparkles and laser grids everywhere.
+- UI: chunky italic cartoon-logo lettering, hard drop shadows, star bursts.
+  HUD elements shimmer slightly — they are holograms.
+- MC captions appear as portrait cards: Rex bottom-left, SYNTHIA bottom-right
+  (hers has scanlines).
+
+### 5.2 Audio
+
+- All audio is synthesized at runtime with WebAudio — no sample downloads.
+- Engine: pitch follows speed. Tyres squeal in drifts.
+- Music: step-sequenced synth-pop (bass, arp, pads, gated drums). Showtime
+  unmutes the chorus layer.
+- MC voice: text captions in MLP; real or synthesized VO later.
+
+### 5.3 Screens (MLP)
+
+`Title → (countdown) Race → Results → Title`
+
+- **Title**: logo, "PRESS START", best lap, controls hint.
+- **Race HUD**: speed, lap n/N, countdown clock, current/best lap time,
+  Glam Meter, MC caption cards.
+- **Results**: total time, best lap, new-record callout, retry / title.
+
+## 6. Technical Design
+
+- **Stack**: TypeScript, Vite, Three.js, Vitest. No backend. Static deploy.
+- **Loop**: fixed 60 Hz simulation step, interpolation-free render each frame.
+- **Simulation is pure and renderer-free.** `track/`, `car/` and `race/`
+  must not import Three.js or touch the DOM, so they are unit-testable in
+  Node. `render/`, `ui/` and `audio/` only *read* sim state and subscribe to
+  game events.
+- **Module map** (`src/`):
+
+| Module | Owns |
+|---|---|
+| `core/` | Loop, input, typed event bus, game state machine |
+| `track/` | Track definitions, spline sampling, projection queries |
+| `car/` | Car specs, car state, arcade physics step |
+| `race/` | Countdown, laps, checkpoints, clock, best-time persistence |
+| `render/` | Three.js scene, track/car/scenery meshes, camera, effects |
+| `ui/` | DOM overlay: title, HUD, results |
+| `audio/` | WebAudio engine/tyre SFX, music sequencer |
+| `mc/` | Rex & SYNTHIA line bank, event → caption director |
+
+- **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
+  `driftStart`, `wallHit`, `showtime`, …). Presentation modules subscribe.
+  No presentation module mutates sim state.
+- **Persistence**: `localStorage` for best times and settings.
+- **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
+  no network requests after first load.
+
+## 7. Definition of "Minimum Lovable Product"
+
+One car, one track, and it's *fun to play twice*:
+
+1. Title screen → race → results → retry, all without a reload.
+2. The Comet drifts, and drifting feels good.
+3. Neon Boardwalk is a complete, good-looking lap with a tunnel and elevation.
+4. Checkpoint clock, 3 laps, lap times, persistent best lap.
+5. Glam Meter and Showtime boost work and look spectacular.
+6. Rex and SYNTHIA call the race in captions.
+7. There is music and engine/tyre sound.
+8. Keyboard and gamepad both work.
