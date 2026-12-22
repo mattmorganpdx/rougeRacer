@@ -14,6 +14,8 @@ import type { EventBus, GamePhase } from './events';
 import { type Transmission, TransmissionPick } from './transmission';
 
 const COUNTDOWN_FROM = 3;
+/** Seconds between leaving the select screen and the 3, for the driver's title card. */
+export const TITLE_CARD = 0.9;
 /** Space is both Showtime and Confirm, so results ignore Confirm briefly or a late boost would skip them. */
 const RESULTS_CONFIRM_DELAY = 1;
 /** Retry and Back ignore presses this soon after a menu opens, so fumbling Pause cannot throw a race away. */
@@ -31,7 +33,7 @@ const COOLDOWN_SPEED = 18;
  */
 export interface GameView {
   readonly phase: GamePhase;
-  /** 3, 2, 1 during the countdown, 0 ("GO") for the first second of racing, otherwise null. */
+  /** 3, 2, 1 during the countdown, 0 ("GO") for the first second of racing, otherwise null, which includes the title card. */
   readonly countdown: number | null;
   readonly track: Track;
   /** Everyone there is to pick from, in the order to show them. All of them race. */
@@ -91,7 +93,7 @@ export class Game implements GameView {
   private contactAgain = new Map<string, number>();
   private bus: EventBus;
   private step: typeof stepCar;
-  /** Seconds until GO; runs on below zero while GO is showing. */
+  /** Seconds until GO; runs on below zero while GO is showing, and starts above `COUNTDOWN_FROM` for the title card. */
   private timer = COUNTDOWN_FROM;
   /** Seconds since the last change of phase. */
   private phaseTime = 0;
@@ -144,7 +146,7 @@ export class Game implements GameView {
 
   get countdown(): number | null {
     const phase = this.phase === 'paused' ? this.resumeTo : this.phase;
-    if (phase === 'countdown') return Math.ceil(this.timer);
+    if (phase === 'countdown') return this.timer > COUNTDOWN_FROM ? null : Math.ceil(this.timer);
     return phase === 'racing' && this.timer > -1 ? 0 : null;
   }
 
@@ -185,9 +187,11 @@ export class Game implements GameView {
   /** Start a race with the current driver: from select, or again from results or pause. Bots start straight from the title. */
   start(): void {
     if (this.phase === 'countdown' || this.phase === 'racing') return;
+    const card = this.phase === 'select';
     this.resetRace();
+    if (card) this.timer += TITLE_CARD;
     this.setPhase('countdown');
-    this.bus.emit('countdown', { n: COUNTDOWN_FROM });
+    if (!card) this.bus.emit('countdown', { n: COUNTDOWN_FROM });
   }
 
   /** The Retry button: another go, from results or pause. */

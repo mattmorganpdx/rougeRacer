@@ -22,6 +22,10 @@ const ENTRANCE = { angle: 1.4, ease: 6, bounce: 0.07, sway: 17 };
 
 /** Where the camera stands, metres from the turntable and above it, the height of the middle of a car, and how low the sun hangs. */
 const VIEW = { back: 13, up: 2.3, middle: 0.6, sun: 0.07 };
+/** Brighter than anything out on the track, or the dark liveries are lost in front of the sunset. */
+const STAGE_LIGHT = { key: 3.1, hemi: 3.2 };
+/** The deck is pale for the same reason: tyres and sills have to stand out against it. */
+const DECK = { top: 0x7d5fd0, star: 0x9b80e6 };
 /** How far any car reaches to one side as it turns, as a slope from the camera: its corners, at their nearest. */
 const REACH = 0.215;
 /**
@@ -29,7 +33,7 @@ const REACH = 0.215;
  * in its height the car goes, from -1 at the bottom to 1. Upright windows have the panels above and below instead. In
  * a window relatively wider than `widest` the panels stop growing, and so does the car.
  */
-const GAP = { left: -0.142, right: 0.207, y: -0.13, widest: 16 / 9 };
+const GAP = { left: -0.168, right: 0.212, y: -0.13, widest: 16 / 9 };
 const GAP_UPRIGHT = { left: -0.38, right: 0.38, y: -0.06, widest: 9 / 16 };
 
 /**
@@ -48,6 +52,7 @@ export class Showcase {
   readonly group = new THREE.Group();
   /** Unit direction of the light on the car: from over the camera's shoulder, as the sun is behind the car. */
   readonly light: V3;
+  readonly brightness = STAGE_LIGHT;
   /** Height of the sun, as the y of a unit vector towards it. */
   readonly sunHeight = VIEW.sun;
   private eye: V3;
@@ -81,8 +86,8 @@ export class Showcase {
     const lit = new GeoBuilder();
     // Shaded for the light over the camera's shoulder.
     const foot = new GeoBuilder(this.light);
-    deck.tube([0, -0.3, 0], [0, 0, 0], RADIUS, RADIUS, SIDES, PAL.plaza);
-    deck.star([0, 0.004, 0], [1, 0, 0], [0, 0, 1], RADIUS * 0.94, 0.002, PAL.asphaltA);
+    deck.tube([0, -0.3, 0], [0, 0, 0], RADIUS, RADIUS, SIDES, DECK.top);
+    deck.star([0, 0.004, 0], [1, 0, 0], [0, 0, 1], RADIUS * 0.94, 0.002, DECK.star);
     lit.tube([0, -0.12, 0], [0, -0.03, 0], RADIUS + 0.03, RADIUS + 0.03, SIDES, 0xffffff);
     for (let i = 0; i < SIDES; i++) {
       const a = ((i + 0.5) / SIDES) * Math.PI * 2;

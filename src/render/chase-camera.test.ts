@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { comet } from '../car/specs';
 import { createCar } from '../car/physics';
 import type { CarState } from '../car/types';
 import { buildTrack } from '../track/build';
@@ -38,7 +39,7 @@ describe('ChaseCamera', () => {
       const cam = new ChaseCamera(track);
       for (let s = 0; s < track.length; s += 1) {
         const car = moving(s, slip);
-        const p = cam.update(car, 0, DT);
+        const p = cam.update(car, comet.maxSpeed, 0, DT);
         const at = track.project(p.x, p.z, car.s);
         expect(Math.abs(at.lateral)).toBeLessThan(at.sample.width / 2 - 0.4);
         const height = p.y - surfaceY(at.sample, at.lateral);
@@ -52,8 +53,8 @@ describe('ChaseCamera', () => {
     const cam = new ChaseCamera(track);
     const slip = 0.6;
     const car = moving(60, slip);
-    let p = cam.update(moving(60), 0, DT);
-    for (let i = 0; i < 120; i++) p = cam.update(car, 0, DT);
+    let p = cam.update(moving(60), comet.maxSpeed, 0, DT);
+    for (let i = 0; i < 120; i++) p = cam.update(car, comet.maxSpeed, 0, DT);
     const view = Math.atan2(car.x - p.x, car.z - p.z);
     expect(view - car.heading).toBeGreaterThan(slip * 0.5);
     expect(view - car.heading).toBeLessThan(slip);
@@ -61,14 +62,14 @@ describe('ChaseCamera', () => {
 
   it('cuts instead of sweeping across the map when the car is reset', () => {
     const cam = new ChaseCamera(track);
-    cam.update(moving(track.length / 2), 0, DT);
+    cam.update(moving(track.length / 2), comet.maxSpeed, 0, DT);
     const car = createCar(track);
-    const p = cam.update(car, 0, DT);
+    const p = cam.update(car, comet.maxSpeed, 0, DT);
     expect((car.x - p.x) * Math.sin(car.heading) + (car.z - p.z) * Math.cos(car.heading)).toBeGreaterThan(5);
   });
 
   it('widens with speed and again for Showtime', () => {
-    const fov = (speed: number, show: number) => new ChaseCamera(track).update(moving(50, 0, speed), show, DT).fov;
+    const fov = (speed: number, show: number) => new ChaseCamera(track).update(moving(50, 0, speed), comet.maxSpeed, show, DT).fov;
     expect(fov(60, 0)).toBeGreaterThan(fov(5, 0) + 8);
     expect(fov(60, 1)).toBeGreaterThan(fov(60, 0) + 8);
   });
@@ -80,8 +81,8 @@ describe('ChaseCamera', () => {
       const cam = new ChaseCamera(track);
       const [fx, fz] = [Math.sin(player.heading), Math.cos(player.heading)];
       const other = { x: player.x - fx * behind - fz * aside, z: player.z - fz * behind + fx * aside };
-      let p = cam.update(player, 0, DT, [other], onGrid);
-      for (let i = 0; i < 120; i++) p = cam.update(player, 0, DT, [other], onGrid);
+      let p = cam.update(player, comet.maxSpeed, 0, DT, [other], onGrid);
+      for (let i = 0; i < 120; i++) p = cam.update(player, comet.maxSpeed, 0, DT, [other], onGrid);
       return { ...p };
     };
     const alone = view(200, 0);

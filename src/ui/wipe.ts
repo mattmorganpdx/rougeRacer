@@ -7,7 +7,7 @@ import { portrait } from './portraits';
 
 /**
  * The flourish on leaving the select screen: a title card for the driver that covers the cut to the grid and is swept
- * away before the count gets to 2. The countdown runs underneath, so it costs no time.
+ * away as the count begins: `Game` holds the 3 back by `TITLE_CARD` for it, and the last of the bars leaves as it lands.
  */
 export class DriverWipe {
   private root: HTMLElement;

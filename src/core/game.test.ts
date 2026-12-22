@@ -6,7 +6,7 @@ import { findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { EventBus, type GameEvents } from './events';
-import { Game } from './game';
+import { Game, TITLE_CARD } from './game';
 
 const GLIM = findDriver('glim')!;
 const RIVALS = rivalsOf('glim');
@@ -213,7 +213,7 @@ describe('Game', () => {
     run(1, go);
     expect(game.phase).toBe('select');
     game.confirm();
-    run(3.1, go);
+    run(TITLE_CARD + 3.1, go);
     expect(game.phase).toBe('racing');
     run(61, go);
     expect(game.phase).toBe('results');
@@ -254,6 +254,23 @@ describe('Game', () => {
     expect(game.countdown).toBe(0);
     run(1);
     expect(game.countdown).toBeNull();
+  });
+
+  it('leaves room for a title card before the 3 on the way from the select screen, and only then', () => {
+    const { game, log, run } = setup();
+    game.confirm();
+    game.confirm();
+    expect(game.phase).toBe('countdown');
+    run(TITLE_CARD - 0.1);
+    expect(game.countdown).toBeNull();
+    expect(log).not.toContain('count 3');
+    run(0.2);
+    expect(game.countdown).toBe(3);
+    expect(log.filter((e) => e === 'count 3')).toHaveLength(1);
+    game.togglePause();
+    run(1);
+    game.start();
+    expect(game.countdown).toBe(3);
   });
 
   it('goes to results as a fail when the clock expires', () => {
@@ -497,8 +514,8 @@ describe('Game with a choice of driver', () => {
     game.openSelect();
     game.selectDriver('squall');
     game.start();
-    run(3.1 + 61, go);
-    expect(game.records).toMatchObject({ bestLapDriver: 'squall', bestTotalDriver: 'squall' });
+    run(TITLE_CARD + 3.1 + 61, go);
+    expect(game.records).toMatchObject({ bestLapDriver: 'squall', bestTotalDriver: 'squall', bestLapManual: false, bestTotalManual: false });
   });
 });
 
@@ -532,7 +549,7 @@ describe('liveries', () => {
     };
     const race = () => {
       game.start();
-      run(3.1 + 61, go);
+      run(TITLE_CARD + 3.1 + 61, go);
       expect(game.phase).toBe('results');
     };
     return { game, log, run, race };
@@ -555,7 +572,7 @@ describe('liveries', () => {
   it('do not come with running out of time, however far ahead', () => {
     const { game, log, run } = setupTour();
     game.start();
-    run(3.1 + 15, go);
+    run(TITLE_CARD + 3.1 + 15, go);
     run(200);
     expect(game.lastResult).toMatchObject({ outcome: 'timeUp', position: 1 });
     expect(log.filter((e) => e.startsWith('unlock'))).toEqual([]);

@@ -75,6 +75,8 @@ export const STINGERS = {
     duck: 1.8,
   },
   confirm: { notes: run('beep', [81, 86], 0.06, 0.07, 0.5) },
+  /** The highlight on the select screen has moved. Heard many times in a row, so it stays out of the way. */
+  move: { notes: run('beep', [74], 0, 0.04, 0.3) },
   pause: { notes: run('beep', [81, 74], 0.06, 0.07, 0.5) },
 } satisfies Record<string, Stinger>;
 
