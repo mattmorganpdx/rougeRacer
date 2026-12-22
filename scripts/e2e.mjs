@@ -1,6 +1,6 @@
 // Plays the built game in headless Chrome, start to finish and in real time (about eight minutes):
 //   title -> race -> results -> retry -> race -> results -> title -> race -> time up -> title
-// `pnpm e2e [shotDir]`. The driving is recorded in Node by the bots and replayed step for step, first as key presses and
+// `pnpm e2e [shotDir]`. The driving is recorded by the bots, faster than real time, and replayed step for step, first as key presses and
 // then on a pretend gamepad, so lap times on screen must match the recording. Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,24 +10,37 @@ import { createServer, preview } from 'vite';
 const shotDir = process.argv[2] ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
-const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
-const load = (path) => vite.ssrLoadModule(path);
-const { PROFILES } = await load('/src/dev/bot.ts');
-const { playtest } = await load('/src/dev/playtest.ts');
-const { trackDefs } = await load('/src/track/tracks/index.ts');
-const { buildTrack } = await load('/src/track/build.ts');
-const { comet } = await load('/src/car/specs.ts');
-const { RIVALS } = await load('/src/race/roster.ts');
-const { formatTime, ordinal } = await load('/src/ui/format.ts');
-const { headline } = await load('/src/ui/view.ts');
-await vite.close();
+const vite = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
+await vite.listen();
+const { ordinal, formatTime } = await vite.ssrLoadModule('/src/ui/format.ts');
+const { headline } = await vite.ssrLoadModule('/src/ui/view.ts');
+const { RIVALS } = await vite.ssrLoadModule('/src/race/roster.ts');
+const { trackDefs } = await vite.ssrLoadModule('/src/track/tracks/index.ts');
+const { buildTrack } = await vite.ssrLoadModule('/src/track/build.ts');
 const track = buildTrack(trackDefs[0]);
-// In the same field as the built game, or the first bump would throw the replay off.
-const clean = playtest(track, comet, PROFILES.clean, RIVALS);
-const sloppy = playtest(track, comet, PROFILES.sloppy, RIVALS);
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
 const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+
+/**
+ * In the same field as the built game, or the first bump would throw the replay off. Recorded in the browser that will
+ * replay it: Node's Math.sin and friends can differ from Chrome's in the last bit, enough to change a nine-car race.
+ */
+async function record() {
+  const page = await browser.newPage();
+  await page.goto(vite.resolvedUrls.local[0]);
+  const reports = await page.evaluate(async () => {
+    const paths = ['/src/dev/bot.ts', '/src/dev/playtest.ts', '/src/track/tracks/index.ts', '/src/track/build.ts', '/src/car/specs.ts', '/src/race/roster.ts'];
+    const [{ PROFILES }, { playtest }, { trackDefs }, { buildTrack }, { comet }, { RIVALS }] = await Promise.all(paths.map((p) => import(p)));
+    const track = buildTrack(trackDefs[0]);
+    return [PROFILES.clean, PROFILES.sloppy].map((profile) => playtest(track, comet, profile, RIVALS));
+  });
+  await page.close();
+  await vite.close();
+  return reports;
+}
+const [clean, sloppy] = await record();
+
 const problems = [];
 /** Software rendering grumbles. */
 const EXPECTED = /GPU stall|GL Driver/;
