@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { surfaceY } from '../track/query';
-import type { TrackSample } from '../track/types';
+import { surfaceY, zoneAt } from '../track/query';
+import type { Track, TrackSample } from '../track/types';
 import { smoothstep, type TrackField } from './field';
 import { add, mixHex, mul, rng, scaleHex, UP, type GeoBuilder, type SectorBuilder, type V3 } from './geometry';
 import { PAL } from './palette';
@@ -157,6 +157,62 @@ function pine(g: GeoBuilder, base: V3, height: number, shade: number): void {
   }
 }
 
+/** Round-headed tree in pinks, for the top of the hill. */
+function blossom(g: GeoBuilder, base: V3, height: number, tone: number): void {
+  const trunk = add(base, [0, height * 0.45, 0]);
+  g.tube(add(base, [0, -1.5, 0]), trunk, 0.32, 0.22, 4, PAL.palmTrunk);
+  const r = height * 0.36;
+  const rows: [number, number, number][] = [[0, 0.55, 1], [0.45, 1, 1.1], [0.95, 1, 0.85], [1.4, 0.7, 0.75]];
+  for (const [up, from, k] of rows) {
+    g.tube(add(trunk, [0, up * r, 0]), add(trunk, [0, (up + 0.5) * r, 0]), r * from, r * from * 0.8, 6, scaleHex(tone, k));
+  }
+}
+
+/** Festival lights strung across the road between two poles. */
+function stringLights(g: GeoBuilder, c: TrackSample, turn: number): void {
+  const reach = c.width / 2 + 1.3;
+  const at = (x: number): V3 => onRoad(c, x * reach, 6.2 + 1.6 * x * x);
+  for (const x of [-1, 1]) {
+    const foot = onRoad(c, x * reach, -0.4);
+    g.tube(foot, add(at(x), [0, 0.5, 0]), 0.17, 0.12, 5, PAL.steel);
+    g.star(add(at(x), [0, 1.1, 0]), rightOf(c), UP, 0.75, 0.2, PAL.yellow);
+  }
+  const lamps = 13;
+  for (let i = 0; i < lamps; i++) {
+    const [x0, x1] = [(i / lamps) * 2 - 1, ((i + 1) / lamps) * 2 - 1];
+    g.tube(at(x0), at(x1), 0.05, 0.05, 3, PAL.ink, true);
+    const colour = [PAL.hotPink, PAL.cyan, PAL.yellow, PAL.mint][(i + turn) % 4];
+    g.box(add(at((x0 + x1) / 2), [0, -0.62, 0]), [0.42, 0.5, 0.42], colour, { unlit: true });
+  }
+}
+
+/** The transmitter that carries the broadcast, on the crown of the hill. */
+function mast(g: GeoBuilder, base: V3): void {
+  const height = 46;
+  const corners: V3[] = [[1, 0, 0], [-0.5, 0, 0.87], [-0.5, 0, -0.87]];
+  const leg = (k: number, t: number): V3 => add(base, add(mul(corners[k % 3], 3.4 * (1 - t) + 0.5), [0, height * t - 2, 0]));
+  const bays = 9;
+  for (let i = 0; i < bays; i++) {
+    const colour = i % 2 ? PAL.white : PAL.hotPink;
+    for (let k = 0; k < 3; k++) {
+      g.tube(leg(k, i / bays), leg(k, (i + 1) / bays), 0.3, 0.3, 4, colour, true);
+      g.tube(leg(k, i / bays), leg(k + 1, (i + 1) / bays), 0.13, 0.13, 3, PAL.steel);
+    }
+  }
+  for (const [y, r] of [[0.62, 4.6], [0.76, 3.6], [0.9, 2.6]]) {
+    const ring = (i: number): V3 => add(base, [Math.cos((i / 12) * Math.PI * 2) * r, height * y, Math.sin((i / 12) * Math.PI * 2) * r]);
+    for (let i = 0; i < 12; i++) g.tube(ring(i), ring(i + 1), 0.22, 0.22, 4, PAL.cyan, true);
+  }
+  const top = add(base, [0, height + 1.5, 0]);
+  for (const across of [[1, 0, 0], [0, 0, 1]] as const) g.star(top, across, UP, 3.2, 0.5, PAL.yellow);
+}
+
+/** How far through its zone `s` is, 0..1. */
+function zoneProgress(track: Track, s: number): number {
+  const z = zoneAt(track, s);
+  return z ? (s / track.length - z.from) / (z.to - z.from) : 0;
+}
+
 function lamp(g: GeoBuilder, c: TrackSample, side: 1 | -1, glow: number): void {
   const base = onRoad(c, side * (c.width / 2 + 1.2), -0.3);
   const inward = mul(rightOf(c), -side);
@@ -268,6 +324,7 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
     return true;
   };
 
+  let mastUp = false;
   S.forEach((c, i) => {
     const zone = field.zones[i];
     const g = sectors.at(c.s);
@@ -309,10 +366,24 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
       }
 
       if (zone === 'hill') {
+        // Pine woods on the climb, blossom over the top, then festival lights down to the stage.
+        const along = zoneProgress(track, c.s);
+        const summit = smoothstep(0.3, 0.42, along) * (1 - smoothstep(0.72, 0.8, along));
         if (every(7, i)) {
           for (const out of [9 + rand() * 8, 24 + rand() * 40]) {
             const p = roadside(c, side, out, -0.3);
-            if (field.clearance(p[0], p[2]) > 7 && claim(p, 1.8)) pine(g, p, 6 + rand() * 7, 0.8 + rand() * 0.4);
+            const pink = rand() < summit;
+            if (field.clearance(p[0], p[2]) <= 7 || !claim(p, pink ? 3 : 1.8)) continue;
+            if (pink) blossom(g, p, 7 + rand() * 4, [PAL.pink, 0xff9ad0, PAL.violet][Math.floor(rand() * 3)]);
+            else pine(g, p, 6 + rand() * 7, 0.8 + rand() * 0.4);
+          }
+        }
+        if (side > 0 && along > 0.78 && every(52, i)) stringLights(g, c, i);
+        if (!mastUp && along > 0.52) {
+          const p = roadside(c, side, 34);
+          if (field.clearance(p[0], p[2]) > 14 && claim(p, 6)) {
+            mast(g, p);
+            mastUp = true;
           }
         }
         if (every(31, i)) {

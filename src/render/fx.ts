@@ -96,6 +96,11 @@ export class Particles {
     this.life[i] = life;
   }
 
+  clear(): void {
+    this.life.fill(1);
+    for (let i = 0; i < MAX; i++) this.info[i * 3] = 1;
+  }
+
   /** `scale` is the pixel height of a 1 m object at 1 m. */
   update(dt: number, scale: number): void {
     this.uniforms.scale.value = scale;
@@ -198,6 +203,10 @@ export class Overlay {
 
   burst(): void {
     this.uniforms.burst.value = 1;
+  }
+
+  clear(): void {
+    this.uniforms.burst.value = 0;
   }
 
   update(time: number, dt: number, show: number, rush: number, aspect: number): void {

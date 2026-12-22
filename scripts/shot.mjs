@@ -3,13 +3,16 @@
 // phase: title | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
 // results is the time-up version: the car waits on the grid until the clock runs out, which takes over half a minute.
 // WxH: viewport, default 960x540
-// query: URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
+// query: dev-only URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
 import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { createServer, preview } from 'vite';
 
 const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = ''] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
-const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
+// The switches are compiled out of the build, so those shots come from the dev server.
+const server = query
+  ? await (await createServer({ server: { port: 0, watch: null }, logLevel: 'error' })).listen()
+  : await preview({ preview: { port: 0 }, logLevel: 'silent' });
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width, height } });
