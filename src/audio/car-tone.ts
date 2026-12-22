@@ -1,0 +1,57 @@
+import type { CarState } from '../car/types';
+
+/** Top speed of each fake gear, m/s. Sixth is only reached with a Showtime boost. */
+const GEAR_TOPS = [13, 24, 36, 49, 65, 95];
+const DOWNSHIFT = 0.85;
+const IDLE = 0.18;
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Gear after `speed` settles, starting from `gear`. Downshifts late so it doesn't hunt around a shift point. */
+export function nextGear(gear: number, speed: number): number {
+  let g = gear;
+  while (g < GEAR_TOPS.length - 1 && speed > GEAR_TOPS[g]) g++;
+  while (g > 0 && speed < GEAR_TOPS[g - 1] * DOWNSHIFT) g--;
+  return g;
+}
+
+export interface EngineTone {
+  /** 0..1 */
+  revs: number;
+  /** Fundamental, Hz. */
+  hz: number;
+  /** Low-pass cutoff, Hz. */
+  cutoff: number;
+  /** 0..1 */
+  level: number;
+}
+
+export function engineTone(gear: number, speed: number, throttle: number): EngineTone {
+  const rolling = IDLE + (1 - IDLE) * clamp01(speed / GEAR_TOPS[gear]);
+  // On the grid the clutch is in, so the throttle alone lifts the revs.
+  const launch = 0.6 * throttle * clamp01(1 - speed / 8);
+  const revs = Math.max(rolling, launch);
+  return {
+    revs,
+    hz: 42 + 138 * revs,
+    cutoff: 260 + (500 + 2100 * throttle) * revs,
+    level: 0.35 + 0.25 * revs + 0.4 * throttle * (0.5 + 0.5 * revs),
+  };
+}
+
+/** Throttle guess for when nobody reports the real input: drag slows a coasting car, so holding speed means power is on. */
+export function inferThrottle(acceleration: number, car: Pick<CarState, 'speed' | 'drifting'>): number {
+  if (car.speed < 1) return 0;
+  // Slides scrub speed even with the power on.
+  if (car.drifting) return 1;
+  return clamp01((acceleration + 1.5) / 1.5);
+}
+
+/** Tyre squeal loudness, 0..1. */
+export function squealLevel(car: Pick<CarState, 'speed' | 'driftAngle' | 'drifting'>): number {
+  // driftAngle is meaningless when crawling and close to π in reverse.
+  if (car.speed < 5) return 0;
+  const slip = clamp01((Math.abs(car.driftAngle) - 0.08) / 0.5);
+  const floor = car.drifting ? 0.25 : 0;
+  return Math.max(floor, slip) * clamp01(car.speed / 28);
+}

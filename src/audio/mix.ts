@@ -1,0 +1,40 @@
+import type { GamePhase } from '../core/events';
+import type { TrackZone } from '../track/types';
+
+export interface Mix {
+  /** Music level, 0..1. */
+  music: number;
+  /** Music low-pass cutoff, Hz. */
+  cutoff: number;
+  /** Engine and tyre level, 0..1. */
+  car: number;
+  /** Showtime layer level, 0..1. */
+  chorus: number;
+}
+
+const OPEN = 18000;
+
+const PHASE_MIX: Record<GamePhase, Omit<Mix, 'chorus'>> = {
+  title: { music: 0.55, cutoff: OPEN, car: 0 },
+  // The music drops out under the start lights and comes back in on GO.
+  countdown: { music: 0, cutoff: OPEN, car: 1 },
+  racing: { music: 1, cutoff: OPEN, car: 1 },
+  paused: { music: 0.4, cutoff: 700, car: 0 },
+  results: { music: 0.55, cutoff: OPEN, car: 0.25 },
+};
+
+export function mixFor(phase: GamePhase, inTunnel: boolean, showtime: boolean): Mix {
+  const mix = { ...PHASE_MIX[phase], chorus: 0 };
+  if (phase !== 'racing') return mix;
+  if (showtime) mix.chorus = 1;
+  if (inTunnel) {
+    mix.music *= 0.8;
+    mix.cutoff = showtime ? 4000 : 1500;
+  }
+  return mix;
+}
+
+/** Whether lap fraction `f` is inside a tunnel zone. A zone's `to` may wrap past 1. */
+export function inTunnel(zones: readonly TrackZone[] | undefined, f: number): boolean {
+  return (zones ?? []).some((z) => z.kind === 'tunnel' && ((f >= z.from && f < z.to) || f + 1 < z.to));
+}
