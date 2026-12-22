@@ -83,7 +83,7 @@ export const RIVALS: readonly DriverDef[] = [
     colors: { body: 0x9a4dff, accent: 0x52ffc0 },
     // Drift specialist
     spec: tuned('shay', { driftSteerRate: 1.4, driftKeep: 0.93, glamRate: 0.4, maxSpeed: 57.5 }),
-    ai: { pace: 0.3, aggression: 0.3, drift: 1, line: 1, erratic: 0.1, defend: 0, station: -60, seed: 7 },
+    ai: { pace: 0.3, aggression: 0.3, drift: 1, line: 1, erratic: 0.1, defend: 0, station: -85, seed: 7 },
   },
   {
     id: 'squall',
@@ -92,7 +92,7 @@ export const RIVALS: readonly DriverDef[] = [
     colors: { body: 0x3fd9b0, accent: 0x7a2cd6 },
     // Balanced
     spec: tuned('squall', {}),
-    ai: { pace: 0.68, aggression: 0.1, drift: 0.6, line: 0.9, erratic: 0.1, defend: 0, station: -40, seed: 8 },
+    ai: { pace: 0.68, aggression: 0.1, drift: 0.6, line: 0.9, erratic: 0.1, defend: 0, station: -65, seed: 8 },
   },
   {
     id: 'kit',
