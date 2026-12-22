@@ -130,7 +130,7 @@ class RacingDriver implements Driver {
   }
 
   reset(): void {
-    this.lift = this.slow = this.backing = this.stationShift = 0;
+    this.lift = this.slow = this.backing = this.stationShift = this.form = 0;
     this.stretch = this.lap = null;
     this.braking = false;
     this.traffic.reset();

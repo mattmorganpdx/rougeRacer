@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { RIVALS } from '../race/roster';
+import { createDriver } from '../ai/driver';
+import { EventBus } from '../core/events';
+import { Game } from '../core/game';
+import { STEP } from '../core/loop';
+import { GLIM, RIVALS } from '../race/roster';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { raceField, shuffledGrid } from './field-race';
@@ -21,5 +25,18 @@ describe('a full field on Neon Boardwalk', () => {
 
   it('runs the same way every time', () => {
     expect(raceField(track, RIVALS)).toEqual(raceField(track, RIVALS));
+  });
+
+  it('runs the same way on a retry as from the title', () => {
+    const game = new Game({ track, spec: GLIM.spec, rivals: RIVALS, bus: new EventBus() });
+    const race = () => {
+      const player = createDriver(GLIM.ai, GLIM.spec, track);
+      game.start();
+      for (let i = 0; i < 80 / STEP; i++) game.update(STEP, player.update({ self: game.player, racers: game.racers, dt: STEP }));
+      return game.racers.map((r) => r.car);
+    };
+    const first = race();
+    game.togglePause();
+    expect(race()).toEqual(first);
   });
 });
