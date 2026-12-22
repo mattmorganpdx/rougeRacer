@@ -46,7 +46,7 @@ rest can then go in parallel:
 | Rival audio | `audio/` | Engines going by, contact, place gained and lost |
 | M2 playtest pass | all | Field balance, clock, first corner, contact blame, presentation in a pack |
 
-## M3 — The bands
+## M3 — The bands ✅
 
 Every band member playable, each with a car of their own.
 

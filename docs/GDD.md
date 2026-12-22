@@ -119,10 +119,11 @@ understatement. Rex is the hype; SYNTHIA is the data.
   road they like to be, ahead of the player or behind. Ahead of it they take up
   to 17% off their pace, behind it they add up to 10%, and it wanders from lap to
   lap so that no two finishes are alike. On a straight that only ever
-  stops a rival gaining speed; it never slows them.
+  stops a rival gaining speed; it never slows them. Against a player in a manual they all mean to be 20 m further up
+  the road, which gives back part of what a manual is worth.
 - What that should come to, in the Comet: a good player reaches the podium nearly every time
   and wins about half; one who never drifts finishes 4th to 6th; a first-timer
-  passes somebody.
+  passes somebody. In any of the nine cars a good player wins between about a third and a half of the time.
 - The race ends when the player takes the flag or runs out of time, and their
   place is part of the result. On a time-up they are classified by progress.
 - Rivals who have finished lift off and roll round slowly; the rest race on
@@ -144,14 +145,15 @@ Arcade, not sim. The gearbox is automatic unless the player asks for a manual.
 - **Walls**: scrub speed and bounce you back; no spin-outs, no damage. The
   punishment is lost time, never lost control.
 - **Other cars**: contact pushes cars apart and trades some speed, heavier cars
-  giving way less. It never turns a car or ends a drift by itself, and no car can
+  giving way less, and happens where the drawn bodies meet: each car is as long and as wide to hit as it looks. It never turns a car or ends a drift by itself, and no car can
   hold another against a wall. The game knows who ran into whom, and so do the MCs.
 - **Off-line penalty**: none in MLP (track is walled).
 
 **Manual transmission.** An option on the select screen, off by default and remembered. Rivals are always automatic.
 
 - Each gear pulls strongly over a band of speeds, bogs below it and runs out of breath above it. In the right gear
-  the car pulls harder than an automatic and tops out slightly higher, which is worth 1 to 2% of a lap. An automatic is
+  the car pulls harder than an automatic and tops out slightly higher, which is worth about 1% of a race. Being slow to
+  change down costs a little of that, never the race. An automatic is
   the car as the rest of this document describes it.
 - The HUD shows the gear between the two shift controls, and the one to press lights up. Following it is good enough.
 - **A change down is a second way into a drift**: it does the job of the lift. Steer, keep the throttle down, drop a gear.
@@ -163,7 +165,8 @@ Arcade, not sim. The gearbox is automatic unless the player asks for a manual.
 rated 1 to 5 for speed, acceleration, handling and drift on the select screen.
 The ratings are worked out from those same numbers. The Comet has a 3 for
 everything and is the one to start with; every other car is worse than that at
-something. A track's records are shared by all nine and say who set them.
+something. A track's records are shared by all nine and by both gearboxes, and say
+who set them, with an (M) if it was in a manual.
 
 **Liveries.** Stage outfits for the cars: three each, the house livery and two to earn.
 

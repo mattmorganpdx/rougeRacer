@@ -5,7 +5,9 @@
 A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Nine drivers to
 pick from, eight rivals, one track, three laps, and a clock that only checkpoints can feed.
 
-![Glim in eighth, picking a way through the field on Neon Boardwalk](docs/screens/field.png)
+![Razz off the back of the grid on Neon Boardwalk, with Kit alongside and the pack ahead](docs/screens/field.png)
+
+![Tonight's line-up: Cortina and the Duchess on the turntable, in the Crown Jewels livery](docs/screens/select.png)
 
 ## Play
 
@@ -31,7 +33,7 @@ pnpm dev
 **To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
 for more angle, let go to straighten up. Drifting fills the Glam Meter; when it is full, Showtime is a three-second boost.
 
-**Manual gearbox:** change when the HUD lights up a shift key and you are slightly quicker than the automatic. Changing down
+**Manual gearbox:** change when the HUD lights up a shift key and you are about 1% quicker than the automatic. Changing down
 while steering, throttle and all, also starts a drift.
 
 Some browsers do not accept a gamepad button as permission to play sound. If it is silent, click once or press a key.
@@ -45,7 +47,7 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest cars` | The good bot in each of the nine cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
 | `pnpm playtest gears` | Automatic against manual in each car, and against never changing gear. Takes `--seeds N`. The two above take `--manual`. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, three times, picking drivers on the way. Takes about eight minutes and saves screenshots. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers. Takes about nine minutes and saves screenshots. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
 | `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels. Give it a folder to get WAVs to listen to. |
