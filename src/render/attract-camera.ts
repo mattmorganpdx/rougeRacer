@@ -1,4 +1,3 @@
-import type { CarState } from '../car/types';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
 import type { CameraPose } from './chase-camera';
@@ -40,18 +39,6 @@ function gridShot(track: Track, t: number, gridS: number): CameraPose {
     tz: c.pos.z + c.right.z * lateral + Math.cos(angle) * 20,
     fov: 48,
   };
-}
-
-/** Seconds for the select screen's camera to swing across the front of the car and back, and how far, in radians. */
-const SWING_TIME = 16;
-const SWING = 0.45;
-
-/** The select screen's view: the player's car where it is parked, three-quarters on and a little above the middle of the picture. */
-export function selectPose(track: Track, time: number, car: Pick<CarState, 's' | 'x' | 'y' | 'z' | 'heading'>): CameraPose {
-  const angle = car.heading - 0.6 + Math.sin((time / SWING_TIME) * Math.PI * 2) * SWING;
-  const [x, z] = [car.x + Math.sin(angle) * 6, car.z + Math.cos(angle) * 6];
-  const { sample, lateral } = track.project(x, z, car.s);
-  return { x, y: surfaceY(sample, lateral) + 1.5, z, tx: car.x, ty: car.y + 0.05, tz: car.z, fov: 50 };
 }
 
 function flight(track: Track, { at, speed, height, lateral }: (typeof FLIGHTS)[number], t: number): CameraPose {

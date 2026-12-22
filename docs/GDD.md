@@ -183,9 +183,12 @@ Touch controls are post-MLP.
 
 ### 4.1 MLP content
 
-- **Cars**: the nine in §2. Until each has a body of its own they are all drawn as
-  the Comet: Glim's pink wedge-shaped 80s sports coupé with pop-up
-  headlights and a star on the bonnet. Balanced stats.
+- **Cars**: the nine in §2, each with a body of its own (`render/cars/`), told
+  apart by outline before colour: the Comet's wedge and high wing, the Minuet's
+  short tall box, the Bluenote's bonnet and drawn-in tail, the Sashay's single
+  curve and ducktail, the Kickdrum's shoulders and blower, the Tantrum's low flat
+  tail, the Knuckle's slab and chimneys, the Drizzle's keytar case on the roof,
+  the Duchess's fins.
 - **Track: Neon Boardwalk** — a ~3 km seaside city circuit at permanent
   sunset. Start/finish straight passes under a concert stage arch; fast
   beachfront sweepers; a tunnel through the pier arcade; a tight uphill
@@ -234,7 +237,7 @@ either end. Retry goes straight to the countdown with the same driver.
 - **Title**: logo, "PRESS START", size of the field and laps, best lap and best
   race, controls hint.
 - **Select**: the nine in a row per band with their cars, the highlighted driver's
-  car on the grid, and its name and four ratings.
+  car on a turntable out at sea in front of the sunset, and its name and four ratings.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
   countdown clock, speed, lap n/N, current/best lap time, map, Glam Meter, MC
   caption cards. Small windows show only the cars ahead and behind.

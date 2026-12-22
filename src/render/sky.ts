@@ -99,7 +99,7 @@ export class Sky {
     const seaAz = Math.atan2(sun[0], sun[2]);
     const N = 90;
     const at = (az: number, y: number): V3 => [Math.sin(az) * 1300, y, Math.cos(az) * 1300];
-    let h0 = 60;
+    let h0 = hasSea ? 0 : 60;
     for (let i = 0; i < N; i++) {
       const az = seaAz + (i / N) * Math.PI * 2;
       const next = seaAz + ((i + 1) / N) * Math.PI * 2;
@@ -119,8 +119,10 @@ export class Sky {
     return mesh;
   }
 
-  update(time: number, camera: THREE.Camera): void {
+  /** `sunHeight` is the y of a unit vector towards the sun. */
+  update(time: number, camera: THREE.Camera, sunHeight: number): void {
     this.uniforms.time.value = time;
+    this.uniforms.sun.value.y = sunHeight;
     this.group.position.copy(camera.position);
   }
 }

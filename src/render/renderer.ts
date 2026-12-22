@@ -5,12 +5,12 @@ import type { EventBus, GamePhase } from '../core/events';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
-import { attractPose, selectPose } from './attract-camera';
+import { attractPose } from './attract-camera';
 import { CarFx, type FxCar } from './car-fx';
 import { carModel } from './car-models';
 import { CarView } from './car-view';
 import { ChaseCamera, TOP_SPEED, type CameraPose } from './chase-camera';
-import { applyDebugView, readDebugView, type DebugView } from './debug';
+import { applyDebugView, lineupPose, readDebugView, type DebugView } from './debug';
 import { TrackField } from './field';
 import { Fleet, glowColor } from './fleet';
 import { Overlay, Particles } from './fx';
@@ -21,6 +21,7 @@ import { NameTags } from './name-tags';
 import { PAL } from './palette';
 import { buildRoad } from './road';
 import { buildFloor, buildScenery, buildTerrain } from './scenery';
+import { Showcase } from './showcase';
 import { SignBuilder } from './signs';
 import { FOG_FAR, FOG_NEAR, Sea, Sky } from './sky';
 
@@ -55,6 +56,9 @@ export class Renderer {
   private gates: HoloGate[];
   private hemi = new THREE.HemisphereLight(0xffd8f4, 0xb884d4, 2.7);
   private key = new THREE.DirectionalLight(0xffc48a, 2.2);
+  private showcase: Showcase;
+  private lightDir: V3;
+  private sunHeight: number;
   private tunnel = 0;
   private debug: DebugView | null;
 
@@ -87,10 +91,10 @@ export class Renderer {
     const sea = field.seaDir;
     const sun: V3 = norm(sea ? [sea.x, 0.15, sea.z] : [-0.5, 0.15, 0.85]);
     // Scenery is lit as if the sun were higher than it is drawn, so tops and sides both catch it.
-    const lightDir = norm([sun[0], 0.55, sun[2]]);
+    const lightDir = (this.lightDir = norm([sun[0], 0.55, sun[2]]));
+    this.sunHeight = sun[1];
 
     this.scene.fog = new THREE.Fog(PAL.fog, FOG_NEAR, FOG_FAR);
-    this.key.position.set(...lightDir);
     this.scene.add(this.hemi, this.key, this.key.target);
 
     this.sky = new Sky(sun, sea !== null);
@@ -126,10 +130,13 @@ export class Renderer {
       this.particles.points,
     );
     if (this.wheel) this.scene.add(this.wheel.group);
+    this.showcase = new Showcase(field, sun);
+    this.scene.add(this.showcase.group);
 
     bus.on('phase', ({ phase }) => {
       this.phase = phase;
       this.phaseTime = 0;
+      if (phase === 'select') this.showcase.restart();
     });
     bus.on('gridReset', () => this.reset());
     // Keeps the pan across the grid in step with the clock when frames are slow.
@@ -164,6 +171,7 @@ export class Renderer {
     this.chase.snap();
     this.fx.reset();
     this.overlay.clear();
+    this.showcase.restart();
     this.tags?.reset();
     this.boosting = false;
     this.shake = this.gridTime = 0;
@@ -194,23 +202,28 @@ export class Renderer {
     if (this.debug?.fx === 'hit' && this.shake < 0.01) this.onWallHit(12);
     if (this.debug?.rivalFx === 'hit' && Math.random() < dt * 4) this.onContact(field[0].id, field[field.length - 1].id, 8);
 
+    const { showcase } = this;
+    // Views asked for in the URL are of the track.
+    showcase.group.visible = this.phase === 'select' && this.debug?.at == null && !this.debug?.lineup;
     fleet.begin();
     field.forEach((racer, i) => {
       // Rivals feather the pedal to trim their speed, which is not braking.
       const { brake } = racer.input;
       const braking = i === 0 ? Math.max(brake, input?.brake ?? 0) > 0.05 : brake >= PEDAL_ON;
       this.views[i].update(racer.car, this.track, braking, this.camera.position, dt);
+      if (i === 0 && showcase.group.visible) showcase.update(this.views[0].pose, racer.driver.band, dt);
       fleet.place(i, this.views[i].pose, this.time, i > 0);
     });
     fleet.end();
     const { showtime } = this.views[0].pose;
     this.lightTunnel(car, dt);
+    this.key.position.set(...(showcase.group.visible ? showcase.light : this.lightDir));
     this.placeCamera(car, rivals, showtime, dt);
     this.fx.emit([...this.drawn.values()], dt);
 
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
     this.particles.update(dt, focal);
-    this.sky.update(this.time, this.camera);
+    this.sky.update(this.time, this.camera, showcase.group.visible ? showcase.sunHeight : this.sunHeight);
     this.sea?.update(this.time);
     this.crowd.update(this.time, showtime);
     this.lights.update(this.time, this.camera.position);
@@ -218,7 +231,7 @@ export class Renderer {
     for (const g of this.gates) g.update(this.time, dt);
     const racing = this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'paused';
     const tagged = rivals.map(({ driver, position }, i) => ({ driver, position, root: this.views[i + 1].pose.root }));
-    tags.update(tagged, racing, this.camera, this.renderer.getSize(this.size), this.time, dt);
+    tags.update(tagged, racing && !this.debug?.lineup, this.camera, this.renderer.getSize(this.size), this.time, dt);
 
     const rush = Math.max(0, (car.speed / TOP_SPEED - 0.8) / 0.2);
     this.overlay.update(this.time, dt, showtime, Math.min(1, rush), this.camera.aspect);
@@ -279,9 +292,10 @@ export class Renderer {
   }
 
   private cameraPose(car: CarState, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): CameraPose {
+    if (this.debug?.lineup) return lineupPose(this.debug, this.track);
     const parked = this.debug?.at != null;
     if (this.phase === 'title' && !parked) return attractPose(this.track, this.phaseTime, car.s);
-    if (this.phase === 'select' && !parked) return selectPose(this.track, this.phaseTime, car);
+    if (this.showcase.group.visible) return this.showcase.view;
     // A pause during the countdown must not end the grid view.
     const onGrid = this.phase === 'countdown' || (this.phase === 'paused' && this.gridTime > 0 && this.gridTime < 3);
     const chase = this.chase.update(car, showtime, dt, rivals.map((r) => r.car), onGrid && !parked);

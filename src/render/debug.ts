@@ -1,6 +1,9 @@
 import type { CarState } from '../car/types';
 import type { Racer } from '../race/racers';
+import { ROSTER } from '../race/roster';
+import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
+import type { CameraPose } from './chase-camera';
 
 /**
  * URL switches for looking at the renderer without driving there, e.g. for `pnpm shot`. Dev server only:
@@ -10,6 +13,9 @@ import type { Track } from '../track/types';
  *                       or do as `pack` with the last of them on the player's bumper or at their side
  *   ?rivalfx=drift|showtime|brake|hit  the same states on every other rival; `hit` has the last of
  *                       them bumping the player
+ *   ?lineup=rear|quarter|side|front  the whole field parked three by three in roster order, seen from there through a
+ *                       long lens; with `view`, at that fraction of the lap
+ *   ?paint=plain        everyone in the same grey, to judge the cars by shape alone
  * They only change what is drawn; the simulation never sees them.
  */
 export interface DebugView {
@@ -17,6 +23,8 @@ export interface DebugView {
   fx: string | null;
   rivals: string | null;
   rivalFx: string | null;
+  lineup: string | null;
+  paint: string | null;
 }
 
 /** Metres ahead of the player and right of the centreline. */
@@ -32,15 +40,24 @@ const FORMATIONS: Record<string, Place[]> = {
   beside: [...PACK.slice(0, 7), [-1.5, 2.3]],
 };
 
+/** How far the cars of a line-up are turned from the way the camera looks, radians. */
+const TURNS: Record<string, number> = { rear: 0, quarter: 2.5, side: Math.PI / 2, front: Math.PI };
+/** Metres between the cars of a line-up, across and along the road. */
+const SPREAD = { across: 4.6, along: 12 };
+
+const PLAIN = new Map(ROSTER.map((d) => [d.id, { ...d, colors: { body: 0xb0a8c8, accent: 0x8078a0 } }]));
+
 export function readDebugView(search: string): DebugView | null {
   const q = new URLSearchParams(search);
   const view = q.get('view');
-  const debug = { at: view === null ? null : Number(view) || 0, fx: q.get('fx'), rivals: q.get('rivals'), rivalFx: q.get('rivalfx') };
+  const debug = { at: view === null ? null : Number(view) || 0, fx: q.get('fx'), rivals: q.get('rivals'), rivalFx: q.get('rivalfx'), lineup: q.get('lineup'), paint: q.get('paint') };
   return Object.values(debug).every((v) => v === null) ? null : debug;
 }
 
 /** The racers to draw: copies of the real ones with the requested positions and effects applied. */
 export function applyDebugView(debug: DebugView, racers: readonly Readonly<Racer>[], track: Track): Readonly<Racer>[] {
+  if (debug.paint === 'plain') racers = racers.map((racer) => ({ ...racer, driver: PLAIN.get(racer.id) ?? racer.driver }));
+  if (debug.lineup !== null) return lineUp(debug, racers, track);
   const formation = debug.at !== null && debug.rivals !== null ? (FORMATIONS[debug.rivals] ?? PACK) : null;
   return racers.map((racer, i) => {
     const car = { ...racer.car };
@@ -54,6 +71,27 @@ export function applyDebugView(debug: DebugView, racers: readonly Readonly<Racer
     if (fx === 'brake') input.brake = 1;
     return { ...racer, car, input };
   });
+}
+
+/** On the beach straight, unless told otherwise. */
+const lineupAt = (debug: DebugView, track: Track) => (debug.at ?? 0.02) * track.length;
+
+function lineUp(debug: DebugView, racers: readonly Readonly<Racer>[], track: Track): Readonly<Racer>[] {
+  return racers.map((racer) => {
+    const car = { ...racer.car };
+    const i = ROSTER.findIndex((d) => d.id === racer.id);
+    park(car, track, lineupAt(debug, track) + (2 - Math.floor(i / 3)) * SPREAD.along, ((i % 3) - 1) * SPREAD.across);
+    car.heading += TURNS[debug.lineup!] ?? 0;
+    car.speed = car.vx = car.vz = 0;
+    return { ...racer, car };
+  });
+}
+
+/** The camera for `?lineup`: about as far above the cars as the chase camera sees rivals from. */
+export function lineupPose(debug: DebugView, track: Track): CameraPose {
+  const from = track.sampleAt(lineupAt(debug, track) - 48);
+  const to = track.sampleAt(lineupAt(debug, track) + SPREAD.along);
+  return { x: from.pos.x, y: surfaceY(from, 0) + 13, z: from.pos.z, tx: to.pos.x, ty: to.pos.y + 0.6, tz: to.pos.z, fov: 9.5 };
 }
 
 function park(car: CarState, track: Track, s: number, lateral: number): void {

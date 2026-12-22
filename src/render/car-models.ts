@@ -1,6 +1,14 @@
 import type * as THREE from 'three';
 import type { CarBody, DriverDef } from '../race/roster';
-import { cometModel } from './comet';
+import { bluenote } from './cars/bluenote';
+import { comet } from './cars/comet';
+import { drizzle } from './cars/drizzle';
+import { duchess } from './cars/duchess';
+import { kickdrum } from './cars/kickdrum';
+import { knuckle } from './cars/knuckle';
+import { minuet } from './cars/minuet';
+import { sashay } from './cars/sashay';
+import { tantrum } from './cars/tantrum';
 import type { V3 } from './geometry';
 
 export type Band = DriverDef['band'];
@@ -22,14 +30,22 @@ export interface CarModel {
   /** Wheel centres, front pair first. */
   hubs: readonly V3[];
   wheelRadius: number;
+  wheelWidth: number;
   /** Drawn size in metres from the middle, for the shadow and for keeping corners out of the walls. */
   halfLength: number;
   halfWidth: number;
 }
 
-/** Bodies without an entry are drawn as the Comet. */
-const MODELS: Partial<Record<CarBody, CarModel>> = {
-  wedge: cometModel,
+const MODELS: Record<CarBody, CarModel> = {
+  wedge: comet,
+  hatchback: minuet,
+  tourer: bluenote,
+  fastback: sashay,
+  muscle: kickdrum,
+  supercar: tantrum,
+  bruiser: knuckle,
+  saloon: drizzle,
+  finned: duchess,
 };
 
-export const carModel = (body: CarBody): CarModel => MODELS[body] ?? cometModel;
+export const carModel = (body: CarBody): CarModel => MODELS[body];

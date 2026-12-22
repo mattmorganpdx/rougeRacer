@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DriverDef } from '../race/roster';
 import { type CarColors, type CarModel, carModel } from './car-models';
-import { cometModel, deepen, wheelGeometry } from './comet';
+import { deepen, WHEEL, wheelGeometry } from './cars/kit';
 import { mixHex, type V3 } from './geometry';
 import { PAL } from './palette';
 
@@ -93,22 +93,33 @@ function auraGeometry(): THREE.BufferGeometry {
   return colored(pos, col, 4);
 }
 
-/** Lamps and marks come in one instanced pair for each kind of model and band. */
-interface Trim {
-  lamps: THREE.InstancedMesh;
-  marks: THREE.InstancedMesh;
+const WHEELS = 4;
+/** Drawn half-size of a car whose shadow is the size of the shadow geometry. */
+const SHADOW = { halfWidth: 0.95, halfLength: 2.1 };
+
+/** Different shapes in one draw call, one of each. */
+function batch(shapes: readonly THREE.BufferGeometry[], material: THREE.Material): THREE.BatchedMesh {
+  const vertices = shapes.reduce((sum, g) => sum + g.getAttribute('position').count, 0);
+  const mesh = new THREE.BatchedMesh(shapes.length, vertices, 0, material);
+  for (const shape of shapes) {
+    mesh.addInstance(mesh.addGeometry(shape));
+    shape.dispose();
+  }
+  // Its bounds would be those of the whole field; each shape is still culled on its own.
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
-const WHEELS = 4;
-
-/** Every car on screen. Only the painted shells are drawn one by one; all the other parts are instanced across the field. */
+/**
+ * Every car on screen. No two shells, lamps or marks are the same shape, so those are batched; the parts all cars share
+ * are instanced.
+ */
 export class Fleet {
   readonly group = new THREE.Group();
-  private shells: THREE.Mesh[];
   private models: CarModel[];
-  private trims: Trim[] = [];
-  /** Which trim each car wears, and its index within it. */
-  private worn: { trim: Trim; slot: number }[] = [];
+  private shells: THREE.BatchedMesh;
+  /** Every car's lamps, then every car's mark. */
+  private lit: THREE.BatchedMesh;
   private wheels: THREE.InstancedMesh;
   private shadows: THREE.InstancedMesh;
   private pools: THREE.InstancedMesh;
@@ -121,6 +132,7 @@ export class Fleet {
 
   private color = new THREE.Color();
   private chassis = new THREE.Matrix4();
+  private body = new THREE.Matrix4();
   private part = new THREE.Matrix4();
   private turn = new THREE.Matrix4();
   private euler = new THREE.Euler();
@@ -129,11 +141,7 @@ export class Fleet {
     const n = cast.length;
     const paint = this.use(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     this.models = cast.map((d) => carModel(d.car.body));
-    this.shells = cast.map((d, i) => {
-      const mesh = new THREE.Mesh(this.models[i].shell(d.colors, d.band), paint);
-      mesh.matrixAutoUpdate = false;
-      return mesh;
-    });
+    this.shells = batch(cast.map((d, i) => this.models[i].shell(d.colors, d.band)), paint);
     this.glows = cast.map((d) => glowColor(d.colors));
 
     const instanced = (geo: THREE.BufferGeometry, material: THREE.Material, count: number) => {
@@ -150,18 +158,8 @@ export class Fleet {
     const lamp = this.use(new THREE.MeshBasicMaterial({ vertexColors: true }));
     const veil = this.use(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     const shade = this.use(new THREE.MeshBasicMaterial({ color: PAL.ink, transparent: true, opacity: 0.55, depthWrite: false }));
-    const wearers = new Map<string, number[]>();
-    const kinds = [...new Set(this.models)];
-    cast.forEach(({ band }, i) => {
-      const key = `${kinds.indexOf(this.models[i])} ${band}`;
-      wearers.set(key, [...(wearers.get(key) ?? []), i]);
-    });
-    for (const cars of wearers.values()) {
-      const [model, { band }] = [this.models[cars[0]], cast[cars[0]]];
-      const trim = { lamps: instanced(model.lamps(band), lamp, cars.length), marks: instanced(model.mark(band), lamp, cars.length) };
-      this.trims.push(trim);
-      cars.forEach((car, slot) => (this.worn[car] = { trim, slot }));
-    }
+    this.lit = batch([...cast.map((d, i) => this.models[i].lamps(d.band)), ...cast.map((d, i) => this.models[i].mark(d.band))], lamp);
+    for (let i = 0; i < 2 * n; i++) this.lit.setColorAt(i, this.color.setHex(0xffffff));
     this.wheels = instanced(wheelGeometry(), paint, n * WHEELS);
     this.shadows = instanced(new THREE.PlaneGeometry(2.2, 4.3).rotateX(-Math.PI / 2).translate(0, 0.03, 0), shade, n);
     this.pools = instanced(poolGeometry(), light, n);
@@ -169,15 +167,15 @@ export class Fleet {
     this.flares = instanced(fan([0, 0, 0], disc, [1, 0.35, 0.3], [0, 0, 0]), light, this.models.reduce((sum, m) => sum + m.lampSpots.length, 0));
     this.auras = instanced(auraGeometry(), veil, n);
     // Every mesh that will be tinted is so from the start: a first tint later on would mean a new shader mid-race.
-    for (const mesh of [...this.trims.map((t) => t.lamps), this.pools, this.flares, this.auras]) {
+    for (const mesh of [this.pools, this.flares, this.auras]) {
       for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, this.color.setHex(0xffffff));
     }
-    this.group.add(...this.shells, ...this.instances);
+    this.group.add(this.shells, this.lit, ...this.instances);
   }
 
   private get instances(): THREE.InstancedMesh[] {
-    const { trims, wheels, shadows, pools, flares, auras } = this;
-    return [...trims.flatMap((t) => [t.lamps, t.marks]), wheels, shadows, pools, flares, auras];
+    const { wheels, shadows, pools, flares, auras } = this;
+    return [wheels, shadows, pools, flares, auras];
   }
 
   private use<M extends THREE.Material>(material: M): M {
@@ -192,24 +190,21 @@ export class Fleet {
 
   /** `aura` lets Showtime put a star round the car, which would be in the way on the car the camera follows. */
   place(i: number, pose: CarPose, time: number, aura: boolean): void {
-    const { chassis, part, turn, euler, color } = this;
+    const { chassis, body, part, turn, euler, color } = this;
     chassis.copy(pose.root).multiply(turn.makeRotationY(pose.yaw));
-    const body = this.shells[i].matrix;
     body.copy(chassis).multiply(turn.makeRotationFromEuler(euler.set(pose.pitch, 0, pose.roll, 'XYZ')));
-    this.shells[i].matrixWorldNeedsUpdate = true;
+    this.shells.setMatrixAt(i, body);
+    this.lit.setMatrixAt(i, body);
+    this.lit.setMatrixAt(this.cast.length + i, body);
+    this.lit.setColorAt(i, color.setHex(pose.braking ? LAMP_ON : LAMP_OFF));
 
     const model = this.models[i];
-    const { trim, slot } = this.worn[i];
-    trim.marks.setMatrixAt(slot, body);
-    trim.lamps.setMatrixAt(slot, body);
-    trim.lamps.setColorAt(slot, color.setHex(pose.braking ? LAMP_ON : LAMP_OFF));
-
-    const size = model.wheelRadius / cometModel.wheelRadius;
+    const [wide, tall] = [model.wheelWidth / WHEEL.width, model.wheelRadius / WHEEL.radius];
     model.hubs.forEach((hub, k) => {
-      part.makeRotationFromEuler(euler.set(pose.spin, k < 2 ? pose.steer : 0, 0, 'YXZ')).multiply(turn.makeScale(size, size, size)).setPosition(...hub);
+      part.makeRotationFromEuler(euler.set(pose.spin, k < 2 ? pose.steer : 0, 0, 'YXZ')).multiply(turn.makeScale(wide, tall, tall)).setPosition(...hub);
       this.wheels.setMatrixAt(i * WHEELS + k, part.premultiply(chassis));
     });
-    part.makeScale(model.halfWidth / cometModel.halfWidth, 1, model.halfLength / cometModel.halfLength);
+    part.makeScale(model.halfWidth / SHADOW.halfWidth, 1, model.halfLength / SHADOW.halfLength);
     this.shadows.setMatrixAt(i, part.premultiply(chassis));
 
     const flash = pose.showtime > 0.1 && Math.floor(time * 10) % 2 === 1;
@@ -249,7 +244,7 @@ export class Fleet {
     this.group.removeFromParent();
     this.group.traverse((o) => {
       if (o instanceof THREE.Mesh) o.geometry.dispose();
-      if (o instanceof THREE.InstancedMesh) o.dispose();
+      if (o instanceof THREE.InstancedMesh || o instanceof THREE.BatchedMesh) o.dispose();
     });
     for (const m of this.materials) m.dispose();
   }
