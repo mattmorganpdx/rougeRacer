@@ -1,8 +1,9 @@
 // Race the bots in Node, far faster than real time: `pnpm playtest [profile...] [--trace] [--seeds N] [--rivals]`
 // profiles: clean, grip, sloppy (default: all). --trace prints speed along the lap. --seeds races each N times with different luck.
-// --rivals puts the bots in the full field instead of solo.
+// --rivals puts the bots in the full field instead of solo; with --seeds it reports how the field got on too.
 // `pnpm playtest field [--seeds N]` races the AI drivers with one of them in the player's seat; each seed shuffles the grid.
 import { createServer } from 'vite';
+import { fieldTable } from './field-table.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -13,6 +14,7 @@ const load = (path) => vite.ssrLoadModule(path);
 const { PROFILES } = await load('/src/dev/bot.ts');
 const { playtest } = await load('/src/dev/playtest.ts');
 const { raceField, shuffledGrid } = await load('/src/dev/field-race.ts');
+const { reseeded, soloLaps } = await load('/src/dev/field-watch.ts');
 const { RIVALS } = await load('/src/race/roster.ts');
 const { trackDefs } = await load('/src/track/tracks/index.ts');
 const { buildTrack } = await load('/src/track/build.ts');
@@ -23,6 +25,7 @@ await vite.close();
 
 const track = buildTrack(trackDefs[0]);
 const rivals = flag('--rivals') ? RIVALS : [];
+const solo = new Map(rivals.map((r) => [r.id, soloLaps(track, r)]));
 const names = args.filter((a) => a in PROFILES);
 const list = (values, digits = 1) => values.map((v) => v.toFixed(digits)).join('  ');
 const where = (s) => `${s.toFixed(0)}m ${zoneAt(track, s)?.kind ?? 'road'}`;
@@ -74,8 +77,18 @@ function showField(seed) {
   }
 }
 
+/** Average wall time of one step of the whole race, with every car driven by the AI. */
+function stepCost() {
+  raceField(track, RIVALS);
+  const from = performance.now();
+  const { racers } = raceField(track, RIVALS);
+  const steps = Math.max(...racers.map((r) => r.finishTime)) * 60;
+  return (performance.now() - from) / steps;
+}
+
 if (args.includes('field')) {
   for (let seed = 0; seed < seeds; seed++) showField(seed);
+  console.log(`\nOne step of the nine-car race takes ${stepCost().toFixed(3)} ms on average`);
   process.exit();
 }
 for (const name of names.length ? names : Object.keys(PROFILES)) {
@@ -84,7 +97,7 @@ for (const name of names.length ? names : Object.keys(PROFILES)) {
     show(playtest(track, comet, profile, rivals));
     continue;
   }
-  const runs = Array.from({ length: seeds }, (_, i) => playtest(track, comet, { ...profile, seed: i + 1 }, rivals));
+  const runs = Array.from({ length: seeds }, (_, i) => playtest(track, comet, { ...profile, seed: i + 1 }, reseeded(rivals, i)));
   const range = (values, digits = 1) => {
     const v = values.filter((x) => x !== undefined).sort((a, b) => a - b);
     return v.length ? `${v[0].toFixed(digits)} / ${v[v.length >> 1].toFixed(digits)} / ${v[v.length - 1].toFixed(digits)}` : '-';
@@ -96,12 +109,13 @@ for (const name of names.length ? names : Object.keys(PROFILES)) {
   console.log(`  tightest gate ${range(runs.map((r) => (r.outcome === 'finish' ? Math.min(...r.gates.map((g) => g.spare)) : 0)))}`);
   console.log(`  at the flag  ${range(finished.map((r) => r.gates.at(-1).spare))}`);
   console.log(`  ran out at   ${range(runs.filter((r) => r.outcome === 'timeUp').map((r) => r.distance * track.def.laps), 2)} laps`);
-  if (rivals.length) console.log(`  place        ${range(runs.map((r) => r.position), 0)}`);
   console.log(`  wall hits    ${range(runs.map((r) => r.walls.length), 0)}`);
   console.log(`  showtimes    ${range(runs.map((r) => r.showtimes), 0)}`);
   const spots = {};
   for (const w of runs.flatMap((r) => r.walls)) spots[Math.floor(w.s / 50) * 50] = (spots[Math.floor(w.s / 50) * 50] ?? 0) + 1;
   const worst = Object.entries(spots).sort((a, b) => b[1] - a[1]).slice(0, 6);
   console.log(`  worst walls  ${worst.map(([s, n]) => `${where(Number(s))} x${n}`).join(', ')}`);
+  if (rivals.length) console.log(fieldTable(runs, solo));
 }
+if (rivals.length) console.log(`\nOne step of the nine-car race takes ${stepCost().toFixed(3)} ms on average`);
 if (!names.length) compareCorners();

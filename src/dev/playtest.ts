@@ -7,6 +7,7 @@ import type { CarSpec } from '../car/types';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
 import { Bot, type BotKeys, type BotProfile } from './bot';
+import { FieldWatch } from './field-watch';
 
 export interface GateReport {
   lap: number;
@@ -47,6 +48,8 @@ export interface PlaytestReport {
   events: { t: number; type: keyof GameEvents; payload: unknown }[];
   /** One entry per step from GO, for replaying the race in a browser. Bits: left, right, throttle, brake, showtime. */
   keys: number[];
+  /** Every car's race, run on behind the results until the last rival is home; null in a solo race. */
+  field: Pick<FieldWatch, 'racers' | 'contacts' | 'leadChanges'> | null;
 }
 
 const KEYS = ['left', 'right', 'throttle', 'brake', 'showtime'] as const satisfies readonly (keyof BotKeys & Action)[];
@@ -85,6 +88,7 @@ export function playtest(track: Track, car: CarSpec, profile: BotProfile, rivals
     reached: [],
     events,
     keys: [],
+    field: null,
   };
 
   const types = [
@@ -123,11 +127,13 @@ export function playtest(track: Track, car: CarSpec, profile: BotProfile, rivals
 
   game.start();
   while (game.phase === 'countdown') game.update(STEP, input.read(STEP).car);
+  const watch = rivals.length > 0 ? new FieldWatch(game, bus) : null;
   while (game.phase === 'racing' && game.race.elapsed < GIVE_UP) {
     const keys = bot.update(game.car, STEP);
     report.keys.push(packKeys(keys));
     for (const k of KEYS) hold(k, keys[k]);
     game.update(STEP, input.read(STEP).car);
+    watch?.step();
 
     const { car } = game;
     sliding = car.drifting;
@@ -145,5 +151,12 @@ export function playtest(track: Track, car: CarSpec, profile: BotProfile, rivals
   report.total = game.race.elapsed;
   report.laps = [...game.race.lapTimes];
   report.distance = Math.min(1, game.car.progress / (track.length * track.def.laps));
+  if (watch) {
+    for (let t = 0; watch.waiting && t < GIVE_UP; t += STEP) {
+      game.update(STEP, input.read(STEP).car);
+      watch.step();
+    }
+    report.field = { racers: watch.racers, contacts: watch.contacts, leadChanges: watch.leadChanges };
+  }
   return report;
 }
