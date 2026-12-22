@@ -1,13 +1,48 @@
 # Rouge Racer
 
-Big hair, bigger slides. A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track.
+*Big hair. Bigger slides.*
+
+A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. One car, one
+track, three laps, and a clock that only checkpoints can feed.
+
+![The Comet in Showtime on Neon Boardwalk](docs/screens/showtime.png)
+
+## Play
 
 ```
 pnpm install
 pnpm dev
 ```
 
+| | Keyboard | Gamepad |
+|---|---|---|
+| Steer | ← → or A D | Left stick or D-pad |
+| Throttle | ↑ or W | RT or A |
+| Brake / reverse | ↓ or S | LT or X |
+| Showtime | Space | B or RB |
+| Pause | Esc or P | Start |
+| Start / continue | Enter or Space | A |
+| Retry (results, pause) | R | Y |
+| Back to title (results, pause) | Backspace | View |
+| Sound on/off | M | |
+
+**To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
+for more angle, let go to straighten up. Drifting fills the Glam Meter; when it is full, Showtime is a three-second boost.
+
+Some browsers do not accept a gamepad button as permission to play sound. If it is silent, click once or press a key.
+
+## Develop
+
+| | |
+|---|---|
+| `pnpm check` | Typecheck, unit tests and build. Must pass before a PR. |
+| `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, three times. Takes about eight minutes and saves screenshots. |
+| `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
+| `pnpm map` | ASCII map, corner list and validation for a track. |
+| `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels. Give it a folder to get WAVs to listen to. |
+
+The browser scripts need Google Chrome installed.
+
 - [Game design document](docs/GDD.md)
 - [Roadmap](docs/ROADMAP.md)
-
-Controls: arrows or WASD to drive, Space for Showtime.
