@@ -1,25 +1,15 @@
 import * as THREE from 'three';
+import type { DriverDef } from '../race/roster';
 import { GeoBuilder, scaleHex, UP, type V3 } from './geometry';
 import { PAL } from './palette';
 
-const WHEEL_RADIUS = 0.35;
+export const WHEEL_RADIUS = 0.35;
 const FRONT_AXLE = 1.38;
 const REAR_AXLE = -1.36;
-
-export interface CometPose {
-  /** Metres rolled since the last frame. */
-  travel: number;
-  /** Visual front-wheel angle, radians, positive left. */
-  steer: number;
-  /** Body lean, radians, positive lifts the left side. */
-  roll: number;
-  /** Nose dive, radians, positive drops the nose. */
-  pitch: number;
-  /** Extra body yaw on top of the heading, radians, positive left. */
-  yaw: number;
-  braking: boolean;
-  showtime: number;
-}
+/** Wheel centres in the car's frame, front pair first. */
+export const HUBS: readonly V3[] = [FRONT_AXLE, REAR_AXLE].flatMap((z) => [-1, 1].map((s): V3 => [s * (z > 0 ? 0.88 : 0.95), WHEEL_RADIUS, z]));
+/** Centres of the two rear lamp clusters in the body's frame. */
+export const LAMPS: readonly V3[] = [[-0.62, 0.78, -2.14], [0.62, 0.78, -2.14]];
 
 /** A body cross-section: half-width and height at sill, beltline and deck. */
 type Section = [z: number, sillW: number, sillY: number, beltW: number, beltY: number, deckW: number, deckY: number];
@@ -42,14 +32,11 @@ const CABIN: [z: number, baseW: number, baseY: number, roofW: number, roofY: num
   [-1.72, 0.8, 0.9, 0.7, 0.94],
 ];
 
-export interface CometColors {
-  body: number;
-  /** Stripes and spoiler edge. */
-  accent: number;
-}
+export type Band = DriverDef['band'];
+export type CometColors = DriverDef['colors'];
 
 /** The same colour, more saturated: turns the Comet's pink into its hot pink trim. */
-function deepen(hex: number): number {
+export function deepen(hex: number): number {
   const ch = (shift: number) => {
     const c = (hex >> shift) & 255;
     return Math.max(0, Math.round(c - (255 - c) / 6));
@@ -57,14 +44,22 @@ function deepen(hex: number): number {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-function bodyGeometry({ body, accent }: CometColors): THREE.BufferGeometry {
+/**
+ * The shared shell in a driver's two colours. The bands wear them differently, so the pattern of light and dark gives
+ * the band away before the mark can be read: Lumigrams have the second colour on the wing, Misfires on the roof,
+ * fastback and sills.
+ */
+export function bodyGeometry({ body, accent }: CometColors, band: Band): THREE.BufferGeometry {
+  const misfire = band === 'misfires';
   const trim = deepen(body);
+  const top = misfire ? accent : body;
+  const wing = misfire ? body : accent;
   const g = new GeoBuilder();
   const ring = ([z, sw, sy, bw, by, dw, dy]: Section): V3[] => [
     [sw, sy, z], [bw, by, z], [dw, dy, z], [-dw, dy, z], [-bw, by, z], [-sw, sy, z],
   ];
   const faces: V3[] = [[1, -0.3, 0], [1, 0.6, 0], UP, [-1, 0.6, 0], [-1, -0.3, 0]];
-  const lower = scaleHex(trim, 0.78);
+  const lower = misfire ? accent : scaleHex(trim, 0.78);
   const paint = [lower, body, body, body, lower];
   for (let i = 0; i < BODY.length - 1; i++) {
     const [a, b] = [ring(BODY[i]), ring(BODY[i + 1])];
@@ -90,21 +85,27 @@ function bodyGeometry({ body, accent }: CometColors): THREE.BufferGeometry {
     const [z0, bw0, by0, rw0, ry0] = CABIN[i];
     const [z1, bw1, by1, rw1, ry1] = CABIN[i + 1];
     for (const s of [-1, 1]) {
-      g.quad([s * bw0, by0, z0], [s * rw0, ry0, z0], [s * rw1, ry1, z1], [s * bw1, by1, z1], i === 1 ? glass : body, [s, 0.4, 0]);
+      g.quad([s * bw0, by0, z0], [s * rw0, ry0, z0], [s * rw1, ry1, z1], [s * bw1, by1, z1], i === 1 ? glass : top, [s, 0.4, 0]);
     }
-    g.quad([rw0, ry0, z0], [-rw0, ry0, z0], [-rw1, ry1, z1], [rw1, ry1, z1], i === 1 ? body : glass, UP);
+    g.quad([rw0, ry0, z0], [-rw0, ry0, z0], [-rw1, ry1, z1], [rw1, ry1, z1], i === 1 ? top : glass, UP);
   }
   // Windscreen glint.
   g.quad([0.45, 0.93, 0.43], [0.25, 0.93, 0.43], [0.02, 1.13, 0.05], [0.2, 1.13, 0.05], 0x7fd8ff, [0, 1, 1], true);
   for (let i = 0; i < 4; i++) {
     const t = (i + 0.7) / 4.4;
     const z = -0.85 - t * 0.9;
-    g.box([0, 1.2 - t * 0.27, z], [1.12 + t * 0.2, 0.05, 0.1], body);
+    g.box([0, 1.2 - t * 0.27, z], [1.12 + t * 0.2, 0.05, 0.1], top);
   }
 
-  // Bonnet star, lying on the slope between the nose and the cowl.
+  // The band's mark on the bonnet, lying on the slope between the nose and the cowl.
   const slope: V3 = [0, 0.13 / 0.6 / Math.hypot(1, 0.13 / 0.6), -1 / Math.hypot(1, 0.13 / 0.6)];
-  g.star([0, 0.655, 1.2], [1, 0, 0], slope, 0.42, 0.045, PAL.yellow, false);
+  if (misfire) {
+    const flat = (u: number, v: number): V3 => [u, 0.67 - v * 0.215, 1.2 + v];
+    g.tri(flat(0.2, 0.5), flat(0.1, -0.08), flat(-0.3, -0.08), PAL.white);
+    g.tri(flat(-0.2, -0.5), flat(-0.1, 0.08), flat(0.3, 0.08), PAL.white);
+  } else {
+    g.star([0, 0.655, 1.2], [1, 0, 0], slope, 0.42, 0.045, PAL.yellow, false);
+  }
 
   // Pop-up headlights, always up.
   for (const s of [-1, 1]) {
@@ -121,8 +122,7 @@ function bodyGeometry({ body, accent }: CometColors): THREE.BufferGeometry {
 
   // Tail spoiler.
   for (const s of [-1, 1]) g.box([s * 0.72, 0.88, -1.86], [0.08, 0.27, 0.3], trim);
-  g.box([0, 1.13, -1.92], [1.86, 0.07, 0.42], body, { top: trim });
-  g.box([0, 1.135, -2.14], [1.86, 0.06, 0.03], accent);
+  g.box([0, 1.1, -1.94], [1.86, 0.12, 0.44], wing);
 
   // Wheel arches.
   for (const z of [FRONT_AXLE, REAR_AXLE]) {
@@ -131,14 +131,36 @@ function bodyGeometry({ body, accent }: CometColors): THREE.BufferGeometry {
   return g.build();
 }
 
-function lampGeometry(): THREE.BufferGeometry {
+/** Rear lamps, white for tinting. Lumigrams have one bar right across, Misfires three slashes at each corner. */
+export function lampGeometry(band: Band): THREE.BufferGeometry {
   const g = new GeoBuilder();
-  for (const s of [-1, 1]) g.box([s * 0.56, 0.715, -2.1], [0.58, 0.14, 0.04], 0xffffff, { unlit: true });
-  g.star([0, 0.785, -2.11], [1, 0, 0], UP, 0.13, 0.03, 0xffffff);
+  if (band === 'lumigrams') {
+    g.box([0, 0.735, -2.1], [1.76, 0.1, 0.04], 0xffffff);
+    return g.build();
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const x = s * (0.42 + i * 0.17);
+      g.quad([x, 0.67, -2.12], [x + s * 0.11, 0.67, -2.12], [x + s * 0.2, 0.88, -2.12], [x + s * 0.09, 0.88, -2.12], 0xffffff, [0, 0, -1]);
+    }
+  }
   return g.build();
 }
 
-function wheelGeometry(): THREE.BufferGeometry {
+/** The band's mark between the rear lamps, lit up so that it shows with the sun on the far side. */
+export function markGeometry(band: Band): THREE.BufferGeometry {
+  const g = new GeoBuilder();
+  if (band === 'lumigrams') {
+    g.star([0, 0.79, -2.12], [1, 0, 0], UP, 0.25, 0.04, PAL.yellow);
+  } else {
+    const p = (x: number, y: number): V3 => [-x, 0.78 + y, -2.14];
+    g.tri(p(0.14, 0.27), p(-0.24, -0.06), p(0.08, -0.06), PAL.white);
+    g.tri(p(-0.14, -0.27), p(0.24, 0.06), p(-0.08, 0.06), PAL.white);
+  }
+  return g.build();
+}
+
+export function wheelGeometry(): THREE.BufferGeometry {
   const g = new GeoBuilder();
   g.tube([-0.16, 0, 0], [0.16, 0, 0], WHEEL_RADIUS, WHEEL_RADIUS, 10, 0x1c1230);
   for (const s of [-1, 1]) {
@@ -148,80 +170,3 @@ function wheelGeometry(): THREE.BufferGeometry {
   return g.build();
 }
 
-/** Underglow: bright under the sills, fading to nothing at the rim. */
-function glowGeometry(): THREE.BufferGeometry {
-  const N = 16;
-  const pos = [0, 0.05, 0];
-  const col = [1, 1, 1];
-  const index: number[] = [];
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    pos.push(Math.cos(a) * 1.9, 0.05, Math.sin(a) * 3.1);
-    col.push(0, 0, 0);
-    index.push(0, ((i + 1) % N) + 1, i + 1);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(index);
-  return geo;
-}
-
-/** Glim's car, which everyone drives until M3. The root sits on the road at the car's position; the body rolls and yaws above the wheels. */
-export class Comet {
-  readonly root = new THREE.Group();
-  private chassis = new THREE.Group();
-  private body = new THREE.Group();
-  private front: THREE.Group[] = [];
-  private wheels: THREE.Mesh[] = [];
-  private lamps: THREE.MeshBasicMaterial;
-  private glow: THREE.MeshBasicMaterial;
-  private spin = 0;
-
-  constructor(private colors: CometColors) {
-    const paint = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.lamps = new THREE.MeshBasicMaterial({ vertexColors: true });
-    this.body.add(new THREE.Mesh(bodyGeometry(colors), paint), new THREE.Mesh(lampGeometry(), this.lamps));
-
-    const wheel = wheelGeometry();
-    for (const z of [FRONT_AXLE, REAR_AXLE]) {
-      for (const s of [-1, 1]) {
-        const hub = new THREE.Group();
-        hub.position.set(s * (z > 0 ? 0.88 : 0.95), WHEEL_RADIUS, z);
-        const mesh = new THREE.Mesh(wheel, paint);
-        hub.add(mesh);
-        this.wheels.push(mesh);
-        if (z === FRONT_AXLE) this.front.push(hub);
-        this.chassis.add(hub);
-      }
-    }
-    this.chassis.add(this.body);
-
-    const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.2, 4.3).rotateX(-Math.PI / 2).translate(0, 0.03, 0),
-      new THREE.MeshBasicMaterial({ color: PAL.ink, transparent: true, opacity: 0.55, depthWrite: false }),
-    );
-    this.glow = new THREE.MeshBasicMaterial({
-      color: deepen(colors.body),
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.7,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const glow = new THREE.Mesh(glowGeometry(), this.glow);
-    this.chassis.add(shadow, glow);
-    this.root.add(this.chassis);
-  }
-
-  update(pose: CometPose, time: number): void {
-    this.chassis.rotation.y = pose.yaw;
-    this.body.rotation.set(pose.pitch, 0, pose.roll);
-    this.spin = (this.spin + pose.travel / WHEEL_RADIUS) % (Math.PI * 2);
-    for (const w of this.wheels) w.rotation.x = this.spin;
-    for (const h of this.front) h.rotation.y = pose.steer;
-    this.lamps.color.setHex(pose.braking ? 0xff4a58 : 0x8c1238);
-    this.glow.opacity = 0.7 + pose.showtime * (0.25 + 0.2 * Math.sin(time * 30));
-    this.glow.color.setHex(pose.showtime > 0.1 && Math.floor(time * 10) % 2 ? this.colors.accent : deepen(this.colors.body));
-  }
-}

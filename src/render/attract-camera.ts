@@ -14,27 +14,30 @@ const FLIGHTS = [
   { at: 0.78, speed: 15, height: 8, lateral: 0 },
 ];
 
-/** The title screen's view: the car waiting on the grid at `gridS`, then cuts to flights around the circuit. */
+/** The title screen's view: the field waiting on the grid, the player at `gridS`, then cuts to flights around the circuit. */
 export function attractPose(track: Track, time: number, gridS: number): CameraPose {
   const shot = Math.floor(time / SHOT) % (FLIGHTS.length + 1);
   const t = time % SHOT;
-  return shot === 0 ? beautyShot(track, t, gridS) : flight(track, FLIGHTS[shot - 1], t);
+  return shot === 0 ? gridShot(track, t, gridS) : flight(track, FLIGHTS[shot - 1], t);
 }
 
-/** Creeping round the tail of the car, which is last on the grid and kept low and right, clear of the logo and menu. */
-function beautyShot(track: Track, t: number, gridS: number): CameraPose {
-  const c = track.sampleAt(gridS);
-  const angle = Math.atan2(c.tangent.x, c.tangent.z) + Math.PI + 0.55 - t * 0.04;
-  const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
-  const [back, aside] = [10.5, 4.6];
+/**
+ * Low by the right-hand wall and drawing back from the grid, with the field strung out across the foot of the screen: the
+ * player's car, last on the grid, in the near corner and the rest beyond it. The horizon sits below the logo and menu.
+ */
+function gridShot(track: Track, t: number, gridS: number): CameraPose {
+  const c = track.sampleAt(gridS - 6.8 - t * 0.2);
+  const lateral = c.width / 2 - 1;
+  const angle = Math.atan2(c.tangent.x, c.tangent.z) + 0.42 - t * 0.008;
+  const y = surfaceY(c, lateral) + 2;
   return {
-    x: c.pos.x + dx * back,
-    y: c.pos.y + 1.3 + t * 0.05,
-    z: c.pos.z + dz * back,
-    tx: c.pos.x - dz * aside,
-    ty: c.pos.y + 3.1,
-    tz: c.pos.z + dx * aside,
-    fov: 46,
+    x: c.pos.x + c.right.x * lateral,
+    y,
+    z: c.pos.z + c.right.z * lateral,
+    tx: c.pos.x + c.right.x * lateral + Math.sin(angle) * 20,
+    ty: y + 3.7,
+    tz: c.pos.z + c.right.z * lateral + Math.cos(angle) * 20,
+    fov: 48,
   };
 }
 
