@@ -100,8 +100,8 @@ export const RIVALS: readonly DriverDef[] = [
     band: 'lumigrams',
     colors: { body: 0xffe14d, accent: 0xff1f8f },
     // Light, twitchy
-    spec: tuned('kit', { mass: 0.85, accel: 12.5, maxSpeed: 53.5, steerRate: 1.85 }),
-    ai: { pace: 0.33, aggression: 0.4, drift: 0.5, line: 0.8, erratic: 0.4, defend: 0, station: -130, seed: 9 },
+    spec: tuned('kit', { mass: 0.85, accel: 12.5, maxSpeed: 55.5, steerRate: 1.85 }),
+    ai: { pace: 0.16, aggression: 0.4, drift: 0.5, line: 0.8, erratic: 0.4, defend: 0, station: -130, seed: 9 },
   },
 ];
 
