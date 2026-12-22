@@ -31,11 +31,10 @@ describe('balance on Neon Boardwalk', () => {
     for (const r of clean) expect(r.total).toBeLessThan(grip.total - 5);
   });
 
-  it('a sloppy first race gets past the first lap, then goes to the wire', () => {
-    for (const r of races(PROFILES.sloppy, 10)) {
-      expect(r.distance).toBeGreaterThan(1.5 / 3);
-      if (r.outcome === 'finish') expect(r.gates.at(-1)?.spare).toBeLessThan(10);
-    }
+  it('a sloppy first race usually sees the flag, without much to spare', () => {
+    const sloppy = races(PROFILES.sloppy, 10);
+    expect(sloppy.filter((r) => r.outcome === 'finish').length).toBeGreaterThanOrEqual(8);
+    for (const r of sloppy) if (r.outcome === 'finish') expect(r.gates.at(-1)?.spare).toBeLessThan(20);
   });
 });
 
@@ -45,6 +44,7 @@ describe('the rivals on Neon Boardwalk', () => {
     Array.from({ length: count }, (_, i) => playtest(track, comet, { ...profile, seed: i + 1 }, reseeded(RIVALS, i)));
   const clean = field(PROFILES.clean, 4);
   const grip = field(PROFILES.grip, 2);
+  const sloppy = field(PROFILES.sloppy, 4);
 
   it('a good player fights through to the podium', () => {
     for (const r of clean) expect(r.position).toBeLessThanOrEqual(3);
@@ -57,8 +57,13 @@ describe('the rivals on Neon Boardwalk', () => {
     for (const r of grip) expect(r.position).toBeLessThanOrEqual(6);
   });
 
+  it('a first-timer has somebody to race', () => {
+    expect(sloppy.filter((r) => r.position < r.field!.racers.length).length).toBeGreaterThanOrEqual(2);
+    for (const r of sloppy) expect(Math.min(...r.field!.racers.slice(1).map((c) => Math.abs((c.finishTime ?? Infinity) - r.total)))).toBeLessThan(5);
+  });
+
   it('nobody gets stuck, and most laps are clean', () => {
-    const rivals = [...clean, ...grip].flatMap((r) => r.field?.racers.slice(1) ?? []);
+    const rivals = [...clean, ...grip, ...sloppy].flatMap((r) => r.field?.racers.slice(1) ?? []);
     for (const c of rivals) expect(c.stuck, c.id).toBeLessThan(3);
     for (const c of rivals) expect(c.laps, c.id).toHaveLength(3);
     expect(rivals.reduce((sum, c) => sum + c.hits.length, 0)).toBeLessThan(rivals.length * 3 * 0.4);

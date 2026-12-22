@@ -62,6 +62,9 @@ async function openGame({ soundNeedsKey = false } = {}) {
       polls: 0,
       /** Pad buttons to tap on the next step. */
       taps: [],
+      /** `{ step, button }` to tap on exactly that step of the race; asking from outside lands some steps late. */
+      tapAt: null,
+      pausedAt: null,
       captions: [],
       frames: 0,
       worstFrame: 0,
@@ -76,6 +79,11 @@ async function openGame({ soundNeedsKey = false } = {}) {
       const now = phase();
       if (now === 'racing' && last === 'countdown') e2e.step = 0;
       last = now;
+      if (now === 'racing' && e2e.tapAt && e2e.step >= e2e.tapAt.step) {
+        e2e.taps.push(e2e.tapAt.button);
+        e2e.pausedAt = e2e.step;
+        e2e.tapAt = null;
+      }
       const taps = e2e.taps.splice(0);
       // Pausing takes effect before that step's physics, and resuming does too.
       const pause = taps.includes(9);
@@ -250,9 +258,9 @@ await shot('11-retry-grid');
 await reach('racing');
 // The wheel keeps turning towards a held key while paused, so to stay on the recording pause where the keys are settled.
 const settled = sloppy.keys.findIndex((k, i) => i > 600 && sloppy.keys.slice(i - 20, i + 20).every((other) => other === k));
-await atStep(settled - 10);
-await tap(9);
-await reach('paused');
+await page.evaluate((step) => (window.__e2e.tapAt = { step, button: 9 }), settled);
+await reach('paused', 60);
+expect('paused with the keys settled', await page.evaluate(() => window.__e2e.pausedAt), settled);
 await page.waitForTimeout(600);
 await shot('12-paused-pad');
 await tap(9);

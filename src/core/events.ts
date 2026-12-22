@@ -20,9 +20,9 @@ export interface GameEvents {
   raceStart: Record<string, never>;
   /**
    * `lap` is the lap just completed (1-based). `best` means it beat the track's all-time best lap; the first lap ever
-   * driven has nothing to beat, so it does not count.
+   * driven has nothing to beat, so it does not count. `fastest` means nobody has done a quicker one in this race.
    */
-  lap: { lap: number; lapTime: number; best: boolean; final: boolean };
+  lap: { lap: number; lapTime: number; best: boolean; fastest: boolean; final: boolean };
   /**
    * `index` is into `TrackDef.checkpoints`; the start line, on non-final laps, is `checkpoints.length`
    * and follows that lap's `lap` event. `bonus` seconds are already on the clock.
@@ -50,9 +50,10 @@ export interface GameEvents {
   position: { position: number; previous: number; total: number; rival: string | null };
   /**
    * Two cars hit each other, at a closing `speed` in m/s. Any two, so filter for the player, who is always `a`.
-   * Rate-limited per pair; leaning on each other does not count.
+   * Rate-limited per pair; leaning on each other does not count. `by` is whichever of them ran into the other, or null
+   * when it was about as much one as the other.
    */
-  contact: { a: string; b: string; speed: number };
+  contact: { a: string; b: string; speed: number; by: string | null };
   /**
    * Anyone took the flag, the player included (just before their final `lap`). `time` is seconds from GO.
    * Nothing is announced for rivals who finish behind the results screen.

@@ -75,10 +75,14 @@ export class NameTags {
           void main() {
             vUv = uv;
             vLevel = level;
-            vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vec4 p = projectionMatrix * mv;
+            // Tested as if nearer than the car, so its smoke and stars pass behind, but never in front of the player's.
+            float depth = max(min(-mv.z, 7.5), -mv.z * 0.5);
+            vec4 near = projectionMatrix * vec4(0.0, 0.0, -depth, 1.0);
             // Whole pixels, or the lettering would swim.
             vec2 px = floor((p.xy / p.w * 0.5 + 0.5) * screen) + corner;
-            gl_Position = level > 0.0 ? vec4((px / screen * 2.0 - 1.0) * p.w, p.zw) : vec4(2.0, 2.0, 2.0, 1.0);
+            gl_Position = level > 0.0 ? vec4((px / screen * 2.0 - 1.0) * p.w, near.z / near.w * p.w, p.w) : vec4(2.0, 2.0, 2.0, 1.0);
           }`,
         fragmentShader: `
           varying vec2 vUv;

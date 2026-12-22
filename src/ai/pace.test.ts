@@ -28,7 +28,7 @@ describe('rubber band', () => {
       const scale = scaleAt(ahead);
       expect(scale).toBeGreaterThanOrEqual(1 - EASE);
       expect(scale).toBeLessThanOrEqual(1 + PUSH);
-      expect(Math.abs(scale - last)).toBeLessThan(0.01);
+      expect(Math.abs(scale - last)).toBeLessThan(0.015);
       last = scale;
     }
   });

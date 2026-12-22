@@ -54,19 +54,6 @@ export class RaceTiming {
     return time === null ? null : Math.max(0, this.now - time);
   }
 
-  /** The best of the first `laps` laps that a car has completed. The first runs from GO, as in the race rules. */
-  bestLap(id: string, lapLength: number, laps: number): number | null {
-    let best: number | null = null;
-    let start = 0;
-    for (let lap = 1; lap <= laps; lap++) {
-      const end = this.timeAt(id, lap * lapLength);
-      if (end === null) break;
-      best = Math.min(best ?? Infinity, end - start);
-      start = end;
-    }
-    return best;
-  }
-
   private timeAt(id: string, progress: number): number | null {
     const trace = this.traces.get(id);
     if (!trace || progress > trace.progress) return null;

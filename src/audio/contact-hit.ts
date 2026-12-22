@@ -16,7 +16,7 @@ export interface Hit {
 
 /** How a `contact` sounds from the player's seat, or null if it is too far off to hear. `racers` has the player first. */
 export function contactHit(
-  { a, b, speed }: GameEvents['contact'],
+  { a, b, speed }: Pick<GameEvents['contact'], 'a' | 'b' | 'speed'>,
   racers: readonly Readonly<Pick<Racer, 'id' | 'car'>>[],
 ): Hit | null {
   const [player] = racers;

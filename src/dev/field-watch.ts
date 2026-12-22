@@ -36,9 +36,7 @@ export class FieldWatch {
   leadChanges = 0;
   private leader: string | null = null;
   private slow: number[];
-  private lapStart: number[];
-  private before: { lap: number; finished: boolean; drifting: boolean; showtime: number; wallCooldown: number }[];
-  private time = 0;
+  private before: { finished: boolean; drifting: boolean; showtime: number; wallCooldown: number }[];
 
   constructor(
     private game: Game,
@@ -50,7 +48,6 @@ export class FieldWatch {
       id: r.id, grid: r.position, laps: [], finishTime: null, stuck: 0, scraping: 0, hits: [], drifts: 0, showtimes: 0,
     }));
     this.slow = game.racers.map(() => 0);
-    this.lapStart = game.racers.map(() => 0);
     this.before = this.snapshot();
   }
 
@@ -63,7 +60,6 @@ export class FieldWatch {
   step(): void {
     const { game, before } = this;
     const over = game.phase === 'results';
-    this.time += STEP;
     this.before = this.snapshot();
     if (!over) {
       const leader = game.racers.find((r) => r.position === 1)?.id ?? null;
@@ -73,10 +69,7 @@ export class FieldWatch {
     game.racers.forEach((r, i) => {
       if (before[i].finished || (r.isPlayer && over && !r.finished)) return;
       const report = this.racers[i];
-      if (r.lap > before[i].lap || r.finished) {
-        report.laps.push(this.time - this.lapStart[i]);
-        this.lapStart[i] = this.time;
-      }
+      report.laps = [...r.lapTimes];
       report.finishTime = r.finishTime;
       if (r.car.drifting && !before[i].drifting) report.drifts++;
       if (r.car.showtime > 0 && before[i].showtime === 0) report.showtimes++;
@@ -90,7 +83,7 @@ export class FieldWatch {
 
   private snapshot() {
     return this.game.racers.map((r) => ({
-      lap: r.lap, finished: r.finished, drifting: r.car.drifting, showtime: r.car.showtime, wallCooldown: r.car.wallCooldown,
+      finished: r.finished, drifting: r.car.drifting, showtime: r.car.showtime, wallCooldown: r.car.wallCooldown,
     }));
   }
 }

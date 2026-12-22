@@ -44,31 +44,25 @@ export interface ClassifiedRow {
   fastest: boolean;
 }
 
-export interface ClassificationTimes {
-  /** Seconds behind the leader on the road, for cars that have not finished. */
-  gap(id: string): number | null;
-  bestLap(id: string): number | null;
-}
-
 /**
  * The classification as a table. The winner gets a time and everyone else a gap: the official one with a finish time,
- * otherwise whole laps or the gap on the road.
+ * otherwise whole laps or the gap on the road: `onRoad` gives the seconds behind the leader there.
  */
 export function classification(
   standings: readonly Standing[],
-  racers: readonly Pick<Racer, 'id' | 'driver' | 'isPlayer'>[],
-  times: ClassificationTimes,
+  racers: readonly Pick<Racer, 'id' | 'driver' | 'isPlayer' | 'bestLap'>[],
+  onRoad: (id: string) => number | null,
 ): ClassifiedRow[] {
   const entrants = new Map(racers.map((r) => [r.id, r]));
-  const bests = standings.map(({ id }) => times.bestLap(id));
+  const bests = standings.map(({ id }) => entrants.get(id)?.bestLap ?? null);
   const fastest = Math.min(...bests.map((t) => t ?? Infinity));
 
   const time = ({ id, finishTime, gap, lapsDown }: Standing, leading: boolean): string => {
     if (leading) return finishTime === null ? 'LEADER' : formatTime(finishTime);
     if (gap !== null) return formatGap(gap);
     if (lapsDown > 0) return `+${lapsDown} LAP${lapsDown > 1 ? 'S' : ''}`;
-    const onRoad = times.gap(id);
-    return onRoad === null ? NO_TIME : formatGap(onRoad);
+    const seconds = onRoad(id);
+    return seconds === null ? NO_TIME : formatGap(seconds);
   };
 
   return standings.flatMap((standing, i) => {

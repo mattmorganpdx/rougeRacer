@@ -51,7 +51,10 @@ export type McSlot =
   | `overtake.${Misfire | Bandmate}`
   | `overtaken.${Misfire | Bandmate}`
   | 'leadLost.misfires'
+  | 'bestLap.fastest'
   | `contact.${Misfire}`
+  | 'contact.glim'
+  | 'contact.glim.misfires'
   | 'rivalWin.misfires'
   | 'finish.win'
   | 'finish.podium'
@@ -59,6 +62,7 @@ export type McSlot =
   | 'finish.last'
   | 'newRecord.beaten'
   | 'timeUp.podium'
+  | 'timeUp.midfield'
   | 'timeUp.last';
 
 /** Fills the `{rival}`, `{place}` and `{speed}` in a line. */

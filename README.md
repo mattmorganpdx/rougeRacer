@@ -5,7 +5,7 @@
 A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Eight rivals,
 one track, three laps, and a clock that only checkpoints can feed.
 
-![The Comet in Showtime on Neon Boardwalk](docs/screens/showtime.png)
+![Glim in eighth, picking a way through the field on Neon Boardwalk](docs/screens/field.png)
 
 ## Play
 

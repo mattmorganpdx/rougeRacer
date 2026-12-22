@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildTrack } from '../track/build';
 import { CAR_HALF_LENGTH, resolveContacts } from './contact';
-import { createCar } from './physics';
+import { createCar, stepCar } from './physics';
 import { comet } from './specs';
 import type { CarState } from './types';
 
@@ -67,6 +67,24 @@ describe('car contact', () => {
     expect(a.car.vz).toBeCloseTo(40, 3);
   });
 
+  it('blames the car that ran into the other', () => {
+    const by = (...bodies: ReturnType<typeof body>[]) => resolveContacts(bodies, track)[0].by;
+    /** A car going sideways as well as forwards; positive is to the right. */
+    const veering = (ahead: number, right: number, across: number) => {
+      const made = body(ahead, right, 40);
+      // Right of +z is -x.
+      made.car.vx = -across;
+      return made;
+    };
+    expect(by(body(0, 0, 50), body(4, 0, 40))).toBe(0);
+    expect(by(body(4, 0, 40), body(0, 0, 50))).toBe(1);
+    expect(by(body(0, 0, 50), body(4, 0, 0))).toBe(0);
+    expect(by(veering(0, 0, 0), veering(0.5, 1.8, -4))).toBe(1);
+    expect(by(veering(0, 0, 4), veering(0.5, 1.8, 0))).toBe(0);
+    expect(by(veering(0, 0, 2), veering(0, 1.8, -2))).toBeNull();
+    expect(by(body(0, 0, 40), body(1, 1.5, 40))).toBeNull();
+  });
+
   it('moves the heavier car less', () => {
     const [light, heavy] = [body(0, 0, 50, 1), body(4, 0, 40, 1.5)];
     resolveContacts([light, heavy], track);
@@ -82,6 +100,18 @@ describe('car contact', () => {
     forwards.forEach(({ car }, i) => {
       for (const key of ['x', 'z', 'vx', 'vz', 'progress'] as const) expect(backwards[i].car[key]).toBeCloseTo(car[key], 9);
     });
+  });
+
+  it('cannot pin a car against a wall, however hard the other one leans', () => {
+    const [car, bully] = [body(0, 7.05, 40), body(0, 5.1, 40, 1.4)];
+    const drive = ({ car: c, spec }: typeof car, steer: number) => stepCar(c, { throttle: 1, brake: 0, steer, showtime: false }, spec, track, 1 / 60);
+    let time = 0;
+    for (; time < 5 && car.car.lateral > 5; time += 1 / 60) {
+      drive(car, -1);
+      drive(bully, 1);
+      resolveContacts([car, bully], track);
+    }
+    expect(time).toBeLessThan(2);
   });
 
   it.each([

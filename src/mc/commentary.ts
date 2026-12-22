@@ -162,10 +162,10 @@ export class Commentary {
     });
     bus.on('raceStart', () => this.cueRace('raceStart', field && !this.retry ? 'field' : undefined));
     bus.on('checkpoint', () => this.cueRace('checkpoint'));
-    bus.on('lap', ({ lap, best, final }) => {
+    bus.on('lap', ({ lap, best, fastest, final }) => {
       // The last lap is raceFinish's moment.
       if (final) return;
-      if (best) this.cueRace('bestLap');
+      if (best) this.cueRace('bestLap', field && fastest ? 'fastest' : undefined);
       if (lap === this.laps - 1) this.cueRace('finalLap');
       else if (!best) this.cueRace('lapComplete');
     });
@@ -201,8 +201,10 @@ export class Commentary {
       this.place = change.position;
       this.fight.change(change, this.dropQueued(PLACE_CATEGORIES));
     });
-    bus.on('contact', ({ a, b, speed }) => {
-      if (a === GLIM.id && speed >= CONTACT_REMARK_SPEED) this.cueRace('contact', b, { rival: b, speed });
+    bus.on('contact', ({ a, b, speed, by }) => {
+      if (a !== GLIM.id || speed < CONTACT_REMARK_SPEED) return;
+      const hers = bandOf(b) === 'misfires' ? 'glim.misfires' : 'glim';
+      this.cueRace('contact', by === GLIM.id ? hers : b, { rival: b, speed });
     });
     bus.on('racerFinish', ({ id, position: place }) => {
       if (id === GLIM.id) return;

@@ -6,6 +6,8 @@ import type { CarSpec, CarState } from './types';
 export const CAR_HALF_LENGTH = 2.1;
 /** Fraction of the closing speed that is bounced back. */
 const RESTITUTION = 0.2;
+/** One car has to bring this many times as much of the closing speed as the other to have run into it. */
+const BLAME = 2;
 
 export interface ContactBody {
   readonly car: CarState;
@@ -18,6 +20,8 @@ export interface Contact {
   b: number;
   /** Closing speed along the contact normal, m/s. 0 when touching but not closing. */
   speed: number;
+  /** Index of the one that ran into the other: from behind, or by moving across. Null when it was both or neither. */
+  by: number | null;
 }
 
 interface Touch {
@@ -52,7 +56,8 @@ export function resolveContacts(bodies: readonly ContactBody[], track: Track): C
       const kick = speed * (1 + RESTITUTION);
       shove(a, -nx, -nz, depth * share, kick * share);
       shove(b, nx, nz, depth * (1 - share), kick * (1 - share));
-      contacts.push({ a, b, speed });
+      const fault = blame(p, q, touch, track);
+      contacts.push({ a, b, speed, by: fault === 0 ? null : fault > 0 ? a : b });
     }
   }
 
@@ -65,6 +70,20 @@ export function resolveContacts(bodies: readonly ContactBody[], track: Track): C
     settleCar(car, spec, track);
   }
   return contacts;
+}
+
+/** 1 if p ran into q, -1 if q ran into p, 0 if neither did more than the other. */
+function blame(p: ContactBody, q: ContactBody, { nx, nz }: Touch, track: Track): number {
+  const { tangent, right } = track.sampleAt(p.car.s);
+  const [along, across] = [nx * tangent.x + nz * tangent.z, nx * right.x + nz * right.z];
+  const forwards = ({ car }: ContactBody) => car.vx * tangent.x + car.vz * tangent.z;
+  const sideways = ({ car }: ContactBody) => car.vx * right.x + car.vz * right.z;
+  // Closing along the road is down to the car behind, however slow the one in front.
+  const caughtUp = Math.max(0, (forwards(p) - forwards(q)) * along);
+  const mine = Math.max(0, sideways(p) * across) + (along > 0 ? caughtUp : 0);
+  const theirs = Math.max(0, -sideways(q) * across) + (along > 0 ? 0 : caughtUp);
+  if (mine > theirs * BLAME) return 1;
+  return theirs > mine * BLAME ? -1 : 0;
 }
 
 /** Cars are capsules: a line down the middle, `halfWidth` thick, with round ends that slide off each other. */
