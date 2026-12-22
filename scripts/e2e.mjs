@@ -17,11 +17,14 @@ const { playtest } = await load('/src/dev/playtest.ts');
 const { trackDefs } = await load('/src/track/tracks/index.ts');
 const { buildTrack } = await load('/src/track/build.ts');
 const { comet } = await load('/src/car/specs.ts');
+const { RIVALS } = await load('/src/race/roster.ts');
+const { ordinal } = await load('/src/ui/format.ts');
 const { formatTime } = await load('/src/ui/format.ts');
 await vite.close();
 const track = buildTrack(trackDefs[0]);
-const clean = playtest(track, comet, PROFILES.clean);
-const sloppy = playtest(track, comet, PROFILES.sloppy);
+// In the same field as the built game, or the first bump would throw the replay off.
+const clean = playtest(track, comet, PROFILES.clean, RIVALS);
+const sloppy = playtest(track, comet, PROFILES.sloppy, RIVALS);
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
 const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -158,6 +161,7 @@ const RACE_TIMEOUT = 420;
 async function checkResults(label, run) {
   expect(`${label} headline`, (await text('.rr-headline'))[0], run.outcome === 'finish' ? 'FINISH!' : "THAT'S A WRAP!");
   expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
+  expect(`${label} place`, (await text('.rr-results .rr-totals .rr-row .rr-time'))[0], `${ordinal(run.position)} / ${RIVALS.length + 1}`);
   const laps = await text('.rr-results .rr-lap-row .rr-time');
   expect(`${label} laps`, laps.join(' '), track.def.laps === run.laps.length ? run.laps.map(formatTime).join(' ') : (s) => run.laps.every((t) => s.includes(formatTime(t))));
 }

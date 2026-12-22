@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { buildTrack } from '../track/build';
+import { CAR_HALF_LENGTH, resolveContacts } from './contact';
+import { createCar } from './physics';
+import { comet } from './specs';
+import type { CarState } from './types';
+
+/** Straight along +z from the start line. */
+const track = buildTrack({
+  id: 'test',
+  name: 'Test',
+  laps: 1,
+  defaultWidth: 16,
+  startTime: 60,
+  checkpointBonus: 0,
+  checkpoints: [],
+  nodes: [0, 500, 1000, 1500, 2000]
+    .map((z) => ({ x: 0, y: 0, z }))
+    .concat([{ x: 1000, y: 0, z: 2500 }, { x: 1000, y: 0, z: -500 }, { x: 0, y: 0, z: -500 }]),
+});
+const S = 1000;
+
+function body(ahead: number, right: number, speed: number, mass = 1, yaw = 0) {
+  const car = createCar(track, S + ahead, right);
+  car.heading += yaw;
+  car.vx = Math.sin(car.heading) * speed;
+  car.vz = Math.cos(car.heading) * speed;
+  car.speed = speed;
+  return { car, spec: { ...comet, mass } };
+}
+const momentum = (bodies: { car: CarState; spec: { mass: number } }[]) => bodies.reduce((sum, b) => sum + b.spec.mass * b.car.vz, 0);
+const energy = (bodies: { car: CarState; spec: { mass: number } }[]) =>
+  bodies.reduce((sum, b) => sum + b.spec.mass * (b.car.vx ** 2 + b.car.vz ** 2), 0);
+const settle = (bodies: ReturnType<typeof body>[], steps = 60) => {
+  for (let i = 0; i < steps; i++) resolveContacts(bodies, track);
+};
+
+describe('car contact', () => {
+  it('leaves cars alone that do not touch', () => {
+    const bodies = [body(0, 0, 50), body(2 * CAR_HALF_LENGTH + 0.01, 0, 20), body(0, 2 * comet.halfWidth + 0.01, 40)];
+    const before = structuredClone(bodies);
+    expect(resolveContacts(bodies, track)).toEqual([]);
+    expect(bodies).toEqual(before);
+  });
+
+  it('passes speed forward when one car runs into the back of another', () => {
+    const [behind, front] = [body(0, 0, 50), body(4, 0, 40)];
+    const [p, e] = [momentum([behind, front]), energy([behind, front])];
+    const [contact] = resolveContacts([behind, front], track);
+    expect(contact).toMatchObject({ a: 0, b: 1 });
+    expect(contact.speed).toBeCloseTo(10, 1);
+    expect(behind.car.vz).toBeLessThan(front.car.vz);
+    expect(behind.car.vz).toBeGreaterThan(40);
+    expect(momentum([behind, front])).toBeCloseTo(p);
+    expect(energy([behind, front])).toBeLessThanOrEqual(e);
+    expect(front.car.progress - behind.car.progress + 4).toBeCloseTo(2 * CAR_HALF_LENGTH, 1);
+    expect(front.car.speed).toBeCloseTo(front.car.vz, 1);
+  });
+
+  it('pushes cars apart sideways without turning them', () => {
+    const [a, b] = [body(0, 0, 40), body(1, 1.5, 40)];
+    const headings = [a.car.heading, b.car.heading];
+    resolveContacts([a, b], track);
+    expect(b.car.lateral - a.car.lateral).toBeCloseTo(2 * comet.halfWidth, 2);
+    expect(a.car.lateral).toBeCloseTo(-0.2, 2);
+    expect([a.car.heading, b.car.heading]).toEqual(headings);
+    expect(a.car.vz).toBeCloseTo(40, 3);
+  });
+
+  it('moves the heavier car less', () => {
+    const [light, heavy] = [body(0, 0, 50, 1), body(4, 0, 40, 1.5)];
+    resolveContacts([light, heavy], track);
+    expect(50 - light.car.vz).toBeCloseTo(1.5 * (heavy.car.vz - 40));
+    expect(-light.car.progress).toBeCloseTo(1.5 * heavy.car.progress);
+  });
+
+  it('gives the same answer whichever way round the cars are listed', () => {
+    const make = () => [body(0, 0, 50, 1, 0.2), body(3, 1, 40, 1.4, -0.3), body(2, -1.2, 45, 0.85)];
+    const [forwards, backwards] = [make(), make()];
+    resolveContacts(forwards, track);
+    resolveContacts([...backwards].reverse(), track);
+    forwards.forEach(({ car }, i) => {
+      for (const key of ['x', 'z', 'vx', 'vz', 'progress'] as const) expect(backwards[i].car[key]).toBeCloseTo(car[key], 9);
+    });
+  });
+
+  it.each([
+    ['in exactly the same place', () => [body(0, 0, 30), body(0, 0, 30)]],
+    ['one straight behind the other, overlapping deeply', () => [body(0, 0, 30), body(1, 0, 20)]],
+    ['crossed', () => [body(0, 0, 30), body(0.3, 0, 30, 1, Math.PI / 2)]],
+    ['piled up against a wall', () => [body(0, 7, 30), body(0.5, 6.5, 30), body(1, 6, 30), body(-1, 6.8, 30)]],
+  ])('separates cars %s', (_, make) => {
+    const bodies = make();
+    settle(bodies);
+    for (const { car, spec } of bodies) {
+      expect(Object.values(car).filter((v) => typeof v === 'number' && !Number.isFinite(v))).toEqual([]);
+      expect(Math.abs(car.lateral)).toBeLessThanOrEqual(8 - spec.halfWidth + 1e-6);
+    }
+    const left = structuredClone(bodies);
+    resolveContacts(bodies, track);
+    bodies.forEach(({ car }, i) => expect(Math.hypot(car.x - left[i].car.x, car.z - left[i].car.z)).toBeLessThan(0.05));
+  });
+});

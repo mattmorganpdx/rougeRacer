@@ -1,27 +1,40 @@
-import { createCar, stepCar } from '../car/physics';
+import { createDriver } from '../ai/driver';
+import type { Driver } from '../ai/types';
+import { resolveContacts } from '../car/contact';
+import { stepCar } from '../car/physics';
 import type { CarInput, CarSpec, CarState } from '../car/types';
 import { Race, type RaceResult, type RaceState } from '../race/race';
+import { createRacers, type Racer } from '../race/racers';
 import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
+import { type DriverDef, GLIM } from '../race/roster';
 import type { Track } from '../track/types';
 import type { EventBus, GamePhase } from './events';
 
-/** Metres behind the start line that the car waits on the grid. */
-export const GRID_OFFSET = 8;
 const COUNTDOWN_FROM = 3;
 /** Space is both Showtime and Confirm, so results ignore Confirm briefly or a late boost would skip them. */
 const RESULTS_CONFIRM_DELAY = 1;
 /** Retry and Back ignore presses this soon after a menu opens, so fumbling Pause cannot throw a race away. */
 const MENU_DELAY = 0.3;
+/** Closing speed at which two cars touching counts as a hit, m/s. */
+const CONTACT_HIT_SPEED = 1.5;
+/** Seconds until the same two cars can be said to hit each other again. */
+const CONTACT_COOLDOWN = 0.5;
+/** Rivals who have taken the flag roll round at about this, m/s. Too slow to drift. */
+const COOLDOWN_SPEED = 18;
 
 /**
  * Read-only view for presentation modules. Read it afresh every frame:
- * `car` and `race` are new objects after each `start()`.
+ * `racers`, `player`, `car` and `race` are new objects after each `start()`.
  */
 export interface GameView {
   readonly phase: GamePhase;
   /** 3, 2, 1 during the countdown, 0 ("GO") for the first second of racing, otherwise null. */
   readonly countdown: number | null;
   readonly track: Track;
+  /** The whole field, player first and then in grid order. Only the player in a solo race. */
+  readonly racers: readonly Readonly<Racer>[];
+  readonly player: Readonly<Racer>;
+  /** The player's car. */
   readonly car: Readonly<CarState>;
   readonly race: Readonly<RaceState>;
   /** The most recent race to end, kept through title and the next race; null before the first. */
@@ -32,7 +45,10 @@ export interface GameView {
 
 export interface GameOptions {
   track: Track;
+  /** The player's car. */
   spec: CarSpec;
+  /** In grid order from pole; the player starts behind them. Default none: a solo race. */
+  rivals?: readonly DriverDef[];
   bus: EventBus;
   store?: KeyValueStore | null;
   /** Physics step; replaceable in tests. */
@@ -43,11 +59,16 @@ export interface GameOptions {
 export class Game implements GameView {
   readonly track: Track;
   phase: GamePhase = 'title';
-  car!: CarState;
+  racers: readonly Racer[] = [];
   lastResult: RaceResult | null = null;
   private currentRace!: Race;
   private book: RecordBook;
-  private spec: CarSpec;
+  private driver: DriverDef;
+  private rivals: readonly DriverDef[];
+  /** One per rival, in the same order. */
+  private drivers: readonly Driver[];
+  /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
+  private contactAgain = new Map<string, number>();
   private bus: EventBus;
   private step: typeof stepCar;
   /** Seconds until GO; runs on below zero while GO is showing. */
@@ -56,13 +77,23 @@ export class Game implements GameView {
   private phaseTime = 0;
   private resumeTo: GamePhase = 'racing';
 
-  constructor({ track, spec, bus, store = null, step = stepCar }: GameOptions) {
+  constructor({ track, spec, rivals = [], bus, store = null, step = stepCar }: GameOptions) {
     this.track = track;
-    this.spec = spec;
+    this.driver = { ...GLIM, spec };
+    this.rivals = rivals;
+    this.drivers = rivals.map((r) => createDriver(r.ai, r.spec, track));
     this.bus = bus;
     this.step = step;
     this.book = new RecordBook(track, store);
     this.resetRace();
+  }
+
+  get player(): Racer {
+    return this.racers[0];
+  }
+
+  get car(): CarState {
+    return this.player.car;
   }
 
   get race(): RaceState {
@@ -131,8 +162,8 @@ export class Game implements GameView {
         break;
       case 'racing':
         this.timer -= dt;
-        this.step(this.car, input, this.spec, this.track, dt, this.bus);
-        this.currentRace.update(dt, this.car);
+        this.moveCars(dt, input, this.bus);
+        this.currentRace.update(dt);
         if (this.currentRace.result) {
           this.lastResult = this.currentRace.result;
           this.endEffects();
@@ -141,8 +172,31 @@ export class Game implements GameView {
         break;
       case 'results':
         // Without the bus: whatever the car brushes as it rolls to a stop is not part of the race.
-        this.step(this.car, this.rollToStop(), this.spec, this.track, dt);
+        this.moveCars(dt, this.rollToStop());
+        this.currentRace.update(dt);
         break;
+    }
+  }
+
+  /** Rivals are always stepped without the bus: its car events are about the player. */
+  private moveCars(dt: number, input: CarInput, bus?: EventBus): void {
+    const { racers, track } = this;
+    const inputs = this.drivers.map((driver, i) => {
+      const self = racers[i + 1];
+      const wanted = driver.update({ self, racers, dt });
+      return self.finished ? coolDown(wanted, self.car) : wanted;
+    });
+    this.step(this.car, input, this.player.spec, track, dt, bus);
+    inputs.forEach((rivalInput, i) => this.step(racers[i + 1].car, rivalInput, racers[i + 1].spec, track, dt));
+
+    const contacts = resolveContacts(racers, track);
+    if (!bus) return;
+    for (const { a, b, speed } of contacts) {
+      const ids = { a: racers[a].id, b: racers[b].id };
+      const pair = `${ids.a} ${ids.b}`;
+      if (speed < CONTACT_HIT_SPEED || this.race.elapsed < (this.contactAgain.get(pair) ?? 0)) continue;
+      this.contactAgain.set(pair, this.race.elapsed + CONTACT_COOLDOWN);
+      bus.emit('contact', { ...ids, speed });
     }
   }
 
@@ -172,11 +226,12 @@ export class Game implements GameView {
   }
 
   private resetRace(): void {
-    const replacing = this.car !== undefined;
+    const replacing = this.racers.length > 0;
     if (replacing) this.endEffects();
-    this.car = createCar(this.track, -GRID_OFFSET);
-    this.car.progress = -GRID_OFFSET;
-    this.currentRace = new Race(this.track, this.bus, this.book);
+    this.racers = createRacers(this.track, this.driver, this.rivals);
+    for (const driver of this.drivers) driver.reset();
+    this.contactAgain.clear();
+    this.currentRace = new Race(this.track, this.bus, this.book, this.racers);
     this.timer = COUNTDOWN_FROM;
     if (replacing) this.bus.emit('gridReset', {});
   }
@@ -187,4 +242,9 @@ export class Game implements GameView {
     this.phaseTime = 0;
     this.bus.emit('phase', { phase, previous });
   }
+}
+
+/** Past the flag: steer as the driver likes, but off the throttle until the car is down to a crawl. */
+function coolDown(input: CarInput, car: Readonly<CarState>): CarInput {
+  return { ...input, throttle: car.speed > COOLDOWN_SPEED ? 0 : Math.min(input.throttle, 0.5), showtime: false };
 }

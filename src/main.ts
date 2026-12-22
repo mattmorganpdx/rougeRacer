@@ -6,6 +6,7 @@ import { Input } from './core/input';
 import { startLoop } from './core/loop';
 import { McDirector } from './mc/director';
 import type { KeyValueStore } from './race/records';
+import { RIVALS } from './race/roster';
 import { Renderer } from './render/renderer';
 import { buildTrack } from './track/build';
 import { neonBoardwalk } from './track/tracks/neon-boardwalk';
@@ -26,7 +27,7 @@ const uiRoot = document.getElementById('ui') as HTMLElement;
 const bus = new EventBus();
 const input = new Input();
 const track = buildTrack(neonBoardwalk);
-const game = new Game({ track, spec: comet, bus, store: browserStore() });
+const game = new Game({ track, spec: comet, rivals: RIVALS, bus, store: browserStore() });
 const renderer = new Renderer(canvas, track, bus);
 const audio = new GameAudio(bus);
 audio.setTrack(track);
@@ -58,7 +59,7 @@ startLoop(
     if (game.phase !== 'paused') mc.update(dt);
   },
   () => {
-    renderer.render(game.car, { brake });
+    renderer.render(game.racers, { brake });
     ui.update(input.device);
     audio.update(game.car);
   },

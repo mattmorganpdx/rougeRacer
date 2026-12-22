@@ -4,6 +4,7 @@ import { Game } from '../core/game';
 import { Input } from '../core/input';
 import { STEP } from '../core/loop';
 import type { CarSpec } from '../car/types';
+import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
 import { Bot, type BotKeys, type BotProfile } from './bot';
 
@@ -27,6 +28,8 @@ export interface WallHit {
 export interface PlaytestReport {
   profile: string;
   outcome: 'finish' | 'timeUp';
+  /** Final place; 1 in a solo race. */
+  position: number;
   total: number;
   /** Where on the lap the clock ran out, as a fraction of the race; 1 when finished. */
   distance: number;
@@ -54,20 +57,22 @@ const GIVE_UP = 600;
 
 /**
  * One whole race through the real `Game` and `Input`, with the bot pressing keys. A profile that never drifts gets a
- * car that cannot: otherwise braking into a corner would start one anyway.
+ * car that cannot: otherwise braking into a corner would start one anyway. Solo unless given `rivals`, whom the bot
+ * does not look out for.
  */
-export function playtest(track: Track, car: CarSpec, profile: BotProfile): PlaytestReport {
+export function playtest(track: Track, car: CarSpec, profile: BotProfile, rivals: readonly DriverDef[] = []): PlaytestReport {
   const spec = profile.driftChance > 0 ? car : { ...car, driftMinSpeed: Infinity };
   const bus = new EventBus();
   const target = new EventTarget();
   const input = new Input({ target, pads: () => [] });
-  const game = new Game({ track, spec, bus });
+  const game = new Game({ track, spec, rivals, bus });
   const bot = new Bot(track, spec, profile);
 
   const events: PlaytestReport['events'] = [];
   const report: PlaytestReport = {
     profile: profile.name,
     outcome: 'timeUp',
+    position: 1,
     total: 0,
     distance: 0,
     laps: [],
@@ -85,6 +90,7 @@ export function playtest(track: Track, car: CarSpec, profile: BotProfile): Playt
   const types = [
     'phase', 'countdown', 'raceStart', 'lap', 'checkpoint', 'driftStart', 'driftEnd', 'wallHit', 'glamFull',
     'showtimeStart', 'showtimeEnd', 'lowTime', 'timeUp', 'raceFinish',
+    'position', 'contact', 'racerFinish',
   ] as const satisfies readonly (keyof GameEvents)[];
   for (const type of types) bus.on(type, (payload) => events.push({ t: game.race.elapsed, type, payload }));
 
@@ -135,6 +141,7 @@ export function playtest(track: Track, car: CarSpec, profile: BotProfile): Playt
 
   const { lastResult: result } = game;
   report.outcome = result?.outcome ?? 'timeUp';
+  report.position = game.player.position;
   report.total = game.race.elapsed;
   report.laps = [...game.race.lapTimes];
   report.distance = Math.min(1, game.car.progress / (track.length * track.def.laps));

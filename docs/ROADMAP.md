@@ -28,8 +28,22 @@ Goal: the experience in GDD §7. Each item is one issue, owned by one module.
 
 ## M2 — Rivals
 
-AI opponents on a racing line with rubber-banding; grid start; positions;
-car-to-car contact; the Misfires as named rivals with MC call-outs.
+Eight named rivals to race: the Misfires and the rest of the Lumigrams, in
+recoloured Comets until M3.
+
+The field lands first, because everything else is written against its contracts:
+the roster (`race/roster.ts`), racers, grid and ranking (`race/racers.ts`), the
+driver interface with a stub behind it (`ai/`), car-to-car contact
+(`car/contact.ts`) and the `position`, `contact` and `racerFinish` events. The
+rest can then go in parallel:
+
+| Work | Module | Summary |
+|---|---|---|
+| Rival AI | `ai/` | Replaces the stub: racing line, drifting, overtaking, personalities, rubber-banding |
+| Rival visuals | `render/` | Effects, brake lamps and Showtime for every car; telling them apart at a distance |
+| Standings & map | `ui/` | Gaps, full classification on the results, track map |
+| Call-outs | `mc/` | Rex & SYNTHIA on passes, contact and the finishing order, by name |
+| Rival audio | `audio/` | Engines going by, contact, place gained and lost |
 
 ## M3 — The bands
 

@@ -101,7 +101,17 @@ understatement. Rex is the hype; SYNTHIA is the data.
   adds time. Clock hits zero → *"That's a wrap!"* (game over). Finish the
   final lap → results.
 - Default race: 3 laps, rolling stage-lights start (3‑2‑1‑SHOWTIME).
-- MLP is solo time attack. Rivals arrive in M2 (see ROADMAP).
+- **The field**: the player and eight rivals, the four Misfires and the other
+  four Lumigrams. They line up in staggered pairs behind the start line and the
+  player starts last.
+- **The clock is the player's alone.** Rivals have none: they race the full
+  distance and are ranked by finish time, then by progress.
+- The race ends when the player takes the flag or runs out of time, and their
+  place is part of the result. On a time-up they are classified by progress.
+- Rivals who have finished lift off and roll round slowly; the rest race on
+  behind the results screen.
+- The simulation still supports a solo race, which is what `pnpm playtest`
+  measures handling and clock balance with.
 
 ### 3.2 Handling
 
@@ -116,6 +126,8 @@ Arcade, not sim. Automatic gearbox in MLP.
   ends it; the nose snaps back to the direction of travel with a small exit kick.
 - **Walls**: scrub speed and bounce you back; no spin-outs, no damage. The
   punishment is lost time, never lost control.
+- **Other cars**: contact pushes cars apart and trades some speed, heavier cars
+  giving way less. It never turns a car or ends a drift by itself.
 - **Off-line penalty**: none in MLP (track is walled).
 
 ### 3.3 Glam Meter & Showtime
@@ -202,7 +214,7 @@ Touch controls are post-MLP.
 
 - **Stack**: TypeScript, Vite, Three.js, Vitest. No backend. Static deploy.
 - **Loop**: fixed 60 Hz simulation step, interpolation-free render each frame.
-- **Simulation is pure and renderer-free.** `track/`, `car/` and `race/`
+- **Simulation is pure and renderer-free.** `track/`, `car/`, `race/` and `ai/`
   must not import Three.js or touch the DOM, so they are unit-testable in
   Node. `render/`, `ui/` and `audio/` only *read* sim state and subscribe to
   game events.
@@ -212,16 +224,18 @@ Touch controls are post-MLP.
 |---|---|
 | `core/` | Loop, input, typed event bus, game state machine |
 | `track/` | Track definitions, spline sampling, projection queries |
-| `car/` | Car specs, car state, arcade physics step |
-| `race/` | Countdown, laps, checkpoints, clock, best-time persistence |
+| `car/` | Car specs, car state, arcade physics step, car-to-car contact |
+| `ai/` | Rival drivers: read the sim, return the same inputs a player gives |
+| `race/` | The cast and grid, laps, places, checkpoints, clock, best-time persistence |
 | `render/` | Three.js scene, track/car/scenery meshes, camera, effects |
 | `ui/` | DOM overlay: title, HUD, results |
 | `audio/` | WebAudio engine/tyre SFX, music sequencer |
 | `mc/` | Rex & SYNTHIA line bank, event → caption director |
 
 - **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
-  `driftStart`, `wallHit`, `showtime`, …). Presentation modules subscribe.
-  No presentation module mutates sim state.
+  `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
+  player; rivals only appear in events that carry a racer id. Presentation
+  modules subscribe. No presentation module mutates sim state.
 - **Persistence**: `localStorage` for best times and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
   no network requests after first load.

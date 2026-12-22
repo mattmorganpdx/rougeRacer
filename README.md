@@ -2,8 +2,8 @@
 
 *Big hair. Bigger slides.*
 
-A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. One car, one
-track, three laps, and a clock that only checkpoints can feed.
+A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Eight rivals,
+one track, three laps, and a clock that only checkpoints can feed.
 
 ![The Comet in Showtime on Neon Boardwalk](docs/screens/showtime.png)
 
@@ -36,7 +36,8 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | | |
 |---|---|
 | `pnpm check` | Typecheck, unit tests and build. Must pass before a PR. |
-| `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap. |
+| `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo. |
+| `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, three times. Takes about eight minutes and saves screenshots. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |

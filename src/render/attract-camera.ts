@@ -1,4 +1,3 @@
-import { GRID_OFFSET } from '../core/game';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
 import type { CameraPose } from './chase-camera';
@@ -15,17 +14,17 @@ const FLIGHTS = [
   { at: 0.78, speed: 15, height: 8, lateral: 0 },
 ];
 
-/** The title screen's view: the car on the grid, then cuts to flights around the circuit. */
-export function attractPose(track: Track, time: number): CameraPose {
+/** The title screen's view: the car waiting on the grid at `gridS`, then cuts to flights around the circuit. */
+export function attractPose(track: Track, time: number, gridS: number): CameraPose {
   const shot = Math.floor(time / SHOT) % (FLIGHTS.length + 1);
   const t = time % SHOT;
-  return shot === 0 ? beautyShot(track, t) : flight(track, FLIGHTS[shot - 1], t);
+  return shot === 0 ? beautyShot(track, t, gridS) : flight(track, FLIGHTS[shot - 1], t);
 }
 
-/** Creeping round the nose of the car, which is kept low and right, clear of the logo and menu. */
-function beautyShot(track: Track, t: number): CameraPose {
-  const c = track.sampleAt(-GRID_OFFSET);
-  const angle = Math.atan2(c.tangent.x, c.tangent.z) + 0.75 - t * 0.04;
+/** Creeping round the tail of the car, which is last on the grid and kept low and right, clear of the logo and menu. */
+function beautyShot(track: Track, t: number, gridS: number): CameraPose {
+  const c = track.sampleAt(gridS);
+  const angle = Math.atan2(c.tangent.x, c.tangent.z) + Math.PI + 0.55 - t * 0.04;
   const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
   const [back, aside] = [10.5, 4.6];
   return {

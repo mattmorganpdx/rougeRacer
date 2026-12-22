@@ -1,6 +1,9 @@
 export type GamePhase = 'title' | 'countdown' | 'racing' | 'paused' | 'results';
 
-/** Everything the simulation announces. Presentation modules subscribe; they never mutate sim state. */
+/**
+ * Everything the simulation announces. Presentation modules subscribe; they never mutate sim state.
+ * Events without a racer id are about the player: rivals drift, hit walls and lap in silence.
+ */
 export interface GameEvents {
   /**
    * Not emitted for the initial `title`. Pausing works in `countdown` and `racing`, and a paused race can be
@@ -8,7 +11,7 @@ export interface GameEvents {
    */
   phase: { phase: GamePhase; previous: GamePhase };
   /**
-   * A new car and race have replaced the old ones: on start, retry and quit, just before the `phase` they lead to.
+   * New cars and a new race have replaced the old ones: on start, retry and quit, just before the `phase` they lead to.
    * Drop anything left over from the race before. An unfinished drift or Showtime has already been ended.
    */
   gridReset: Record<string, never>;
@@ -33,8 +36,28 @@ export interface GameEvents {
   showtimeEnd: Record<string, never>;
   lowTime: { remaining: number };
   timeUp: Record<string, never>;
-  /** Follows the final `lap`. `bestLap` is this race's best; `record` means a new all-time best total. */
-  raceFinish: { totalTime: number; bestLap: number; record: boolean };
+  /**
+   * The player took the flag. Follows the final `lap`. `bestLap` is this race's best; `record` means a new all-time
+   * best total. `position` is the final place out of `total`; a solo race is 1 of 1.
+   */
+  raceFinish: { totalTime: number; bestLap: number; record: boolean; position: number; total: number };
+
+  /**
+   * The player gained or lost places; lower is better. Waits for the new place to hold for a moment, so running side
+   * by side is not a stream of these; `Racer.position` is live. `rival` is the id of the one car the player passed or
+   * was passed by, or null if there were several.
+   */
+  position: { position: number; previous: number; total: number; rival: string | null };
+  /**
+   * Two cars hit each other, at a closing `speed` in m/s. Any two, so filter for the player, who is always `a`.
+   * Rate-limited per pair; leaning on each other does not count.
+   */
+  contact: { a: string; b: string; speed: number };
+  /**
+   * Anyone took the flag, the player included (just before their final `lap`). `time` is seconds from GO.
+   * Nothing is announced for rivals who finish behind the results screen.
+   */
+  racerFinish: { id: string; position: number; time: number };
 }
 
 type Handler<T> = (payload: T) => void;

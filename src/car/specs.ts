@@ -34,6 +34,7 @@ export const comet: CarSpec = {
   showtimeSpeed: 1.25,
   showtimeAccel: 1.8,
 
+  mass: 1,
   halfWidth: 0.95,
   wallBounce: 0.3,
   wallScrub: 0.5,
