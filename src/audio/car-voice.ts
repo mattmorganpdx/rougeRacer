@@ -85,7 +85,7 @@ export class CarVoice {
     const pitch = (780 + 320 * squeal) * wobble;
     this.squealFilters[0].frequency.setTargetAtTime(pitch, now, 0.03);
     this.squealFilters[1].frequency.setTargetAtTime(pitch * 1.52, now, 0.03);
-    this.squealGain.gain.setTargetAtTime(0.9 * squeal, now, 0.05);
+    this.squealGain.gain.setTargetAtTime(0.65 * squeal, now, 0.05);
 
     if (car.showtime > 0) {
       this.showtimeFrom ??= now;

@@ -40,7 +40,7 @@ export const STINGERS = {
   bestLap: { notes: [...lap, ...run('bell', [89, 93, 98], 0.06, 0.45, 0.7, 0.34)], duck: 0.7 },
   glamFull: { notes: run('bell', [86, 88, 93, 96, 100, 98], 0.045, 0.3, 0.55) },
   showtime: { notes: run('bell', [62, 69, 74, 81, 86, 93], 0.035, 0.5, 0.7) },
-  lowTime: { notes: run('beep', [88, 88], 0.12, 0.07, 0.6) },
+  lowTime: { notes: run('beep', [88, 88], 0.12, 0.08, 1), duck: 0.35 },
   finish: { notes: finish, duck: 2 },
   record: { notes: [...finish, ...run('bell', [86, 90, 93, 98, 102], 0.07, 0.6, 0.6, 1.3)], duck: 2.4 },
   timeUp: {
