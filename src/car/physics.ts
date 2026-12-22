@@ -2,6 +2,23 @@ import type { EventBus } from '../core/events';
 import type { Track } from '../track/types';
 import type { CarInput, CarSpec, CarState } from './types';
 
+/** Steering response, 1/s. */
+const STEER_SMOOTHING = 10;
+/** Pedal below this counts as lifted; above it, as pressed. */
+const PEDAL_ON = 0.3;
+/** Steering beyond this can start a drift. */
+const DRIFT_STEER = 0.4;
+/** Steering below this counts as straightening up and lets the tyres bite. */
+const STRAIGHT_STEER = 0.25;
+/** Seconds the rear takes to step out: the kick fades over it and the drift cannot end for lack of angle. */
+const DRIFT_ENTRY_TIME = 0.35;
+/** Into-the-wall speed that counts as a hit rather than a brush, m/s. */
+const WALL_HIT_SPEED = 3;
+const WALL_HIT_COOLDOWN = 0.3;
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
 export function createCar(track: Track, startS = 0): CarState {
   const c = track.sampleAt(startS);
   return {
@@ -18,59 +35,170 @@ export function createCar(track: Track, startS = 0): CarState {
     progress: 0,
     drifting: false,
     driftAngle: 0,
+    driftSide: 0,
+    driftTime: 0,
+    driftReady: 0,
     glam: 0,
     showtime: 0,
+    wallCooldown: 0,
   };
 }
 
-/**
- * Advance the car one fixed step. Skeleton model: grip driving and walls only.
- * Drift, Glam and Showtime are specified in docs/GDD.md §3 and not yet implemented.
- */
+/** Advance the car one fixed step. */
 export function stepCar(car: CarState, input: CarInput, spec: CarSpec, track: Track, dt: number, bus?: EventBus): void {
-  car.steer += (input.steer - car.steer) * Math.min(1, dt * 10);
+  car.steer += (input.steer - car.steer) * Math.min(1, dt * STEER_SMOOTHING);
+  car.wallCooldown = Math.max(0, car.wallCooldown - dt);
 
-  const speed0 = car.vx * Math.sin(car.heading) + car.vz * Math.cos(car.heading);
-  const steerFalloff = 1 / (1 + Math.abs(speed0) / 40);
-  car.heading -= car.steer * spec.steerRate * steerFalloff * Math.min(1, Math.abs(speed0) / 5) * Math.sign(speed0 || 1) * dt;
-
-  // Split velocity into along-heading and sideways parts: engine and brakes act on the first, grip kills the second.
-  const nfx = Math.sin(car.heading);
-  const nfz = Math.cos(car.heading);
-  let speed = car.vx * nfx + car.vz * nfz;
-  let slide = car.vx * nfz - car.vz * nfx;
-
-  speed += input.throttle * spec.accel * Math.max(0, 1 - speed / spec.maxSpeed) * dt;
-  speed -= input.brake * spec.brake * dt;
-  speed -= (0.4 + 0.004 * speed * speed) * Math.sign(speed) * dt;
-  if (!input.throttle && !input.brake && Math.abs(speed) < 0.2) speed = 0;
-  speed = Math.max(-spec.maxSpeed * 0.25, speed);
-  slide *= Math.max(0, 1 - spec.grip * dt);
-
-  car.vx = nfx * speed + nfz * slide;
-  car.vz = nfz * speed - nfx * slide;
-  car.speed = speed;
+  updateShowtime(car, input, spec, dt, bus);
+  updateDrift(car, input, spec, dt, bus);
+  updateHeading(car, spec, dt);
+  updateVelocity(car, input, spec, dt);
 
   car.x += car.vx * dt;
   car.z += car.vz * dt;
+  collideWalls(car, spec, track, dt, bus);
 
-  let p = track.project(car.x, car.z, car.s);
-  const limit = p.sample.width / 2 - spec.halfWidth;
-  if (Math.abs(p.lateral) > limit) {
-    const side = Math.sign(p.lateral);
-    const over = Math.abs(p.lateral) - limit;
-    const r = p.sample.right;
-    car.x -= r.x * over * side;
-    car.z -= r.z * over * side;
-    const vOut = (car.vx * r.x + car.vz * r.z) * side;
-    if (vOut > 0) {
-      car.vx -= r.x * vOut * side * 1.3;
-      car.vz -= r.z * vOut * side * 1.3;
-      car.vx *= 0.97;
-      car.vz *= 0.97;
-      if (vOut > 3) bus?.emit('wallHit', { speed: vOut });
+  measureSlide(car);
+  if (car.drifting && car.showtime === 0) {
+    const angle = Math.max(0, car.driftAngle * car.driftSide) / spec.driftMaxAngle;
+    addGlam(car, spec.glamRate * angle * (groundSpeed(car) / spec.maxSpeed) * dt, bus);
+  }
+}
+
+function groundSpeed(car: CarState): number {
+  return Math.hypot(car.vx, car.vz);
+}
+
+function measureSlide(car: CarState): void {
+  const fx = Math.sin(car.heading);
+  const fz = Math.cos(car.heading);
+  car.speed = car.vx * fx + car.vz * fz;
+  car.driftAngle = car.speed > 1 ? Math.atan2(car.vx * fz - car.vz * fx, car.speed) : 0;
+}
+
+function addGlam(car: CarState, amount: number, bus?: EventBus): void {
+  const before = car.glam;
+  car.glam = clamp(before + amount, 0, 1);
+  if (car.glam === 1 && before < 1) bus?.emit('glamFull', {});
+}
+
+function updateShowtime(car: CarState, input: CarInput, spec: CarSpec, dt: number, bus?: EventBus): void {
+  if (car.showtime > 0) {
+    car.showtime = Math.max(0, car.showtime - dt);
+    car.glam = car.showtime / spec.showtimeDuration;
+    if (car.showtime === 0) bus?.emit('showtimeEnd', {});
+  } else if (input.showtime && car.glam >= 1) {
+    car.showtime = spec.showtimeDuration;
+    bus?.emit('showtimeStart', {});
+  }
+}
+
+function updateDrift(car: CarState, input: CarInput, spec: CarSpec, dt: number, bus?: EventBus): void {
+  const lifted = input.throttle < PEDAL_ON || input.brake >= PEDAL_ON;
+  car.driftReady = lifted ? spec.driftWindow : Math.max(0, car.driftReady - dt);
+
+  if (!car.drifting) {
+    const steering = Math.abs(input.steer) > DRIFT_STEER && car.steer * input.steer > 0;
+    if (!lifted && car.driftReady > 0 && steering && car.speed > spec.driftMinSpeed) {
+      car.drifting = true;
+      car.driftSide = Math.sign(input.steer);
+      car.driftTime = 0;
+      car.driftReady = 0;
+      bus?.emit('driftStart', {});
     }
+    return;
+  }
+
+  car.driftTime += dt;
+  const tooSlow = groundSpeed(car) < spec.driftExitSpeed;
+  const outOfAngle = car.driftTime > DRIFT_ENTRY_TIME && car.driftAngle * car.driftSide < spec.driftEndAngle;
+  if (tooSlow || outOfAngle) endDrift(car, spec, !tooSlow && !lifted, bus);
+}
+
+function endDrift(car: CarState, spec: CarSpec, clean: boolean, bus?: EventBus): void {
+  const duration = car.driftTime;
+  if (clean) {
+    const kick = spec.driftExitKick * Math.min(1, duration);
+    car.vx += Math.sin(car.heading) * kick;
+    car.vz += Math.cos(car.heading) * kick;
+  }
+  car.drifting = false;
+  car.driftSide = 0;
+  car.driftTime = 0;
+  bus?.emit('driftEnd', { duration });
+}
+
+function updateHeading(car: CarState, spec: CarSpec, dt: number): void {
+  if (car.drifting) {
+    const kick = spec.driftKick * Math.max(0, 1 - car.driftTime / DRIFT_ENTRY_TIME);
+    const yaw = car.steer * spec.driftSteerRate + car.driftSide * kick;
+    // Approaching the limit fades out yaw that would push past it, so the car can never spin.
+    const angle = car.driftAngle * Math.sign(yaw);
+    car.heading -= yaw * clamp((spec.driftMaxAngle - angle) / 0.15, 0, 1) * dt;
+    return;
+  }
+  const speed = Math.abs(car.speed);
+  const pushing = clamp((speed / spec.maxSpeed - 2 / 3) * 3, 0, 1);
+  const yaw = (spec.steerRate / (1 + speed / spec.steerFalloffSpeed)) * (1 - spec.understeer * pushing);
+  car.heading -= car.steer * yaw * Math.min(1, speed / 5) * Math.sign(car.speed || 1) * dt;
+}
+
+function updateVelocity(car: CarState, input: CarInput, spec: CarSpec, dt: number): void {
+  // Split velocity along and across the heading: engine and brakes act on the first, tyres on the second.
+  const fx = Math.sin(car.heading);
+  const fz = Math.cos(car.heading);
+  let speed = car.vx * fx + car.vz * fz;
+  let slide = car.vx * fz - car.vz * fx;
+
+  // Tyres turn sideways motion back into forward motion, keeping part of its energy.
+  let grip = spec.grip;
+  let keep = spec.gripKeep;
+  if (car.drifting) {
+    const holding = clamp(Math.abs(car.steer) / STRAIGHT_STEER, 0, 1);
+    grip += (spec.driftGrip * (2 - input.throttle) - grip) * holding;
+    keep = spec.driftKeep;
+  }
+  const slideAfter = slide * Math.exp(-grip * dt);
+  if (speed > 0) speed = Math.sqrt(speed * speed + keep * (slide * slide - slideAfter * slideAfter));
+  slide = slideAfter;
+
+  const boost = car.showtime > 0;
+  const maxSpeed = spec.maxSpeed * (boost ? spec.showtimeSpeed : 1);
+  const accel = spec.accel * (boost ? spec.showtimeAccel : 1);
+  const ratio = speed > 0 ? Math.hypot(speed, slide) / maxSpeed : 0;
+  speed += input.throttle * accel * (1 - ratio * ratio) * dt;
+
+  const drag = (1 - input.throttle) * (spec.coastDrag + spec.airDrag * speed * speed) * dt;
+  speed -= Math.sign(speed) * Math.min(Math.abs(speed), drag);
+
+  if (input.brake > 0) {
+    if (speed > 0) speed = Math.max(0, speed - input.brake * spec.brake * dt);
+    else speed = Math.max(-spec.maxSpeed * spec.reverseRatio, speed - input.brake * spec.accel * dt);
+  }
+
+  car.vx = fx * speed + fz * slide;
+  car.vz = fz * speed - fx * slide;
+}
+
+function collideWalls(car: CarState, spec: CarSpec, track: Track, dt: number, bus?: EventBus): void {
+  let p = track.project(car.x, car.z, car.s);
+  let touching = false;
+  // Correcting the position can shift the projection onto a slightly different frame on curves, so settle iteratively.
+  for (let pass = 0; pass < 3; pass++) {
+    const over = Math.abs(p.lateral) - (p.sample.width / 2 - spec.halfWidth);
+    if (over <= 0) break;
+    const side = Math.sign(p.lateral);
+    const nx = p.sample.right.x * side;
+    const nz = p.sample.right.z * side;
+    car.x -= nx * over;
+    car.z -= nz * over;
+    if (!touching) hitWall(car, spec, nx, nz, bus);
+    touching = true;
     p = track.project(car.x, car.z, p.s);
+  }
+  if (touching || car.wallCooldown > 0) {
+    const side = Math.sign(p.lateral);
+    alignToWall(car, spec, p.sample.right.x * side, p.sample.right.z * side, dt);
   }
 
   let ds = p.s - car.s;
@@ -80,5 +208,39 @@ export function stepCar(car: CarState, input: CarInput, spec: CarSpec, track: Tr
   car.s = p.s;
   car.lateral = p.lateral;
   car.y = p.sample.pos.y;
-  car.driftAngle = Math.atan2(car.vx * nfz - car.vz * nfx, car.vx * nfx + car.vz * nfz);
+}
+
+/** Bounce and scrub off a wall whose outward normal is (nx, nz). */
+function hitWall(car: CarState, spec: CarSpec, nx: number, nz: number, bus?: EventBus): void {
+  const into = car.vx * nx + car.vz * nz;
+  if (into <= 0) return;
+  const tx = car.vx - nx * into;
+  const tz = car.vz - nz * into;
+  const along = Math.hypot(tx, tz);
+  const scrub = along > 0 ? Math.max(0, 1 - (spec.wallScrub * into) / along) : 0;
+  car.vx = tx * scrub - nx * into * spec.wallBounce;
+  car.vz = tz * scrub - nz * into * spec.wallBounce;
+
+  if (into > WALL_HIT_SPEED && car.wallCooldown === 0) {
+    car.wallCooldown = WALL_HIT_COOLDOWN;
+    if (car.drifting) endDrift(car, spec, false, bus);
+    if (car.showtime === 0) addGlam(car, -spec.glamWallLoss, bus);
+    bus?.emit('wallHit', { speed: into });
+  }
+}
+
+/**
+ * Turn a nose that points into the wall along it, so the throttle always drives the car free.
+ * Runs during contact and through the cooldown after a hit, while the car is bouncing clear.
+ */
+function alignToWall(car: CarState, spec: CarSpec, nx: number, nz: number, dt: number): void {
+  const fx = Math.sin(car.heading);
+  const fz = Math.cos(car.heading);
+  const nose = fx * nx + fz * nz;
+  if (nose <= 0) return;
+  const alongX = fx - nx * nose;
+  const alongZ = fz - nz * nose;
+  // Square on, either way along the wall will do.
+  const target = Math.hypot(alongX, alongZ) > 1e-3 ? Math.atan2(alongX, alongZ) : Math.atan2(nz, -nx);
+  car.heading += wrapAngle(target - car.heading) * Math.min(1, spec.wallAlign * dt);
 }
