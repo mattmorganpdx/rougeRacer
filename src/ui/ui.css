@@ -232,9 +232,10 @@
   clip-path: polygon(50% 0, 60% 22%, 80% 8%, 78% 32%, 100% 34%, 84% 52%, 100% 70%, 76% 70%, 78% 94%, 58% 80%, 46% 100%, 38% 78%, 16% 90%, 22% 66%, 0 62%, 18% 46%, 2% 26%, 26% 28%, 26% 6%, 42% 20%);
 }
 
-.rr-stage { flex: 1; min-height: 0; align-self: stretch; display: flex; align-items: center; justify-content: space-between; }
+/* Panels stand at the foot of the stage: side-on, the car on its turntable reaches over the top of them. */
+.rr-stage { flex: 1; min-height: 0; align-self: stretch; display: flex; align-items: flex-end; justify-content: space-between; }
 
-.rr-star { --frame: 8.8em; position: relative; width: 19.5em; }
+.rr-star { --frame: 8.5em; position: relative; width: 19.5em; }
 .rr-star-frame { position: relative; width: var(--frame); height: var(--frame); margin: 2em auto 0; border: 0.2em solid #fff; box-shadow: 0.35em 0.35em 0 var(--ink); transform: rotate(-3deg); background: linear-gradient(var(--band-2), var(--band)); }
 .rr-star-rays { position: absolute; inset: 0; background: repeating-conic-gradient(from 8deg at 50% 60%, #ffffff38 0 12deg, transparent 0 30deg); }
 [data-band='misfires'] .rr-star-rays { background: repeating-linear-gradient(118deg, #1a083366 0 0.9em, transparent 0.9em 2.2em); }
@@ -271,7 +272,7 @@
 .rr-star-band { background: var(--band); }
 .rr-star-bio { height: 2.4em; margin-top: 0.6em; font-size: 0.9em; line-height: 1.2; text-align: center; text-wrap: balance; text-shadow: 0.1em 0.1em 0 var(--ink), 0 0 0.3em var(--ink); }
 
-.rr-stats { width: 15em; padding: 0.6em 1em 0.8em; border-color: var(--me); transform: skewX(-6deg); }
+.rr-stats { width: 15em; margin-bottom: 0.5em; padding: 0.6em 1em 0.8em; border-color: var(--me); transform: skewX(-6deg); }
 .rr-stats-car { margin-bottom: 0.3em; font-size: 1.35em; line-height: 1.05; white-space: nowrap; text-shadow: 0.1em 0.1em 0 var(--ink); }
 .rr-stat { align-items: center; margin-top: 0.4em; }
 .rr-pips { display: flex; gap: 0.18em; }
@@ -619,7 +620,7 @@
 
 /* Taller than 3:2: room for a bigger portrait. */
 @media (max-aspect-ratio: 3/2) {
-  .rr-star { --frame: 12em; }
+  .rr-star { --frame: 10.4em; }
 }
 
 /* Small and narrow windows: larger lettering, and only the player's neighbours in the running order. */
@@ -635,6 +636,7 @@
   .rr-glam { width: min(17em, 100vw - 540px); }
   .rr-glam-head { white-space: nowrap; }
   .rr-results { padding-top: 0.4em; gap: 0.4em; }
+  .rr-star { --frame: 7.8em; }
 }
 
 /* ...and then reach it, so the meter goes above them. */
@@ -664,13 +666,13 @@
   .rr-cast { position: relative; }
   .rr-versus { position: absolute; bottom: 0.7em; left: -2.2em; margin: 0; }
   .rr-cast-row + .rr-versus + .rr-cast-row { margin: 1em 0 0 2.2em; }
-  .rr-stage { flex-direction: column; justify-content: space-between; margin: 1.2em 0 0.8em; }
+  .rr-stage { flex-direction: column; align-items: center; margin: 1.2em 0 0.8em; }
   .rr-star { --frame: 8em; display: flex; align-items: center; gap: 1.4em; width: 35em; }
   .rr-star-frame { flex: none; margin: 1.4em 0 0 1.6em; }
   .rr-star-words { flex: 1; min-width: 0; }
   .rr-star-name { margin-top: 0; }
   .rr-star-bio { height: auto; }
-  .rr-stats { width: 26em; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6em; }
+  .rr-stats { width: 26em; margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6em; }
   .rr-stats > .rr-label { display: none; }
   .rr-stats-car, .rr-options { grid-column: 1 / -1; }
   .rr-stats-car { text-align: center; }

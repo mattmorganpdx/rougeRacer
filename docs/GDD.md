@@ -240,8 +240,8 @@ either end. Retry goes straight to the countdown with the same driver.
   portraits along the top, Lumigrams v Misfires; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
   car's name, four ratings and any options for it on the right. In the middle,
-  their car on a turntable out at sea in front of the sunset. Confirming cuts to a title card for the driver, which is
-  swept away as the countdown starts.
+  their car on a turntable out at sea in front of the sunset. Confirming cuts to
+  a title card for the driver, which is swept away as the countdown starts.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
   countdown clock, speed, lap n/N, current/best lap time, map, Glam Meter, MC
   caption cards. The lettering's shadows take the driver's colour, and their
