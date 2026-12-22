@@ -186,8 +186,12 @@ export class Game implements GameView {
       const wanted = driver.update({ self, racers, dt });
       return self.finished ? coolDown(wanted, self.car) : wanted;
     });
+    this.player.input = input;
     this.step(this.car, input, this.player.spec, track, dt, bus);
-    inputs.forEach((rivalInput, i) => this.step(racers[i + 1].car, rivalInput, racers[i + 1].spec, track, dt));
+    inputs.forEach((rivalInput, i) => {
+      racers[i + 1].input = rivalInput;
+      this.step(racers[i + 1].car, rivalInput, racers[i + 1].spec, track, dt);
+    });
 
     const contacts = resolveContacts(racers, track);
     if (!bus) return;

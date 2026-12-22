@@ -1,5 +1,5 @@
 import { createCar } from '../car/physics';
-import type { CarSpec, CarState } from '../car/types';
+import type { CarInput, CarSpec, CarState } from '../car/types';
 import type { Track } from '../track/types';
 import type { DriverDef } from './roster';
 
@@ -18,6 +18,8 @@ export interface Racer {
   readonly spec: CarSpec;
   readonly car: CarState;
   readonly isPlayer: boolean;
+  /** The controls as of the last step, for brake lamps and engine notes. Neutral on the grid. */
+  input: CarInput;
   /** 1-based place, live. Settled for good when the racer takes the flag or the player's race ends. */
   position: number;
   /** Lap in progress, 1-based. Stays on the last lap once finished. */
@@ -69,6 +71,7 @@ export function createRacers(track: Track, player: DriverDef, rivals: readonly D
       spec: driver.spec,
       car,
       isPlayer: driver === player,
+      input: { throttle: 0, brake: 0, steer: 0, showtime: false },
       position: slot + 1,
       lap: 1,
       finished: false,
