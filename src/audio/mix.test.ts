@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { inTunnel, mixFor } from './mix';
+import { parseSettings } from './settings';
+
+describe('mixFor', () => {
+  it('plays the title quieter than the race and drops out for the countdown', () => {
+    const title = mixFor('title', false, false);
+    expect(title.music).toBeGreaterThan(0);
+    expect(title.music).toBeLessThan(mixFor('racing', false, false).music);
+    expect(title.car).toBe(0);
+    expect(mixFor('countdown', false, false).music).toBe(0);
+  });
+
+  it('opens the chorus layer only for Showtime while racing', () => {
+    expect(mixFor('racing', false, true).chorus).toBe(1);
+    expect(mixFor('racing', false, false).chorus).toBe(0);
+    expect(mixFor('paused', false, true).chorus).toBe(0);
+    expect(mixFor('results', false, true).chorus).toBe(0);
+  });
+
+  it('dulls and lowers the music in a tunnel', () => {
+    const open = mixFor('racing', false, false);
+    const tunnel = mixFor('racing', true, false);
+    expect(tunnel.cutoff).toBeLessThan(open.cutoff);
+    expect(tunnel.music).toBeLessThan(open.music);
+  });
+});
+
+describe('inTunnel', () => {
+  it('matches tunnel zones only, including one that wraps the start line', () => {
+    const zones = [
+      { kind: 'beach', from: 0.1, to: 0.3 },
+      { kind: 'tunnel', from: 0.4, to: 0.5 },
+      { kind: 'tunnel', from: 0.95, to: 1.05 },
+    ] as const;
+    expect([0.02, 0.2, 0.45, 0.5, 0.7, 0.97].map((f) => inTunnel(zones, f))).toEqual([true, false, true, false, false, true]);
+    expect(inTunnel(undefined, 0.5)).toBe(false);
+  });
+});
+
+describe('parseSettings', () => {
+  const defaults = parseSettings(null);
+
+  it('round-trips and clamps', () => {
+    expect(parseSettings(JSON.stringify({ volume: 0.3, muted: true }))).toEqual({ volume: 0.3, muted: true });
+    expect(parseSettings('{"volume":7}').volume).toBe(1);
+  });
+
+  it('falls back to defaults on junk', () => {
+    for (const junk of ['', 'null', '{oops', '{"volume":"loud","muted":1}']) expect(parseSettings(junk)).toEqual(defaults);
+  });
+});

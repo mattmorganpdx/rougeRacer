@@ -1,10 +1,147 @@
 import type { CarState } from '../car/types';
-import type { EventBus } from '../core/events';
+import type { EventBus, GamePhase } from '../core/events';
+import type { Track } from '../track/types';
+import { inferThrottle } from './car-tone';
+import { inTunnel, mixFor } from './mix';
+import { AudioRig } from './rig';
+import { loadSettings, saveSettings } from './settings';
+import type { StingerName } from './stingers';
 
-/** Skeleton: silent. Engine, tyres and music are synthesized here with WebAudio. */
+const PUMP_MS = 30;
+const WALL_HIT_GAP = 0.12;
+
+/** Connects the game to the sound graph: browser gestures, events in, and the per-frame car state. */
 export class GameAudio {
-  constructor(_bus: EventBus) {}
+  private ctx: AudioContext | null = null;
+  private rig: AudioRig | null = null;
+  private settings = loadSettings();
+  /** null until the first `phase` event; then the car moving is what tells racing from the title screen. */
+  private phase: GamePhase | null = null;
+  private hasMoved = false;
+  private track: Track | null = null;
+  private throttle: number | null = null;
+  private inferredThrottle = 0;
+  private lastSpeed = 0;
+  private lastTime = 0;
+  private lastWallHit = -1;
+
+  constructor(bus: EventBus) {
+    // Browsers only allow sound after a gesture, and may take it away again, so keep listening.
+    for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, () => this.wake(), true);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.setMuted(!this.settings.muted);
+    });
+    // Hidden tabs get no frames and throttled timers: silence beats a stuck engine note.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void this.ctx?.suspend();
+      else void this.ctx?.resume();
+    });
+
+    bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
+    bus.on('countdown', ({ n }) => this.sting(n > 0 ? 'countdown' : 'go'));
+    bus.on('raceStart', () => this.rig?.startMusic(this.now() + 0.03));
+    bus.on('checkpoint', () => this.sting('checkpoint'));
+    bus.on('lap', ({ best, final }) => {
+      if (!final) this.sting(best ? 'bestLap' : 'lap');
+    });
+    bus.on('glamFull', () => this.sting('glamFull'));
+    bus.on('showtimeStart', () => this.sting('showtime'));
+    bus.on('lowTime', () => this.sting('lowTime'));
+    bus.on('timeUp', () => this.sting('timeUp'));
+    bus.on('raceFinish', ({ record }) => this.sting(record ? 'record' : 'finish'));
+    bus.on('wallHit', ({ speed }) => {
+      const now = this.now();
+      if (now - this.lastWallHit < WALL_HIT_GAP) return;
+      this.lastWallHit = now;
+      this.rig?.wallHit(now, speed);
+    });
+  }
+
+  /** Optional: lets the music dull inside the track's tunnel zones. */
+  setTrack(track: Track): void {
+    this.track = track;
+  }
+
+  /** Optional: the player's throttle, 0..1. Without it the engine note guesses from acceleration. */
+  setThrottle(throttle: number): void {
+    this.throttle = throttle;
+  }
+
+  get muted(): boolean {
+    return this.settings.muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this.settings.muted = muted;
+    this.applySettings();
+  }
+
+  get volume(): number {
+    return this.settings.volume;
+  }
+
+  /** 0..1, persisted. */
+  setVolume(volume: number): void {
+    this.settings.volume = Math.min(1, Math.max(0, volume));
+    this.applySettings();
+  }
 
   /** Called once per rendered frame with the player car. */
-  update(_car: CarState): void {}
+  update(car: CarState): void {
+    if (Math.abs(car.speed) > 2) this.hasMoved = true;
+    if (!this.rig) return;
+    const now = this.now();
+    const dt = now - this.lastTime;
+    if (dt > 0) {
+      const target = inferThrottle((car.speed - this.lastSpeed) / dt, car);
+      this.inferredThrottle += (target - this.inferredThrottle) * Math.min(1, dt * 8);
+      this.lastSpeed = car.speed;
+      this.lastTime = now;
+    }
+
+    const phase = this.phase ?? (this.hasMoved ? 'racing' : 'title');
+    const tunnel = this.track !== null && inTunnel(this.track.def.zones, car.s / this.track.length);
+    this.rig.setMix(now, mixFor(phase, tunnel, car.showtime > 0));
+    // Behind the results screen the car is rolling to a stop, whatever the player is still holding.
+    const throttle = phase === 'results' ? 0 : (this.throttle ?? this.inferredThrottle);
+    this.rig.updateCar(now, car, throttle);
+  }
+
+  private now(): number {
+    return this.ctx?.currentTime ?? 0;
+  }
+
+  private wake(): void {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      this.rig = new AudioRig(this.ctx);
+      this.rig.setMaster(0, this.masterLevel());
+      if (this.phase !== 'countdown') this.rig.startMusic(0.1);
+      setInterval(() => this.rig?.pump(this.now()), PUMP_MS);
+    }
+    if (this.ctx.state !== 'running') void this.ctx.resume();
+  }
+
+  private onPhase(phase: GamePhase, previous: GamePhase): void {
+    this.phase = phase;
+    if (phase === 'paused') this.sting('pause');
+    else if (previous === 'title' || previous === 'paused' || previous === 'results') this.sting('confirm');
+
+    if (phase === 'countdown') this.rig?.stopMusic();
+    // A pause during the countdown stays silent; every other phase has music.
+    else if (phase !== 'paused' && this.rig && !this.rig.musicPlaying) this.rig.startMusic(this.now() + 0.03);
+  }
+
+  private sting(name: StingerName): void {
+    this.rig?.sting(this.now(), name);
+  }
+
+  private masterLevel(): number {
+    return this.settings.muted ? 0 : this.settings.volume;
+  }
+
+  private applySettings(): void {
+    saveSettings(this.settings);
+    this.rig?.setMaster(this.now(), this.masterLevel());
+  }
 }
