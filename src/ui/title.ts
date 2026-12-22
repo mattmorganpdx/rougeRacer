@@ -1,5 +1,6 @@
 import type { GameView } from '../core/game';
 import { button, CAPS, type Caps, el, keyCaps, Readout } from './dom';
+import { holder } from './field';
 import { formatTime } from './format';
 import { logo } from './logo';
 
@@ -50,10 +51,9 @@ export class TitleScreen {
   }
 
   update({ records, roster }: GameView): void {
-    const nameOf = (id: string | null) => roster.find((d) => d.id === id)?.name.toUpperCase() ?? '';
     this.bestLap.set(formatTime(records.bestLap));
-    this.lapDriver.set(nameOf(records.bestLapDriver));
+    this.lapDriver.set(holder(roster, records.bestLapDriver));
     this.bestTotal.set(formatTime(records.bestTotal));
-    this.totalDriver.set(nameOf(records.bestTotalDriver));
+    this.totalDriver.set(holder(roster, records.bestTotalDriver));
   }
 }

@@ -57,6 +57,8 @@ describe('glamMode', () => {
 });
 
 describe('resultsView', () => {
+  const glim = { name: 'Glim', band: 'lumigrams' } as const;
+  const razz = { name: 'Razz', band: 'misfires' } as const;
   const finish: RaceResult = {
     outcome: 'finish',
     totalTime: 190,
@@ -70,32 +72,35 @@ describe('resultsView', () => {
   };
 
   it('marks the best lap and prefers the race record callout', () => {
-    const view = resultsView(finish, 3);
+    const view = resultsView(finish, 3, glim);
     expect(view.laps.map((l) => l.best)).toEqual([false, true, false]);
     expect(view.callout).toBe('NEW RECORD!');
   });
 
   it('has a headline for each kind of ending', () => {
-    const lines = (changes: Partial<RaceResult>) => {
-      const { headline, tagline } = resultsView({ ...finish, ...changes }, 3);
+    const lines = (changes: Partial<RaceResult>, player: typeof glim | typeof razz = glim) => {
+      const { headline, tagline } = resultsView({ ...finish, ...changes }, 3, player);
       return [headline, tagline];
     };
-    expect(lines({ position: 1 })).toEqual(['YOU WIN!', "TONIGHT'S HEADLINE ACT"]);
-    expect(lines({ position: 3 })).toEqual(['PODIUM!', '3RD OF 9']);
-    expect(lines({ position: 4 })).toEqual(['FINISH!', '4TH OF 9']);
-    expect(lines({ position: 1, outcome: 'timeUp' })).toEqual(["THAT'S A WRAP!", 'OUT OF TIME IN 1ST OF 9']);
+    expect(lines({ position: 1 })).toEqual(['YOU WIN!', "GLIM IS TONIGHT'S HEADLINE ACT"]);
+    expect(lines({ position: 3 })).toEqual(['PODIUM!', 'GLIM: 3RD OF 9']);
+    expect(lines({ position: 4 })).toEqual(['FINISH!', 'GLIM: 4TH OF 9']);
+    expect(lines({ position: 1, outcome: 'timeUp' })).toEqual(["THAT'S A WRAP!", 'GLIM: OUT OF TIME IN 1ST OF 9']);
     expect(lines({ position: 1, total: 1 })).toEqual(['FINISH!', null]);
+    expect(lines({ position: 1 }, razz)).toEqual(['SHOW STOLEN!', 'RAZZ TAKES IT. STEWARDS SAW NOTHING.']);
+    expect(lines({ position: 2 }, razz)).toEqual(['PODIUM!', 'RAZZ: 2ND OF 9']);
   });
 
   it('calls out a lap record on its own', () => {
-    expect(resultsView({ ...finish, totalRecord: false }, 3).callout).toBe('NEW BEST LAP!');
-    expect(resultsView({ ...finish, totalRecord: false, lapRecord: false }, 3).callout).toBeNull();
+    expect(resultsView({ ...finish, totalRecord: false }, 3, glim).callout).toBe('NEW BEST LAP!');
+    expect(resultsView({ ...finish, totalRecord: false, lapRecord: false }, 3, glim).callout).toBeNull();
   });
 
   it('leaves laps not completed blank on a time-up', () => {
     const view = resultsView(
       { ...finish, outcome: 'timeUp', totalTime: 90, lapTimes: [70], bestLap: 70, lapRecord: false, totalRecord: false },
       3,
+      glim,
     );
     expect(view.headline).toBe("THAT'S A WRAP!");
     expect(view.laps).toEqual([
@@ -109,6 +114,7 @@ describe('resultsView', () => {
     const view = resultsView(
       { ...finish, outcome: 'timeUp', totalTime: 35, lapTimes: [], bestLap: null, lapRecord: false, totalRecord: false },
       3,
+      glim,
     );
     expect(view.laps.some((l) => l.best)).toBe(false);
   });
