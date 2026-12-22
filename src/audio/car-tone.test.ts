@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { comet } from '../car/specs';
-import { engineTone, inferThrottle, nextGear, squealLevel } from './car-tone';
+import { RIVALS } from '../race/roster';
+import { engineStyle, engineTone, inferThrottle, nextGear, squealLevel } from './car-tone';
 
 describe('gears', () => {
   it('shifts up through the box as speed rises, dropping the revs each time', () => {
@@ -48,6 +49,26 @@ describe('engineTone', () => {
 
   it('revs on the grid', () => {
     expect(engineTone(0, 0, 1).hz).toBeGreaterThan(engineTone(0, 0, 0).hz * 1.4);
+  });
+});
+
+describe('engineStyle', () => {
+  const style = (id: string) => engineStyle(RIVALS.find((r) => r.id === id)!.spec);
+
+  it('makes the heavy car lower and fuller than the light one', () => {
+    expect(style('moxie').pitch).toBeLessThan(style('kit').pitch * 0.85);
+    expect(style('moxie').sub).toBeGreaterThan(style('kit').sub * 2);
+  });
+
+  it('gives every rival a sound of their own', () => {
+    const styles = RIVALS.map((r) => engineStyle(r.spec));
+    expect(new Set(styles.map((s) => JSON.stringify(s))).size).toBe(RIVALS.length);
+    for (const s of styles) {
+      expect(s.pitch).toBeGreaterThan(0.7);
+      expect(s.pitch).toBeLessThan(1.3);
+      expect(s.sub).toBeGreaterThanOrEqual(0.1);
+      expect(s.sub).toBeLessThanOrEqual(0.8);
+    }
   });
 });
 

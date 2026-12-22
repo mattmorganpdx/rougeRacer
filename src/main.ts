@@ -61,6 +61,6 @@ startLoop(
   () => {
     renderer.render(game.racers, { brake });
     ui.update(input.device);
-    audio.update(game.car);
+    audio.update(game.racers);
   },
 );

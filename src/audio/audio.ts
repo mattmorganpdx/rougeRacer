@@ -1,14 +1,18 @@
-import type { CarState } from '../car/types';
 import type { EventBus, GamePhase } from '../core/events';
+import type { Racer } from '../race/racers';
 import type { Track } from '../track/types';
 import { inferThrottle } from './car-tone';
+import { contactHit } from './contact-hit';
 import { inTunnel, mixFor } from './mix';
+import { PlaceCues } from './place-cues';
 import { AudioRig } from './rig';
 import { loadSettings, saveSettings } from './settings';
-import type { StingerName } from './stingers';
+import { type StingerName, finishStinger } from './stingers';
 
 const PUMP_MS = 30;
 const WALL_HIT_GAP = 0.12;
+/** Seconds between knocks: the player's own, and those overheard from the pack. */
+const CONTACT_GAP = { own: 0.12, others: 0.3 };
 /** How long a browser may take to start the sound after a gesture. */
 const WAKE_MS = 300;
 
@@ -26,6 +30,10 @@ export class GameAudio {
   private lastSpeed = 0;
   private lastTime = 0;
   private lastWallHit = -1;
+  private lastContact = { own: -1, others: -1 };
+  /** As of the last frame, player first. */
+  private racers: readonly Readonly<Racer>[] = [];
+  private places = new PlaceCues();
   private gestureAt = -Infinity;
   private hasRun = false;
 
@@ -52,7 +60,21 @@ export class GameAudio {
     bus.on('showtimeStart', () => this.sting('showtime'));
     bus.on('lowTime', () => this.sting('lowTime'));
     bus.on('timeUp', () => this.sting('timeUp'));
-    bus.on('raceFinish', ({ record }) => this.sting(record ? 'record' : 'finish'));
+    bus.on('raceFinish', ({ record, position, total }) => {
+      this.sting(finishStinger(position, total));
+      if (record) this.sting('record');
+    });
+    bus.on('gridReset', () => this.places.reset());
+    bus.on('position', (change) => this.places.moved(change));
+    bus.on('contact', (contact) => {
+      const hit = this.listening && contactHit(contact, this.racers);
+      if (!hit) return;
+      const now = this.now();
+      const whose = contact.a === this.racers[0].id ? 'own' : 'others';
+      if (now - this.lastContact[whose] < CONTACT_GAP[whose]) return;
+      this.lastContact[whose] = now;
+      this.rig?.contact(now, hit);
+    });
     bus.on('wallHit', ({ speed }) => {
       const now = this.now();
       if (!this.listening || now - this.lastWallHit < WALL_HIT_GAP) return;
@@ -90,8 +112,10 @@ export class GameAudio {
     this.applySettings();
   }
 
-  /** Called once per rendered frame with the player car. */
-  update(car: CarState): void {
+  /** Called once per rendered frame with the whole field, player first (`GameView.racers`). */
+  update(racers: readonly Readonly<Racer>[]): void {
+    this.racers = racers;
+    const [{ car }, ...rivals] = racers;
     if (Math.abs(car.speed) > 2) this.hasMoved = true;
     if (!this.rig) return;
     const now = this.now();
@@ -109,6 +133,10 @@ export class GameAudio {
     // Behind the results screen the car is rolling to a stop, whatever the player is still holding.
     const throttle = phase === 'results' ? 0 : (this.throttle ?? this.inferredThrottle);
     this.rig.updateCar(now, car, throttle);
+    this.rig.updateRivals(now, car, rivals);
+
+    const cue = phase === 'racing' ? this.places.due(now) : null;
+    if (cue && this.listening) this.rig.placeCue(now, cue);
   }
 
   private now(): number {
@@ -144,6 +172,7 @@ export class GameAudio {
 
   private onPhase(phase: GamePhase, previous: GamePhase): void {
     this.phase = phase;
+    if (phase === 'results') this.places.reset();
     if (phase === 'paused') this.sting('pause');
     else if (previous === 'title' || previous === 'paused' || previous === 'results') this.sting('confirm');
 

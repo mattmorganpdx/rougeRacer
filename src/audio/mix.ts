@@ -10,23 +10,34 @@ export interface Mix {
   car: number;
   /** Showtime layer level, 0..1. */
   chorus: number;
+  /** Rival engines, 0..1. */
+  rivals: number;
+  /** Rivals' Showtime, 0..1. */
+  shimmer: number;
+  /** Car-to-car contact, 0..1. */
+  contact: number;
 }
 
 const OPEN = 18000;
 
 const PHASE_MIX: Record<GamePhase, Omit<Mix, 'chorus'>> = {
-  title: { music: 0.55, cutoff: OPEN, car: 0 },
+  title: { music: 0.55, cutoff: OPEN, car: 0, rivals: 0, shimmer: 0, contact: 0 },
   // The music drops out under the start lights and comes back in on GO.
-  countdown: { music: 0, cutoff: OPEN, car: 1 },
-  racing: { music: 1, cutoff: OPEN, car: 1 },
-  paused: { music: 0.4, cutoff: 700, car: 0 },
-  results: { music: 0.55, cutoff: OPEN, car: 0.25 },
+  countdown: { music: 0, cutoff: OPEN, car: 1, rivals: 0.6, shimmer: 0, contact: 0 },
+  racing: { music: 1, cutoff: OPEN, car: 1, rivals: 1, shimmer: 1, contact: 1 },
+  paused: { music: 0.4, cutoff: 700, car: 0, rivals: 0, shimmer: 0, contact: 0 },
+  results: { music: 0.55, cutoff: OPEN, car: 0.25, rivals: 0.2, shimmer: 0, contact: 0 },
 };
 
 export function mixFor(phase: GamePhase, inTunnel: boolean, showtime: boolean): Mix {
   const mix = { ...PHASE_MIX[phase], chorus: 0 };
   if (phase !== 'racing') return mix;
-  if (showtime) mix.chorus = 1;
+  if (showtime) {
+    mix.chorus = 1;
+    // The player's own moment: the field steps back.
+    mix.rivals *= 0.6;
+    mix.shimmer = 0;
+  }
   if (inTunnel) {
     mix.music *= 0.8;
     mix.cutoff = showtime ? 4000 : 1500;

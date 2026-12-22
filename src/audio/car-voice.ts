@@ -66,7 +66,7 @@ export class CarVoice {
     this.whine.start();
   }
 
-  update(now: number, car: CarState, throttle: number): void {
+  update(now: number, car: Readonly<CarState>, throttle: number): void {
     const speed = Math.abs(car.speed);
     const gear = nextGear(this.gear, speed);
     if (gear !== this.gear) {
