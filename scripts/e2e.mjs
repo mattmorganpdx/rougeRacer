@@ -170,7 +170,11 @@ const reach = (name, seconds = 10) => page.waitForSelector(`#ui[data-phase=${nam
 const until = (fn, arg, seconds = 300) => page.waitForFunction(fn, arg, { timeout: seconds * 1000, polling: 30 });
 const atStep = (n) => until((n) => window.__e2e.step >= n || document.getElementById('ui').dataset.phase === 'results', n);
 const drive = (keys, device) => page.evaluate((d) => (window.__e2e.drive = d), { keys, device });
-const tap = (button) => page.evaluate((b) => window.__e2e.taps.push(b), button);
+/** Waits for the button to come back up: two taps on neighbouring steps would be one long press. */
+const tap = async (button) => {
+  await page.evaluate((b) => window.__e2e.taps.push(b), button);
+  await rest(0.1);
+};
 const text = (selector) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((n) => n.offsetParent).map((n) => n.textContent), selector);
 /** Waits in game time, which falls behind the wall clock when a frame is slow. */
 const rest = async (seconds) => {
@@ -186,8 +190,6 @@ async function choose(driver, press) {
     const before = await picked();
     await press();
     await until((name) => document.querySelector('.rr-picked .rr-cast-name').textContent !== name, before, 10);
-    // Two taps on neighbouring steps would be one long press.
-    await rest(0.1);
   }
   expect('picked', await picked(), driver);
   expect('its car', (await text('.rr-stats .rr-stats-name + .rr-label'))[0], ROSTER[at].car.name.toUpperCase());
