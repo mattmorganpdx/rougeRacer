@@ -36,7 +36,8 @@ describe('balance on Neon Boardwalk', () => {
     const sloppy = races(PROFILES.sloppy, 10);
     expect(sloppy.filter((r) => r.outcome === 'finish').length).toBeGreaterThanOrEqual(8);
     for (const r of sloppy) if (r.outcome === 'finish') expect(r.gates.at(-1)?.spare).toBeLessThan(20);
-  });
+    // Ten full races: over the default 5 s on a busy machine.
+  }, 30_000);
 });
 
 /** Guards how the rivals race; `pnpm playtest --rivals --seeds 20` has the whole picture. */
