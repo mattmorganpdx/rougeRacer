@@ -487,6 +487,16 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
       both('Straight into {rival}! I LOVE this band!', 'Contact at {speed}. Do write that down, Rex.'),
     ],
 
+    trickWarn: [
+      both('{rival} is after a ZINGER? They had an AGREEMENT!', 'It had a clause. It is being read out now.'),
+    ],
+    trickHit: [
+      both('{rival} got a ZINGER! Boo! Or... no! BOO!', 'That took you under a second. You are improving.'),
+    ],
+    trickDodged: [
+      both('It MISSED! Did they SEE it? Did they even LOOK?', 'They found it derivative.'),
+    ],
+
     rivalWin: [
       both('{rival} WINS! My favourite band! My ONLY band!', 'Welcome home, Rex.'),
       both('{rival} takes it! The Zingers can OPEN for us!', 'They will open for eleven minutes. With a drone.'),

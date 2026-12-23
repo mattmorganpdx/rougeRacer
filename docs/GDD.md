@@ -303,7 +303,7 @@ The Misfires cheat. On every stop of the tour, a little more of it in each leg, 
 **The player has a gadget too**, in any race with tricks. A Misfire has their own on a button, with the same warning as anybody else's. A Lumigram has
 **SYNTHIA's Encore**: two holograms of their car, which whatever is aimed at them goes for instead. It earns no Glam, so
 dodging is still the better answer. The button lights when there is somebody to use it on, or something to get out of, and takes 22 seconds to charge for a trick and 50 for
-an Encore. Rival Lumigrams think of theirs now and then.
+an Encore. Rival Lumigrams think of theirs now and then. The Zingers have none: they consider gadgets a little eager.
 
 **Reduced flashing** is a switch on the pause screen, and starts as the browser has it. The searchlight is then a slow, soft glow, the noise on the
 HUD stands still and the warning sign does not blink.
