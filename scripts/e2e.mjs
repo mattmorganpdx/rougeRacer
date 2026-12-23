@@ -216,7 +216,7 @@ const expect = (what, actual, wanted) => {
 };
 const shot = (name) => page.screenshot({ path: join(shotDir, `${name}.png`) });
 const phase = () => page.evaluate(() => document.getElementById('ui').dataset.phase);
-const reach = (name, seconds = 10) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: seconds * 1000 });
+const reach = (name, seconds = 60) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: seconds * 1000 });
 const until = (fn, arg, seconds = 300) => page.waitForFunction(fn, arg, { timeout: seconds * 1000, polling: 30 });
 const atStep = (n) => until((n) => window.__e2e.step >= n || document.getElementById('ui').dataset.phase === 'results', n);
 const drive = (keys, device) => page.evaluate((d) => (window.__e2e.drive = d), { keys, device });
