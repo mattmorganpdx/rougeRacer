@@ -89,7 +89,7 @@ function lapDelta(a: number, b: number, length: number): number {
 }
 
 function loop(nodes: TrackNode[]): TrackDef {
-  return { id: 't', name: 'T', laps: 1, defaultWidth: 14, nodes, checkpoints: [], startTime: 1, checkpointBonus: 1 };
+  return { id: 't', name: 'T', theme: '', song: '', laps: 1, defaultWidth: 14, nodes, checkpoints: [], startTime: 1, checkpointBonus: 1 };
 }
 
 /** Nodes every 5 m from one point up to, not including, the other. */

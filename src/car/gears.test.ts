@@ -11,7 +11,7 @@ const DT = 1 / 60;
 /** 1.6 km wide: no walls to meet. */
 const open = buildTrack({
   id: 'test',
-  name: 'Test',
+  name: 'Test', theme: '', song: '',
   laps: 1,
   defaultWidth: 1600,
   startTime: 60,

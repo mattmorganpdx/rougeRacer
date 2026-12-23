@@ -93,6 +93,24 @@ function auraGeometry(): THREE.BufferGeometry {
   return colored(pos, col, 4);
 }
 
+/** What its headlights throw on the road ahead: brightest down the middle, gone at the edges and some way off. */
+function beamGeometry(): THREE.BufferGeometry {
+  const rows: [z: number, halfWidth: number, level: number][] = [[1.9, 0.7, 0.3], [8, 2.4, 0.42], [16, 3.6, 0.2], [32, 5.2, 0]];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const corner = (x: number, z: number, level: number) => {
+    pos.push(x, 0.06, z);
+    col.push(level, level * 0.84, level * 0.42);
+  };
+  rows.slice(1).forEach(([z1, w1, l1], i) => {
+    const [z0, w0, l0] = rows[i];
+    for (const s of [-1, 1]) {
+      for (const [x, z, level] of [[0, z0, l0], [s * w0, z0, 0], [s * w1, z1, 0], [0, z0, l0], [s * w1, z1, 0], [0, z1, l1]]) corner(x, z, level);
+    }
+  });
+  return colored(pos, col);
+}
+
 const WHEELS = 4;
 /** Drawn half-size of a car whose shadow is the size of the shadow geometry. */
 const SHADOW = { halfWidth: 0.95, halfLength: 2.1 };
@@ -126,6 +144,8 @@ export class Fleet {
   private pools: THREE.InstancedMesh;
   private flares: THREE.InstancedMesh;
   private auras: THREE.InstancedMesh;
+  /** Only at night. */
+  private beams: THREE.InstancedMesh | null;
   private glows: number[];
   private materials: THREE.Material[] = [];
   private flareCount = 0;
@@ -141,7 +161,10 @@ export class Fleet {
   private cast: DriverDef[];
   private seats: ReadonlyMap<string, number>;
 
-  constructor(drivers: readonly DriverDef[]) {
+  constructor(
+    drivers: readonly DriverDef[],
+    readonly night = false,
+  ) {
     const cast = (this.cast = [...drivers]);
     const n = cast.length;
     this.seats = new Map(cast.map((d, i) => [d.id, i]));
@@ -172,6 +195,7 @@ export class Fleet {
     const disc = Array.from({ length: 8 }, (_, i): V3 => [Math.sin((i / 4) * Math.PI), Math.cos((i / 4) * Math.PI), 0]);
     this.flares = instanced(fan([0, 0, 0], disc, [1, 0.35, 0.3], [0, 0, 0]), light, this.models.reduce((sum, m) => sum + m.lampSpots.length, 0));
     this.auras = instanced(auraGeometry(), veil, n);
+    this.beams = night ? instanced(beamGeometry(), light, n) : null;
     // Every mesh that will be tinted is so from the start: a first tint later on would mean a new shader mid-race.
     for (const mesh of [this.pools, this.flares, this.auras]) {
       for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, this.color.setHex(0xffffff));
@@ -195,8 +219,8 @@ export class Fleet {
   }
 
   private get instances(): THREE.InstancedMesh[] {
-    const { wheels, shadows, pools, flares, auras } = this;
-    return [wheels, shadows, pools, flares, auras];
+    const { wheels, shadows, pools, flares, auras, beams } = this;
+    return [wheels, shadows, pools, flares, auras, ...(beams ? [beams] : [])];
   }
 
   private use<M extends THREE.Material>(material: M): M {
@@ -236,6 +260,8 @@ export class Fleet {
     const spread = 1 + (aura ? pose.showtime * 0.6 : 0);
     this.pools.setMatrixAt(i, part.makeScale(spread, 1, spread).premultiply(chassis));
     this.pools.setColorAt(i, color.setHex(hue).multiplyScalar(level));
+
+    this.beams?.setMatrixAt(i, chassis);
 
     if (pose.braking) {
       const flare = Math.max(0.42, pose.distance * FLARE_ANGLE);

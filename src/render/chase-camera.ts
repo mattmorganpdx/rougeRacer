@@ -1,7 +1,7 @@
 import type { CarState } from '../car/types';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
-import { TUNNEL_CEILING } from './road';
+import { HEADROOM } from './road';
 
 export interface CameraPose {
   x: number;
@@ -101,7 +101,7 @@ export class ChaseCamera {
     p.x += at.sample.right.x * (lateral - at.lateral);
     p.z += at.sample.right.z * (lateral - at.lateral);
     const road = surfaceY(at.sample, lateral);
-    p.y = Math.max(road + 1.2, Math.min(road + TUNNEL_CEILING - 1.5, surfaceY(this.track.sampleAt(car.s), car.lateral) * 0.5 + road * 0.5 + up));
+    p.y = Math.max(road + 1.2, Math.min(road + HEADROOM - 1.5, surfaceY(this.track.sampleAt(car.s), car.lateral) * 0.5 + road * 0.5 + up));
 
     const ahead = this.track.sampleAt(car.s + 9);
     p.tx = car.x + fx * 7;

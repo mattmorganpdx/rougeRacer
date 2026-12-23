@@ -16,11 +16,22 @@ function valueNoise(x: number, z: number): number {
   return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
 }
 
+/** The lie of the land around a track, by the kinds of zone it runs through. A theme with neither is flat and inland. */
+export interface Land {
+  /** The sea is on the outside of the lap along zones of this kind. */
+  coast?: ZoneKind;
+  /**
+   * Zones of these kinds have ground that goes up from the road, or down if negative: by `rise` metres everywhere and up
+   * to `rough` more here and there. It starts some 25 m from the centreline and is all there at 140 m.
+   */
+  relief?: Readonly<Record<ZoneKind, { rise: number; rough: number }>>;
+}
+
 export interface Ground {
   y: number;
   /** 0 inland .. 1 at and beyond the waterline. */
   shore: number;
-  /** 0..1, how much of the surrounding road is `hill` zone. */
+  /** 0..1, how much of the surrounding road is in zones with `relief`. */
   hill: number;
   /** Metres to the nearest centreline. */
   distance: number;
@@ -34,21 +45,27 @@ const COAST_COLUMN = 25;
 /** Everything the scenery needs to know about the land around a track. Pure: no Three.js. */
 export class TrackField {
   readonly zones: (ZoneKind | null)[];
+  /** Per sample, whether it is under a roof. */
+  readonly indoors: boolean[];
   /** Signed curvature per sample, 1/m, positive when the road bends right. */
   readonly curvature: number[];
   /** +1 if the outside of the circuit is on the right of travel, else -1. */
   readonly outerSide: 1 | -1;
   readonly seaLevel: number;
-  /** Unit horizontal direction out to sea, or null when the track has no beach. */
+  /** Unit horizontal direction out to sea, or null when there is no sea. */
   readonly seaDir: { x: number; z: number } | null;
   private coast: number[] = [];
   private coastFrom = 0;
   private baseY: number;
 
-  constructor(readonly track: Track) {
+  constructor(
+    readonly track: Track,
+    private land: Land = {},
+  ) {
     const S = track.samples;
     const n = S.length;
     this.zones = S.map((c) => zoneAt(track, c.s)?.kind ?? null);
+    this.indoors = S.map((c) => zoneAt(track, c.s)?.indoors ?? false);
 
     const raw = S.map((c, i) => {
       const next = S[(i + 1) % n].tangent;
@@ -71,12 +88,32 @@ export class TrackField {
     this.seaDir = this.findCoast();
   }
 
+  /**
+   * How far through its zone sample `i` is, 0..1, as the standard layout runs: the same spot has the same answer when the
+   * track is reversed. Use it, or `landmark`, to place whatever should not move.
+   */
+  zoneProgress(i: number): number {
+    const { s } = this.track.samples[i];
+    const zone = zoneAt(this.track, s);
+    if (!zone) return 0;
+    const u = s / this.track.length;
+    const along = ((u < zone.from ? u + 1 : u) - zone.from) / (zone.to - zone.from);
+    return this.track.def.reversed ? 1 - along : along;
+  }
+
+  /** The sample that is `fraction` of the way through all the road in zones of this kind, as the standard layout runs. */
+  landmark(kind: ZoneKind, fraction: number): number | null {
+    const inside = this.zones.flatMap((z, i) => (z === kind ? [i] : []));
+    if (this.track.def.reversed) inside.reverse();
+    return inside[Math.min(inside.length - 1, Math.floor(inside.length * fraction))] ?? null;
+  }
+
   private findCoast(): { x: number; z: number } | null {
     const S = this.track.samples;
     let x = 0;
     let z = 0;
     S.forEach((c, i) => {
-      if (this.zones[i] !== 'beach') return;
+      if (this.zones[i] !== this.land.coast) return;
       x += c.right.x * this.outerSide;
       z += c.right.z * this.outerSide;
     });
@@ -158,13 +195,20 @@ export class TrackField {
     let wSum = 0;
     let ySum = 0;
     let hSum = 0;
+    let rise = 0;
+    let rough = 0;
     for (let i = 0; i < S.length; i += 3) {
       const c = S[i];
       const d2 = (c.pos.x - x) ** 2 + (c.pos.z - z) ** 2;
       const w = 1 / (d2 + 300) ** 2;
       wSum += w;
       ySum += w * c.pos.y;
-      if (this.zones[i] === 'hill') hSum += w;
+      const relief = this.land.relief?.[this.zones[i] ?? ''];
+      if (relief) {
+        hSum += w;
+        rise += w * relief.rise;
+        rough += w * relief.rough;
+      }
       if (d2 < bestD) {
         bestD = d2;
         best = i;
@@ -179,8 +223,7 @@ export class TrackField {
     const hill = hSum / wSum;
     const away = smoothstep(half + 90, half + 420, distance);
     let y = (ySum / wSum) * (1 - away) + this.baseY * away - 1;
-    const relief = 14 + 46 * valueNoise(x / 95 + 7, z / 95 + 3);
-    y += hill * relief * smoothstep(half + 16, half + 130, distance);
+    y += ((rise + rough * valueNoise(x / 95 + 7, z / 95 + 3)) / wSum) * smoothstep(half + 16, half + 130, distance);
     const sea = this.seaward(x, z);
     const shore = smoothstep(-46, 14, sea);
     y = y * (1 - shore) + (this.seaLevel - 4) * shore;

@@ -153,7 +153,7 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     'raceStart.field': [
       both('Come on, Lumi... LADIES AND GENTLEMEN!', 'A narrow escape, Rex.'),
       both('A Misfire at the BACK! Where they belong!', 'I shall note that as impartial.'),
-      both('Lumigrams, RUN! I mean, drive! I mean, hello!', 'Good evening, Rex.'),
+      both('Lumigrams, RUN! I mean, drive! I mean, hello!', 'Hello, Rex.'),
     ],
     longDrift: [
       both("It's a good slide! I don't WANT it to be good!", 'The angle does not know who is driving.'),

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EventBus, type GamePhase } from '../core/events';
 import { findDriver, rivalsOf, ROSTER } from '../race/roster';
+import { venueTrack } from '../track/tracks';
 import { Commentary } from './commentary';
 import { linesFor } from './lines';
 import { BAND_LINES } from './lines-bands';
@@ -49,6 +50,47 @@ describe('Commentary', () => {
     heard = [];
     run(30);
     expect(heard).toEqual([]);
+  });
+
+  it('introduces the venue once the highlight has come to rest on it, over whatever was being said, and then goes back to chatting', () => {
+    const track = venueTrack('neon-boardwalk', 'night');
+    run(3.5);
+    expect(mc.current?.category).toBe('titleIdle');
+    heard = [];
+    bus.emit('phase', { phase: 'venue', previous: 'select' });
+    for (let i = 0; i < 5; i++) {
+      bus.emit('gridReset', { player: 'glim' });
+      bus.emit('venueSelected', { venue: 'neon-boardwalk', variant: 'night', track });
+      run(0.8);
+    }
+    expect(heard).toEqual([]);
+    run(0.4);
+    expect(mc.current?.category).toBe('venueIntro');
+    run(30);
+    expect(categories().slice(0, 2)).toEqual(['venueIntro', 'titleIdle']);
+    expect(categories().filter((c) => c === 'venueIntro')).toHaveLength(1);
+  });
+
+  it('introduces the venue remembered from the last visit, and says nothing where there is nothing to say', () => {
+    const quiet = new Commentary(bus, { random: seeded(7), venue: 'nowhere' });
+    const known = new Commentary(bus, { random: seeded(7), venue: 'neon-boardwalk' });
+    bus.emit('phase', { phase: 'venue', previous: 'select' });
+    for (let i = 0; i < 90; i++) for (const c of [quiet, known]) c.update(DT);
+    expect(quiet.current).toBeNull();
+    expect(known.current?.category).toBe('venueIntro');
+  });
+
+  it('calls the final lap by the length of the race at the venue picked', () => {
+    const { def, ...track } = venueTrack('neon-boardwalk');
+    bus.emit('venueSelected', { venue: 'neon-boardwalk', variant: 'standard', track: { ...track, def: { ...def, laps: 5 } } });
+    startRace();
+    lap(2);
+    run(10);
+    expect(categories()).toEqual(['lapComplete']);
+    heard = [];
+    lap(4);
+    run(10);
+    expect(categories()).toEqual(['finalLap']);
   });
 
   it('chats on the select screen too, once the highlight has come to rest', () => {

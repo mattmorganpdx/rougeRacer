@@ -6,9 +6,9 @@ import { Instruments, gatedImpulse, type Outs } from './instruments';
 import type { Mix } from './mix';
 import { CUE_GRID, type PlaceCue, placeStinger } from './place-cues';
 import { type Rival, RivalVoices } from './rival-voices';
-import { STEP_SECONDS, songStep, type SongNote } from './song';
+import type { Song, SongNote } from './song';
 import { StepClock } from './step-clock';
-import { STINGERS, type Stinger, type StingerName } from './stingers';
+import { type Stinger, type StingerName, type Stingers, stingersFor } from './stingers';
 
 /** Long enough to ride out a slow frame, short enough that phase changes feel immediate. */
 const LOOKAHEAD = 0.2;
@@ -39,7 +39,9 @@ export class AudioRig {
   private instruments: Instruments;
   private car: CarVoice;
   private rivals: RivalVoices;
-  private clock = new StepClock(STEP_SECONDS, LOOKAHEAD);
+  private song!: Song;
+  private stingers!: Stingers;
+  private clock!: StepClock;
   private playing = false;
 
   private master: GainNode;
@@ -54,7 +56,13 @@ export class AudioRig {
   private layers: Record<SongNote['layer'], Outs>;
   private cues: Outs;
 
-  constructor(private ctx: BaseAudioContext) {
+  /** The echoes, which keep time with the song. */
+  private echoes: DelayNode[] = [];
+
+  constructor(
+    private ctx: BaseAudioContext,
+    song: Song,
+  ) {
     const gain = (value: number, to: AudioNode) => {
       const g = ctx.createGain();
       g.gain.value = value;
@@ -86,6 +94,7 @@ export class AudioRig {
     this.layers = { base: this.withEffects(this.musicFilter), chorus: this.withEffects(this.chorusLevel) };
     this.instruments = new Instruments(ctx);
     this.cues = { ...this.withEffects(bus), dry: bus };
+    this.setSong(0, song);
   }
 
   /** Effects are per layer so the chorus layer's echoes are muted along with it. */
@@ -98,7 +107,7 @@ export class AudioRig {
     gate.connect(gateReturn).connect(to);
 
     const echo = ctx.createDelay(1);
-    echo.delayTime.value = STEP_SECONDS * 3;
+    this.echoes.push(echo);
     const feedback = ctx.createGain();
     feedback.gain.value = 0.35;
     echo.connect(feedback).connect(echo);
@@ -120,6 +129,16 @@ export class AudioRig {
     this.chorusLevel.gain.setTargetAtTime(mix.chorus, now, mix.chorus > 0 ? 0.015 : 0.15);
   }
 
+  /** Changes what `startMusic` plays, and the key of everything else. Music that is playing goes straight over to it. */
+  setSong(now: number, song: Song): void {
+    if (song === this.song) return;
+    this.song = song;
+    this.stingers = stingersFor(song.key);
+    this.clock = new StepClock(song.stepSeconds, LOOKAHEAD);
+    for (const echo of this.echoes) echo.delayTime.setValueAtTime(song.stepSeconds * 3, now);
+    if (this.playing) this.startMusic(now + 0.03);
+  }
+
   /** Play the song from bar 1. */
   startMusic(at: number): void {
     this.clock.start(at);
@@ -138,13 +157,13 @@ export class AudioRig {
   pump(now: number): void {
     if (!this.playing) return;
     for (const { step, time } of this.clock.due(now)) {
-      for (const note of songStep(step)) this.playNote(note, time);
+      for (const note of this.song.notesAt(step)) this.playNote(note, time);
     }
   }
 
   private playNote({ voice, layer, midi, steps, velocity }: SongNote, t: number): void {
     const out = this.layers[layer];
-    const seconds = steps * STEP_SECONDS;
+    const seconds = steps * this.song.stepSeconds;
     switch (voice) {
       case 'kick':
         return this.instruments.kick(t, velocity, out);
@@ -172,14 +191,14 @@ export class AudioRig {
   }
 
   sting(now: number, name: StingerName): void {
-    this.play(now, STINGERS[name]);
+    this.play(now, this.stingers[name]);
     if (name === 'showtime') this.instruments.whoosh(now, this.cues);
   }
 
   /** Waits for the song: up to an eighth note for a place, up to a beat for the lead. */
   placeCue(now: number, cue: PlaceCue): void {
     const { step, time } = this.playing ? this.clock.next(now, CUE_GRID[cue]) : { step: 0, time: now };
-    this.play(time, placeStinger(cue, step));
+    this.play(time, placeStinger(cue, this.song, step));
   }
 
   private play(at: number, { notes, duck }: Stinger): void {

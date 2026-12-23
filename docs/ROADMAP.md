@@ -67,8 +67,23 @@ ratings, the nine specs (`car/specs.ts`), the model registry
 
 ## M4 — More road
 
-Three more circuits plus reverse/night/extended variants; track select;
-per-track music.
+Three more circuits, reverse/night/extended variants, a venue screen and a song
+for each venue.
+
+The foundation lands first (#16), because the rest is written against its
+contracts: the tour and its variants (`track/tracks/`, `track/variants.ts`), the
+theme registry (`render/themes/`), the song registry (`audio/songs/`), the venue
+lines (`mc/venues/`), the `venue` phase and `Game.selectVenue`, and the
+`venueSelected` event. Then, in parallel:
+
+| Issue | Module | Summary |
+|---|---|---|
+| #16 Multi-venue foundation | all | Registries, reverse and night, the flow, a plain venue screen, dev tools that take a venue |
+| #50 Galleria Loop | `track/`, `render/themes/`, `audio/songs/`, `mc/venues/` | The mall and its car park |
+| #51 Laser Peak | the same | The mountain |
+| #52 Backlot Boulevard | the same | The studio lot |
+| #53 Venue screen | `ui/` | The tour poster; tour progress |
+| #54 M4 playtest pass | all | Four venues as a tour, extended Neon Boardwalk |
 
 ## M5 — Tour mode
 

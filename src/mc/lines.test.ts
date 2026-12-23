@@ -5,7 +5,10 @@ import { fillLine, LINES, linesFor, MAX_LINE_LENGTH } from './lines';
 import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
+import { venues } from '../track/tracks';
+import { VARIANTS, variantsOf } from '../track/variants';
 import type { McBank, McBeat, McLine, McSlot } from './types';
+import { ANYWHERE, VENUE_LINES } from './venues';
 
 const IDS = ROSTER.map((d) => d.id);
 /** The longest name, place, speed and livery that can come up. */
@@ -14,9 +17,10 @@ const longest = (line: McLine): McLine => ({
   text: fillLine(line.text, { rival: 'cortina', place: 7, speed: 60, driver: 'cortina', livery: 'Sixteen lettersx' }),
 });
 const entries = (bank: McBank) => Object.entries(bank) as [McSlot, McBeat[]][];
-/** The sets that can come up with this player: nobody is their own rival. */
+/** The sets that can come up with this player, wherever they are: nobody is their own rival, and a venue brings its own introduction. */
 const reachable = (player: string, field: boolean) =>
-  entries(linesFor(player, field)).filter(([slot]) => slot.split('.')[1] !== player);
+  entries(linesFor(player, field)).filter(([slot]) => slot !== 'venueIntro' && slot.split('.')[1] !== player);
+const venueBanks = [...Object.values(VENUE_LINES).flat(), ...ANYWHERE];
 
 /** What each driver is owed lines of their own for. */
 const MOMENTS: McSlot[] = [
@@ -24,7 +28,7 @@ const MOMENTS: McSlot[] = [
 ];
 
 describe('line bank', () => {
-  const banks: McBank[] = [LINES, ...Object.values(BAND_LINES), ...Object.values(PLAYER_LINES), ...Object.values(PRESENCE_LINES)];
+  const banks: McBank[] = [LINES, ...Object.values(BAND_LINES), ...Object.values(PLAYER_LINES), ...Object.values(PRESENCE_LINES), ...venueBanks.map((b) => b.lines)];
   const written = banks.flatMap((bank) => entries(bank));
   const lines = written.flatMap(([, beats]) => beats.flat());
 
@@ -84,17 +88,22 @@ describe('line bank', () => {
   });
 
   it('keeps talk of Glim and Jess to where it can be true', () => {
-    const elsewhere = [LINES, ...Object.values(BAND_LINES), ...IDS.filter((id) => id !== 'glim').map((id) => PLAYER_LINES[id])];
+    const elsewhere = [
+      LINES,
+      ...Object.values(BAND_LINES),
+      ...IDS.filter((id) => id !== 'glim').map((id) => PLAYER_LINES[id]),
+      ...venueBanks.filter((b) => b.player !== 'glim').map((b) => b.lines),
+    ];
     for (const [slot, beats] of elsewhere.flatMap(entries)) {
       // Off the track Rex talks about her whoever is racing, and she has sets of her own as a rival.
-      if (slot === 'titleIdle' || slot.endsWith('.glim')) continue;
+      if (slot === 'titleIdle' || slot === 'venueIntro' || slot.endsWith('.glim')) continue;
       for (const { text } of beats.flat()) expect(text, slot).not.toMatch(/\b(glim|jess)\b/i);
     }
   });
 
   it('never calls the player "she" where it could be anyone', () => {
-    const she = ['titleIdle', ...ROSTER.map((d) => `.${d.id}`)];
-    for (const [slot, beats] of [LINES, ...Object.values(BAND_LINES)].flatMap(entries)) {
+    const she = ['titleIdle', 'venueIntro', ...ROSTER.map((d) => `.${d.id}`)];
+    for (const [slot, beats] of [LINES, ...Object.values(BAND_LINES), ...venueBanks.filter((b) => !b.player).map((b) => b.lines)].flatMap(entries)) {
       if (she.some((s) => slot.endsWith(s))) continue;
       for (const { text } of beats.flat()) expect(text, slot).not.toMatch(/\b(she|her|hers|herself|he's a|his car)\b/i);
     }
@@ -162,6 +171,51 @@ describe('line bank', () => {
     for (const [slot, beats] of written) {
       const used = beats.flat().flatMap((l) => [...l.text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
       expect(allowed(slot), slot).toEqual(expect.arrayContaining(used));
+    }
+  });
+});
+
+describe('lines about a venue', () => {
+  const heard = (player: string, venue: string, variant = VARIANTS[0]) => new Set(Object.values(linesFor(player, true, { venue, variant })).flat());
+
+  it.each(venues.map((v) => [v.id, v] as const))('introduce %s in every variant, with some give and take', (id, venue) => {
+    for (const variant of variantsOf(venue)) {
+      const { venueIntro } = linesFor('glim', true, { venue: id, variant });
+      expect(venueIntro.length, variant).toBeGreaterThanOrEqual(3);
+      expect(venueIntro.some((b) => b.length === 2), variant).toBe(true);
+    }
+  });
+
+  it('are for venues, drivers and variants that exist', () => {
+    expect(Object.keys(VENUE_LINES).filter((id) => !venues.some((v) => v.id === id))).toEqual([]);
+    for (const { player, variants = [] } of venueBanks) {
+      if (player) expect(IDS).toContain(player);
+      for (const v of variants) expect(VARIANTS).toContain(v);
+    }
+  });
+
+  it('are only heard there, in the right variant and about the right driver', () => {
+    for (const [venue, banks] of Object.entries(VENUE_LINES)) {
+      for (const bank of banks) {
+        const beats = Object.values(bank.lines).flat();
+        for (const id of IDS) {
+          for (const variant of VARIANTS) {
+            const wanted = (bank.player ?? id) === id && (bank.variants ?? VARIANTS).includes(variant);
+            const [here, elsewhere] = [heard(id, venue, variant), heard(id, 'elsewhere', variant)];
+            for (const beat of beats) {
+              expect(here.has(beat), beat[0].text).toBe(wanted);
+              expect(elsewhere.has(beat), beat[0].text).toBe(false);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('are where the scenery is: the rest could be said anywhere, at any hour', () => {
+    const scenery = /\b(boardwalk|pier|beach|sea|seaside|sand|sunset|sunrise|moon|sky|hairpin|chicane|tunnel|hill|mall|snow|mountain|studio|evening|midday)\b/i;
+    for (const [slot, beats] of [LINES, ...Object.values(BAND_LINES), ...Object.values(PLAYER_LINES), ...Object.values(PRESENCE_LINES)].flatMap(entries)) {
+      for (const { text } of beats.flat()) expect(text, slot).not.toMatch(scenery);
     }
   });
 });

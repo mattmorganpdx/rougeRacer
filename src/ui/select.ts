@@ -34,7 +34,7 @@ export function nameSize(name: string): number {
 export interface SelectActions {
   select(id: string): void;
   dress(livery: LiveryId): void;
-  race(): void;
+  next(): void;
   back(): void;
 }
 
@@ -69,13 +69,13 @@ export class SelectScreen {
   private lock: LockNotice;
   private shown: DriverDef['id'] | null = null;
 
-  constructor(root: HTMLElement, game: GameView, { select, dress, race, back }: SelectActions, options: readonly SelectOption[] = []) {
-    const { roster, track } = game;
+  constructor(root: HTMLElement, game: GameView, { select, dress, next, back }: SelectActions, options: readonly SelectOption[] = []) {
+    const { roster } = game;
     const screen = (this.screen = el('rr-screen rr-select', root));
     const bill = el('rr-bill', screen);
     el('rr-live', bill, 'LIVE');
     el('rr-headline', bill, "TONIGHT'S LINE-UP");
-    el('rr-venue', bill, track.def.name.toUpperCase());
+    el('rr-venue', bill, 'THE GLAMOUR PRIX');
 
     const lineup = el('rr-cast', screen);
     const bands = Object.entries(BANDS)
@@ -129,7 +129,7 @@ export class SelectScreen {
     this.liveries = new LiveryPicker(slots, game, dress);
 
     const foot = el('rr-select-foot', screen);
-    prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', race);
+    prompt(el('rr-prompt-main', foot), CAPS.confirm, 'CHOOSE VENUE', next);
     const prompts = el('rr-prompts', foot);
     const choose = el('rr-prompt', prompts);
     keyCaps(choose, CAPS.steer);

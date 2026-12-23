@@ -6,7 +6,7 @@ import { buildTrack } from '../track/build';
 import { surfaceY } from '../track/query';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { ChaseCamera, crowding, slipAngle } from './chase-camera';
-import { TUNNEL_CEILING } from './road';
+import { HEADROOM } from './road';
 
 const track = buildTrack(neonBoardwalk);
 const DT = 1 / 60;
@@ -44,7 +44,7 @@ describe('ChaseCamera', () => {
         expect(Math.abs(at.lateral)).toBeLessThan(at.sample.width / 2 - 0.4);
         const height = p.y - surfaceY(at.sample, at.lateral);
         expect(height).toBeGreaterThan(1);
-        expect(height).toBeLessThan(TUNNEL_CEILING - 1);
+        expect(height).toBeLessThan(HEADROOM - 1);
       }
     }
   });

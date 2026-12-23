@@ -8,13 +8,15 @@ import { Race, type RaceResult, type RaceState } from '../race/race';
 import { createRacers, type Racer } from '../race/racers';
 import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
 import { type DriverDef, type LiveryId, rivalsOf } from '../race/roster';
+import { VenuePick } from '../race/venue-pick';
 import { featsOf, Wardrobe } from '../race/wardrobe';
-import type { Track } from '../track/types';
+import { venues as tour } from '../track/tracks';
+import type { Track, VariantId, VenueDef } from '../track/types';
 import type { EventBus, GamePhase } from './events';
 import { type Transmission, TransmissionPick } from './transmission';
 
 const COUNTDOWN_FROM = 3;
-/** Seconds between leaving the select screen and the 3, for the driver's title card. */
+/** Seconds between leaving the venue screen and the 3, for the driver's title card. */
 export const TITLE_CARD = 0.9;
 /** Space is both Showtime and Confirm, so results ignore Confirm briefly or a late boost would skip them. */
 const RESULTS_CONFIRM_DELAY = 1;
@@ -35,6 +37,12 @@ export interface GameView {
   readonly phase: GamePhase;
   /** 3, 2, 1 during the countdown, 0 ("GO") for the first second of racing, otherwise null, which includes the title card. */
   readonly countdown: number | null;
+  /** The tour, in order. */
+  readonly venues: readonly VenueDef[];
+  /** Where the race is, in every phase. */
+  readonly venue: VenueDef;
+  readonly variant: VariantId;
+  /** Of that venue and variant. Another object after `venueSelected`. */
   readonly track: Track;
   /** Everyone there is to pick from, in the order to show them. All of them race. */
   readonly roster: readonly DriverDef[];
@@ -54,12 +62,15 @@ export interface GameView {
   readonly race: Readonly<RaceState>;
   /** The most recent race to end, kept through title and the next race; null before the first. */
   readonly lastResult: Readonly<RaceResult> | null;
-  /** All-time bests for this track, already including `lastResult`. */
+  /** All-time bests for `track`, already including `lastResult` if that was here. */
   readonly records: Readonly<TrackRecords>;
 }
 
 export interface GameOptions {
-  track: Track;
+  /** Where there is to race. Default the whole tour. */
+  venues?: readonly VenueDef[];
+  /** Id of the track to be on until another is selected. One remembered in `store` comes first. Default the first venue's standard one. */
+  track?: string;
   /** Everyone in the race, player included. They line up by `DriverDef.grid` with the player last; one alone is a solo race. */
   roster: readonly DriverDef[];
   /** Id of the player's driver until another is selected. A pick remembered in `store` comes first. Default the first of the roster. */
@@ -67,28 +78,30 @@ export interface GameOptions {
   bus: EventBus;
   /** Until it is toggled. One remembered in `store` comes first. Default automatic. */
   transmission?: Transmission;
-  /** Keeps the records, the last pick, the liveries and the transmission. */
+  /** Keeps the records, the last driver and venue, the liveries and the transmission. */
   store?: KeyValueStore | null;
   /** Physics step; replaceable in tests. */
   step?: typeof stepCar;
 }
 
-/** The phase machine: title → select → countdown → racing → results → select or title, with pause. */
+/** The phase machine: title → select → venue → countdown → racing → results → select or title, with pause. */
 export class Game implements GameView {
-  readonly track: Track;
+  readonly venues: readonly VenueDef[];
   readonly roster: readonly DriverDef[];
   phase: GamePhase = 'title';
   racers: readonly Racer[] = [];
   lastResult: RaceResult | null = null;
   private currentRace!: Race;
-  private book: RecordBook;
+  private book!: RecordBook;
+  private store: KeyValueStore | null;
+  private place: VenuePick;
   private pick: DriverPick;
   private wardrobe: Wardrobe;
   /** The locked livery being tried on, if any. */
   private trying: LiveryId | null = null;
   private gearbox: TransmissionPick;
   /** For everyone in the roster, by id; the player's own sits idle. */
-  private drivers: ReadonlyMap<string, Driver>;
+  private drivers!: ReadonlyMap<string, Driver>;
   /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
   private contactAgain = new Map<string, number>();
   private bus: EventBus;
@@ -99,17 +112,30 @@ export class Game implements GameView {
   private phaseTime = 0;
   private resumeTo: GamePhase = 'racing';
 
-  constructor({ track, roster, pick, transmission, bus, store = null, step = stepCar }: GameOptions) {
-    this.track = track;
+  constructor({ venues = tour, track, roster, pick, transmission, bus, store = null, step = stepCar }: GameOptions) {
+    this.venues = venues;
     this.roster = roster;
+    this.store = store;
+    this.place = new VenuePick(venues, track, store);
     this.pick = new DriverPick(roster, pick, store);
     this.wardrobe = new Wardrobe(roster, store);
     this.gearbox = new TransmissionPick(transmission, store);
-    this.drivers = new Map(roster.map((d) => [d.id, createDriver(d.ai, d.spec, track)]));
     this.bus = bus;
     this.step = step;
-    this.book = new RecordBook(track, store);
+    this.moveIn();
     this.resetRace();
+  }
+
+  get venue(): VenueDef {
+    return this.place.venue;
+  }
+
+  get variant(): VariantId {
+    return this.place.variant;
+  }
+
+  get track(): Track {
+    return this.place.track;
   }
 
   get driver(): DriverDef {
@@ -150,9 +176,9 @@ export class Game implements GameView {
     return phase === 'racing' && this.timer > -1 ? 0 : null;
   }
 
-  /** Go to the select screen, from the title or the results. */
+  /** Go to the select screen, from the title or the results, or back to it from the venue screen. */
   openSelect(): void {
-    if (this.phase !== 'title' && this.phase !== 'results') return;
+    if (this.phase !== 'title' && this.phase !== 'results' && this.phase !== 'venue') return;
     if (this.phase === 'results') this.resetRace();
     this.setPhase('select');
   }
@@ -179,15 +205,31 @@ export class Game implements GameView {
     this.bus.emit('liverySelected', { driver: this.driver.id, livery, locked });
   }
 
+  /** Go on to the venue screen, from the select screen. */
+  openVenue(): void {
+    if (this.phase === 'select') this.setPhase('venue');
+  }
+
+  /**
+   * Move the race to this venue and variant, on the venue screen only. Remembered like the driver. Ignores one that is
+   * not on the tour, a variant the venue does not have, and the pick already made.
+   */
+  selectVenue(id: string, variant: VariantId = 'standard'): void {
+    if (this.phase !== 'venue' || !this.place.choose(id, variant)) return;
+    this.moveIn();
+    this.resetRace();
+    this.bus.emit('venueSelected', { venue: id, variant, track: this.track });
+  }
+
   /** Automatic to manual or back, on the select screen only. Remembered like the driver. */
   toggleTransmission(): void {
     if (this.phase === 'select') this.gearbox.toggle();
   }
 
-  /** Start a race with the current driver: from select, or again from results or pause. Bots start straight from the title. */
+  /** Start a race with the current driver and venue: from the venue screen, or again from results or pause. Bots start straight from the title. */
   start(): void {
     if (this.phase === 'countdown' || this.phase === 'racing') return;
-    const card = this.phase === 'select';
+    const card = this.phase === 'venue';
     this.resetRace();
     if (card) this.timer += TITLE_CARD;
     this.setPhase('countdown');
@@ -199,22 +241,25 @@ export class Game implements GameView {
     if ((this.phase === 'results' || this.phase === 'paused') && this.phaseTime >= MENU_DELAY) this.start();
   }
 
-  /** The Back button. */
+  /** The Back button: one screen back, or out of a paused race. */
   back(): void {
-    if (this.phaseTime >= MENU_DELAY) this.quit();
+    if (this.phaseTime < MENU_DELAY) return;
+    if (this.phase === 'venue') this.openSelect();
+    else this.quit();
   }
 
-  /** Back to the title from select or results, or abandon a paused race. */
+  /** Back to the title from any menu, or abandon a paused race. */
   quit(): void {
-    if (this.phase !== 'select' && this.phase !== 'results' && this.phase !== 'paused') return;
+    if (this.phase === 'title' || this.phase === 'countdown' || this.phase === 'racing') return;
     this.resetRace();
     this.setPhase('title');
   }
 
-  /** The single "advance" button: title → select → race, results → select. */
+  /** The single "advance" button: title → select → venue → race, results → select. */
   confirm(): void {
     if (this.phase === 'title') this.openSelect();
-    else if (this.phase === 'select') this.start();
+    else if (this.phase === 'select') this.openVenue();
+    else if (this.phase === 'venue') this.start();
     else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.openSelect();
   }
 
@@ -310,6 +355,13 @@ export class Game implements GameView {
     if (result.outcome !== 'finish') return;
     const { id } = this.driver;
     for (const livery of this.wardrobe.award(this.pick.current, featsOf(result))) this.bus.emit('unlock', { driver: id, livery: livery.id });
+  }
+
+  /** Everything that belongs to a track. */
+  private moveIn(): void {
+    const { track } = this;
+    this.drivers = new Map(this.roster.map((d) => [d.id, createDriver(d.ai, d.spec, track)]));
+    this.book = new RecordBook(track, this.store);
   }
 
   private resetRace(trying: LiveryId | null = null): void {

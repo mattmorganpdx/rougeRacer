@@ -1,5 +1,5 @@
 import type { GameEvents } from '../core/events';
-import { STEP_SECONDS, chordAt } from './song';
+import type { Song } from './song';
 import type { Stinger, StingerNote } from './stingers';
 
 export type PlaceCue = 'gain' | 'loss' | 'lead';
@@ -54,38 +54,38 @@ export class PlaceCues {
 const LEAP = 3;
 
 /** The nearest note to `midi`, going `dir`, that belongs to the chord under `step`. */
-function chordTone(step: number, midi: number, dir: 1 | -1): number {
-  const classes = new Set(chordAt(step).tones.map((t) => t % 12));
+function chordTone(song: Song, step: number, midi: number, dir: 1 | -1): number {
+  const classes = new Set(song.chordAt(step).tones.map((t) => t % 12));
   let m = midi;
   while (!classes.has(m % 12)) m += dir;
   return m;
 }
 
 /** One note per sixteenth from `step`, climbing or falling through whatever chord the song is on under each. */
-function figure(step: number, from: number, count: number, dir: 1 | -1, velocity: number): StingerNote[] {
+function figure(song: Song, step: number, from: number, count: number, dir: 1 | -1, velocity: number): StingerNote[] {
   const notes: StingerNote[] = [];
   let midi = from;
   for (let i = 0; i < count; i++) {
-    midi = chordTone(step + i, i === 0 ? midi : midi + dir * LEAP, dir);
+    midi = chordTone(song, step + i, i === 0 ? midi : midi + dir * LEAP, dir);
     const last = i === count - 1;
-    notes.push({ at: i * STEP_SECONDS, midi, seconds: last ? 0.5 : 0.25, sound: 'bell', velocity: last ? velocity : velocity * 0.85 });
+    notes.push({ at: i * song.stepSeconds, midi, seconds: last ? 0.5 : 0.25, sound: 'bell', velocity: last ? velocity : velocity * 0.85 });
   }
   return notes;
 }
 
 /** The cue as notes, for a start on `step` of the song. */
-export function placeStinger(cue: PlaceCue, step: number): Stinger {
+export function placeStinger(cue: PlaceCue, song: Song, step: number): Stinger {
   switch (cue) {
     case 'gain':
-      return { notes: figure(step, 76, 3, 1, 0.6) };
+      return { notes: figure(song, step, 76, 3, 1, 0.6) };
     case 'loss':
-      return { notes: figure(step, 74, 3, -1, 0.5) };
+      return { notes: figure(song, step, 74, 3, -1, 0.5) };
     case 'lead': {
       const arrive = 4;
-      const stab = chordAt(step + arrive).tones.map((midi): StingerNote => {
-        return { at: arrive * STEP_SECONDS, midi, seconds: 3.5 * STEP_SECONDS, sound: 'brass', velocity: 0.5 };
+      const stab = song.chordAt(step + arrive).tones.map((midi): StingerNote => {
+        return { at: arrive * song.stepSeconds, midi, seconds: 3.5 * song.stepSeconds, sound: 'brass', velocity: 0.5 };
       });
-      return { notes: [...figure(step, 72, arrive + 1, 1, 0.65), ...stab], duck: 0.8 };
+      return { notes: [...figure(song, step, 72, arrive + 1, 1, 0.65), ...stab], duck: 0.8 };
     }
   }
 }

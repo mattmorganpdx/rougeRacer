@@ -8,7 +8,7 @@ import type { CarState } from './types';
 /** Straight along +z from the start line. */
 const track = buildTrack({
   id: 'test',
-  name: 'Test',
+  name: 'Test', theme: '', song: '',
   laps: 1,
   defaultWidth: 16,
   startTime: 60,

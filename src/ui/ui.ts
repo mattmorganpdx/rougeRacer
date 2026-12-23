@@ -12,6 +12,7 @@ import { ResultsScreen } from './results';
 import { neighbour, SelectScreen } from './select';
 import { RaceTiming } from './timing';
 import { TitleScreen } from './title';
+import { nextVariant, nextVenue, VenueScreen } from './venue';
 import { DriverWipe } from './wipe';
 import './ui.css';
 
@@ -28,6 +29,7 @@ export class GameUi {
   private timing = new RaceTiming();
   private title: TitleScreen;
   private select: SelectScreen;
+  private venue: VenueScreen;
   private hud: Hud;
   private pause: PauseScreen;
   private ui: HTMLElement;
@@ -44,11 +46,12 @@ export class GameUi {
     const quit = () => game.quit();
     this.hud = new Hud(bus, ui, game, this.timing);
     const openSelect = () => game.openSelect();
-    this.title = new TitleScreen(ui, game, openSelect);
-    const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), race: start, back: quit };
+    this.title = new TitleScreen(ui, openSelect);
+    const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), next: () => game.openVenue(), back: quit };
     this.select = new SelectScreen(ui, game, choices, [
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
     ]);
+    this.venue = new VenueScreen(ui, game, { select: (id, variant) => game.selectVenue(id, variant), race: start, back: openSelect });
     new ResultsScreen(bus, ui, game, this.timing, { retry: start, drivers: openSelect, title: quit });
     this.pause = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),
@@ -59,16 +62,18 @@ export class GameUi {
     new DriverWipe(bus, ui, game);
   }
 
-  /** Left (-1) or right (1) was pressed. Only the select screen has anything to move along. */
-  moveHighlight(step: -1 | 1): void {
-    const { phase, roster, driver } = this.game;
-    if (phase === 'select') this.game.selectDriver(neighbour(roster, driver.id, step));
+  /** Left (-1) or right (1) was pressed: along the line-up, or along the tour. Other screens have nothing to move along. */
+  moveAcross(step: -1 | 1): void {
+    const { game } = this;
+    if (game.phase === 'select') game.selectDriver(neighbour(game.roster, game.driver.id, step));
+    if (game.phase === 'venue') game.selectVenue(...nextVenue(game.venues, game, step));
   }
 
-  /** Up (-1) or down (1) was pressed. Again only for the select screen, where they go through the driver's liveries. */
-  changeLivery(step: -1 | 1): void {
-    const { phase, driver, livery } = this.game;
-    if (phase === 'select') this.game.selectLivery(nextLivery(driver.liveries, livery, step));
+  /** Up (-1) or down (1) was pressed: through the driver's liveries, or the variants of the venue. */
+  moveDown(step: -1 | 1): void {
+    const { game } = this;
+    if (game.phase === 'select') game.selectLivery(nextLivery(game.driver.liveries, game.livery, step));
+    if (game.phase === 'venue') game.selectVenue(game.venue.id, nextVariant(game.venue, game.variant, step));
   }
 
   /** Call once per rendered frame, in every phase. */
@@ -88,6 +93,7 @@ export class GameUi {
     this.pause.update(this.sound.muted);
     this.title.update(this.game);
     this.select.update(this.game);
+    this.venue.update(this.game);
     this.hud.update(this.game);
   }
 }

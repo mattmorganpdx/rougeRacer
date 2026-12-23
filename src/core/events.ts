@@ -1,7 +1,8 @@
 import type { LiveryId } from '../race/roster';
+import type { Track, VariantId } from '../track/types';
 
-/** `select` is the driver select screen, with the field parked on the grid behind it. */
-export type GamePhase = 'title' | 'select' | 'countdown' | 'racing' | 'paused' | 'results';
+/** `select` is the driver select screen and `venue` the one after it, with the field parked on the grid behind them. */
+export type GamePhase = 'title' | 'select' | 'venue' | 'countdown' | 'racing' | 'paused' | 'results';
 
 /**
  * Everything the simulation announces. Presentation modules subscribe; they never mutate sim state.
@@ -15,7 +16,7 @@ export interface GameEvents {
   phase: { phase: GamePhase; previous: GamePhase };
   /**
    * New cars and a new race have replaced the old ones: on start, retry, quit and going back to select, just before the
-   * `phase` they lead to, and on every change of driver or livery. Drop anything left over from the race before. An unfinished
+   * `phase` they lead to, and on every change of driver, livery or venue. Drop anything left over from the race before. An unfinished
    * drift or Showtime has already been ended. `player` is the id of the player's driver, who may be somebody else than
    * last time; the rest of the roster are the rivals.
    */
@@ -30,7 +31,13 @@ export interface GameEvents {
    * it. A `locked` one is only being tried on: they will race in the last one they chose that is theirs.
    */
   liverySelected: { driver: string; livery: LiveryId; locked: boolean };
-  /** n = 3, 2, 1, then 0 for GO. From the select screen the 3 comes `TITLE_CARD` seconds into the `countdown` phase, otherwise at once. */
+  /**
+   * The highlight on the venue screen has moved to this venue and variant, and the field is on the grid there:
+   * `GameView` and `gridReset` have already caught up. `track` is `GameView.track`. The one remembered from the last visit
+   * is not announced.
+   */
+  venueSelected: { venue: string; variant: VariantId; track: Track };
+  /** n = 3, 2, 1, then 0 for GO. From the venue screen the 3 comes `TITLE_CARD` seconds into the `countdown` phase, otherwise at once. */
   countdown: { n: number };
   raceStart: Record<string, never>;
   /**

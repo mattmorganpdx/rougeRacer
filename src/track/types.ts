@@ -12,18 +12,31 @@ export interface TrackNode extends Vec3 {
   bank?: number;
 }
 
-export type ZoneKind = 'stage' | 'beach' | 'city' | 'tunnel' | 'hill';
+/** A kind of surroundings. Each theme in `render/themes` declares the ones it can dress, and a track uses no others. */
+export type ZoneKind = string;
 
 /** A stretch of the lap with its own scenery and lighting. `from`/`to` are lap fractions; `to` may wrap past 1. */
 export interface TrackZone {
   kind: ZoneKind;
   from: number;
   to: number;
+  /** Under a roof: no sun, no verge, and the music is muffled. */
+  indoors?: boolean;
 }
 
 export interface TrackDef {
+  /** `trackId` of the venue and variant: what records are kept under. */
   id: string;
+  /** Of the venue, whichever variant this is. */
   name: string;
+  /** Id of its look, in `render/themes`. */
+  theme: string;
+  /** Id of its music, in `audio/songs`. */
+  song: string;
+  /** Raced after dark. For the theme and the song to act on. */
+  night?: boolean;
+  /** The standard layout driven the other way. */
+  reversed?: boolean;
   laps: number;
   defaultWidth: number;
   /** Closed loop, driven in array order. Node 0 is the start/finish line. */
@@ -36,6 +49,26 @@ export interface TrackDef {
   startTime: number;
   /** Seconds added at each checkpoint and at the start line. */
   checkpointBonus: number;
+}
+
+export type VariantId = 'standard' | 'reverse' | 'night' | 'extended';
+
+/** What a variant may set for itself instead of taking it from the standard layout. */
+export type VariantRules = Partial<Pick<TrackDef, 'laps' | 'startTime' | 'checkpointBonus' | 'checkpoints'>>;
+
+/** A stop on the tour. */
+export interface VenueDef {
+  id: string;
+  name: string;
+  /** One line, for the venue screen. */
+  blurb: string;
+  /** Its `id` and `name` are the venue's. */
+  standard: TrackDef;
+  /** Every venue can be raced backwards and at night. Its checkpoints are in the direction of travel. */
+  reverse?: VariantRules;
+  night?: VariantRules;
+  /** An alternative route, for venues that have one. */
+  extended?: TrackDef;
 }
 
 /** The centreline frame at arc-length `s`. `right` is horizontal and unit length. */

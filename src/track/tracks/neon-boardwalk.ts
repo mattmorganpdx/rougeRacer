@@ -1,5 +1,5 @@
 import { nodesFromRoute } from '../route';
-import type { TrackDef } from '../types';
+import type { TrackDef, VenueDef } from '../types';
 
 const WIDTH = 16;
 
@@ -10,6 +10,8 @@ const WIDTH = 16;
 export const neonBoardwalk: TrackDef = {
   id: 'neon-boardwalk',
   name: 'Neon Boardwalk',
+  theme: 'boardwalk',
+  song: 'boardwalk',
   laps: 3,
   defaultWidth: WIDTH,
   // Runs out at an average lap of 74.7 s. Weighted to the start, so a poor first lap is forgiven more than a poor last one.
@@ -20,7 +22,7 @@ export const neonBoardwalk: TrackDef = {
   zones: [
     { kind: 'stage', from: 0.89, to: 1.05 },
     { kind: 'beach', from: 0.05, to: 0.315 },
-    { kind: 'tunnel', from: 0.343, to: 0.417 },
+    { kind: 'tunnel', from: 0.343, to: 0.417, indoors: true },
     { kind: 'city', from: 0.417, to: 0.495 },
     { kind: 'hill', from: 0.495, to: 0.89 },
   ],
@@ -54,4 +56,13 @@ export const neonBoardwalk: TrackDef = {
     ],
     WIDTH,
   ),
+};
+
+export const neonBoardwalkVenue: VenueDef = {
+  id: neonBoardwalk.id,
+  name: neonBoardwalk.name,
+  blurb: 'Seaside sweepers, a pier with a road through it, and a hill to fall off.',
+  standard: neonBoardwalk,
+  // On the hilltop, and out of the pier. With the second where the standard layout's first is, a poor last lap ran out just short of it.
+  reverse: { checkpoints: [0.36, 0.66] },
 };

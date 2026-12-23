@@ -21,7 +21,7 @@ const GIVE_UP = 600;
  */
 export function raceField(track: Track, roster: readonly DriverDef[], pick?: string): FieldReport {
   const bus = new EventBus();
-  const game = new Game({ track, roster, pick, bus });
+  const game = new Game({ track: track.def.id, roster, pick, bus });
   const player = createDriver(game.driver.ai, game.driver.spec, track);
   game.start();
   const watch = new FieldWatch(game, bus);

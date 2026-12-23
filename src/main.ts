@@ -7,8 +7,6 @@ import { McDirector } from './mc/director';
 import type { KeyValueStore } from './race/records';
 import { ROSTER } from './race/roster';
 import { Renderer } from './render/renderer';
-import { buildTrack } from './track/build';
-import { neonBoardwalk } from './track/tracks/neon-boardwalk';
 import { GameUi } from './ui/ui';
 
 /** Merely touching `localStorage` throws when the browser blocks site data. */
@@ -25,13 +23,13 @@ const uiRoot = document.getElementById('ui') as HTMLElement;
 
 const bus = new EventBus();
 const input = new Input();
-const track = buildTrack(neonBoardwalk);
-const game = new Game({ track, roster: ROSTER, bus, store: browserStore() });
+const game = new Game({ roster: ROSTER, bus, store: browserStore() });
+const { track, venue, variant } = game;
+// These follow `venueSelected` from here on.
 const renderer = new Renderer(canvas, track, bus);
-const audio = new GameAudio(bus);
-audio.setTrack(track);
+const audio = new GameAudio(bus, track);
 const ui = new GameUi(bus, uiRoot, game, audio);
-const mc = new McDirector(bus, uiRoot, { laps: track.def.laps, total: game.racers.length });
+const mc = new McDirector(bus, uiRoot, { venue: venue.id, variant, laps: track.def.laps, total: game.racers.length });
 
 // For CSS, scripts/shot.mjs and scripts/e2e.mjs.
 uiRoot.dataset.phase = game.phase;
@@ -51,8 +49,8 @@ startLoop(
     if (pressed.retry) game.retry();
     if (pressed.back) game.back();
     if (pressed.transmission) game.toggleTransmission();
-    if (pressed.left !== pressed.right) ui.moveHighlight(pressed.left ? -1 : 1);
-    if (pressed.up !== pressed.down) ui.changeLivery(pressed.up ? -1 : 1);
+    if (pressed.left !== pressed.right) ui.moveAcross(pressed.left ? -1 : 1);
+    if (pressed.up !== pressed.down) ui.moveDown(pressed.up ? -1 : 1);
     // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
     if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
     game.update(dt, car);

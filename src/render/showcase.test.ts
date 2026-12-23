@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ROSTER } from '../race/roster';
-import { buildTrack } from '../track/build';
-import { trackDefs } from '../track/tracks';
+import { venueTrack } from '../track/tracks';
 import { carModel } from './car-models';
 import { TrackField } from './field';
 import { Showcase } from './showcase';
+import { boardwalk } from './themes/boardwalk';
 
-const field = new TrackField(buildTrack(trackDefs[0]));
+const field = new TrackField(venueTrack('neon-boardwalk'), boardwalk.land);
 const { x, z } = field.seaDir!;
 const showcase = new Showcase(field, [x, 0.15, z]);
 

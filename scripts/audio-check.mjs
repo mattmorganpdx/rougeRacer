@@ -1,4 +1,5 @@
-// Renders the audio graph offline in headless Chrome and measures it: `node scripts/audio-check.mjs [wavDir]`
+// Renders the audio graph offline in headless Chrome and measures it: `node scripts/audio-check.mjs [wavDir] [--song id]`
+// Everything is played over one song, by default the first, and then every song is checked by itself, by day and at night.
 // Fails if anything is silent, clips, or leans on the soft clipper, or if the rest of the field crowds the player's car
 // or the music. With `wavDir`, also writes each scenario as a WAV to listen to.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -6,7 +7,12 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
-const wavDir = process.argv[2];
+const args = process.argv.slice(2);
+const songAt = args.indexOf('--song');
+const song = songAt < 0 ? 'boardwalk' : args.splice(songAt, 2)[1];
+const wavDir = args[0];
+/** How far any song may be from the first in loudness, dB. */
+const SONG_SPREAD = 2;
 const server = await createServer({ server: { port: 0, watch: null }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -18,7 +24,11 @@ await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
 await page.goto(`${server.resolvedUrls.local[0]}src/audio/rig.ts`);
 
 const engines = await page.evaluate(async () => (await import('/src/race/roster.ts')).ROSTER.map((d) => `engine ${d.id}`));
-const stingers = await page.evaluate(async () => Object.keys((await import('/src/audio/stingers.ts')).STINGERS));
+const stingers = await page.evaluate(async () => (await import('/src/audio/stingers.ts')).STINGER_NAMES);
+const songs = await page.evaluate(async () => Object.keys((await import('/src/audio/songs/index.ts')).SONGS));
+if (!songs.includes(song)) throw new Error(`--song takes one of ${songs.join(', ')}`);
+/** `song <id> [night] [chorus]` */
+const ALONE = songs.flatMap((id) => ['', ' night'].flatMap((hour) => ['', ' chorus'].map((layer) => `song ${id}${hour}${layer}`)));
 
 /** A race with a rival going by, one source at a time and then together: `pass:<source>`. */
 const PASS_SOURCES = ['music', 'player', 'rivals', 'shimmer', 'contact', 'cues'];
@@ -27,12 +37,17 @@ const PASS = [...PASS_SOURCES, 'no-field', 'all'].map((s) => `pass:${s}`);
 // The scenario runs in the page; `name` picks what is audible. `raw` leaves the soft clipper out, to see how close to it
 // the mix comes.
 const render = (name, raw = false) =>
-  page.evaluate(async ({ name, raw }) => {
+  page.evaluate(async ({ name, raw, song }) => {
     const { AudioRig } = await import('/src/audio/rig.ts');
     const { mixFor } = await import('/src/audio/mix.ts');
     const { contactHit } = await import('/src/audio/contact-hit.ts');
     const { ROSTER, rivalsOf } = await import('/src/race/roster.ts');
     const { engineStyle } = await import('/src/audio/car-tone.ts');
+    const { songFor } = await import('/src/audio/songs/index.ts');
+    const [, only, ...how] = name.startsWith('song ') ? name.split(' ') : [];
+    const playing = songFor({ song: only ?? song, night: how.includes('night') });
+    /** Once through. */
+    const whole = Math.ceil(playing.steps * playing.stepSeconds) + 1;
     const RIVALS = rivalsOf('glim');
     const solo = { music: 0, cutoff: 18000, car: 0, chorus: 0, rivals: 0, shimmer: 0, contact: 0 };
     const racing = mixFor('racing', false, false);
@@ -88,7 +103,7 @@ const render = (name, raw = false) =>
       const events = loopEvents.filter((e) => source === 'all' || source === e.kind);
       return {
         // The whole song for the full mix, since its loudest bars come once; one loop is enough for a source by itself.
-        seconds: alone ? LOOP : 63,
+        seconds: alone ? LOOP : whole,
         music: true,
         mix: alone ?? racing,
         car: (t) => at(t, 0, 0),
@@ -103,8 +118,8 @@ const render = (name, raw = false) =>
       'place gain': cue('gain'),
       'place loss': cue('loss'),
       'place lead': cue('lead'),
-      music: { seconds: 63, music: true, mix: { ...racing, car: 0 } },
-      'music-chorus': { seconds: 63, music: true, mix: { ...showtime, car: 0 } },
+      music: { seconds: whole, music: true, mix: { ...racing, car: 0 } },
+      'music-chorus': { seconds: whole, music: true, mix: { ...showtime, car: 0 } },
       tunnel: { seconds: 12, music: true, mix: { ...mixFor('racing', true, false), car: 0 } },
       title: { seconds: 12, music: true, mix: mixFor('title', false, false) },
       // The same launch in each of the nine cars.
@@ -132,11 +147,13 @@ const render = (name, raw = false) =>
         },
       },
     };
-    const sc = name.startsWith('pass:') ? pass(name.slice(5)) : scenarios[name] ?? { seconds: 4, mix: solo, at0: (rig) => rig.sting(0.05, name) };
+    const sc = name.startsWith('song ')
+      ? { seconds: whole, music: true, mix: { ...(how.includes('chorus') ? showtime : racing), car: 0 } }
+      : name.startsWith('pass:') ? pass(name.slice(5)) : scenarios[name] ?? { seconds: 4, mix: solo, at0: (rig) => rig.sting(0.05, name) };
 
     const ctx = new OfflineAudioContext(2, sc.seconds * 44100, 44100);
     if (raw) ctx.createWaveShaper = () => new GainNode(ctx, { gain: 4 });
-    const rig = new AudioRig(ctx);
+    const rig = new AudioRig(ctx, playing);
     rig.setMaster(0, 1);
     rig.setMix(0, sc.mix);
     if (sc.music) rig.startMusic(0.05);
@@ -191,7 +208,7 @@ const render = (name, raw = false) =>
       cost,
       pcm: btoa(bin),
     };
-  }, { name, raw });
+  }, { name, raw, song });
 
 function wav(pcm) {
   const h = Buffer.alloc(44);
@@ -211,14 +228,14 @@ function wav(pcm) {
 }
 
 if (wavDir) mkdirSync(wavDir, { recursive: true });
-const continuous = ['music', 'music-chorus', 'tunnel', 'title', ...engines, 'manual', 'drift', 'everything'];
+const continuous = [...ALONE, 'music', 'music-chorus', 'tunnel', 'title', ...engines, 'manual', 'drift', 'everything'];
 const problems = [];
 const measured = {};
 for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...PASS]) {
   const m = (measured[name] = await render(name));
   if (name === 'pass:no-field' || name === 'pass:all') m.raw = await render(name, true);
   console.log(
-    `${name.padEnd(14)} peak ${m.peak.toFixed(3)}  rms ${m.rmsDb.toFixed(1)} dB  over knee ${m.bentPct.toFixed(3)}%  longest gap ${m.gap.toFixed(2)}s` +
+    `${name.padEnd(28)} peak ${m.peak.toFixed(3)}  rms ${m.rmsDb.toFixed(1)} dB  over knee ${m.bentPct.toFixed(3)}%  longest gap ${m.gap.toFixed(2)}s` +
       (m.raw ? `  before clipper ${m.raw.peak.toFixed(3)}  render ${(100 * m.cost).toFixed(1)}% of real time` : ''),
   );
   if (!(m.peak > 0.02)) problems.push(`${name} is silent`);
@@ -226,6 +243,14 @@ for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place los
   if (m.bentPct > 1) problems.push(`${name} leans on the soft clipper`);
   if (continuous.includes(name) && m.gap > 0.3) problems.push(`${name} drops out for ${m.gap.toFixed(2)}s`);
   if (wavDir) writeFileSync(join(wavDir, `${name.replace(/\W/g, '-')}.wav`), wav(Buffer.from(m.pcm, 'base64')));
+}
+
+for (const layer of ['', ' chorus']) {
+  const level = measured[`song ${songs[0]}${layer}`].rmsDb;
+  for (const name of ALONE.filter((n) => n.endsWith(' chorus') === (layer !== ''))) {
+    const off = measured[name].rmsDb - level;
+    if (Math.abs(off) > SONG_SPREAD) problems.push(`${name} is ${Math.abs(off).toFixed(1)} dB ${off > 0 ? 'louder' : 'quieter'} than ${songs[0]}`);
+  }
 }
 
 const passing = (source) => measured[`pass:${source}`];

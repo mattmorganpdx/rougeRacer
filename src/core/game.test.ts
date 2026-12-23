@@ -4,7 +4,8 @@ import { GRID_OFFSET } from '../race/racers';
 import type { KeyValueStore } from '../race/records';
 import { findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { buildTrack } from '../track/build';
-import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
+import { neonBoardwalk, neonBoardwalkVenue } from '../track/tracks/neon-boardwalk';
+import type { VenueDef } from '../track/types';
 import { EventBus, type GameEvents } from './events';
 import { Game, TITLE_CARD } from './game';
 
@@ -33,7 +34,6 @@ function setup() {
   bus.on('showtimeEnd', () => log.push('showtimeEnd'));
   const inputs: CarInput[] = [];
   const game = new Game({
-    track,
     roster: [GLIM],
     bus,
     step: (car, input) => {
@@ -47,7 +47,7 @@ function setup() {
   return { game, bus, log, inputs, run };
 }
 
-const START = ['title>select', 'select>countdown', 'count 3', 'count 2', 'count 1', 'count 0', 'countdown>racing', 'raceStart'];
+const START = ['title>select', 'select>venue', 'venue>countdown', 'count 3', 'count 2', 'count 1', 'count 0', 'countdown>racing', 'raceStart'];
 
 describe('Game with rivals', () => {
   /** Rivals sit on the grid unless a test moves them; the player covers a lap in 20 s at full throttle. */
@@ -59,7 +59,6 @@ describe('Game with rivals', () => {
     }
     const buses: (EventBus | undefined)[] = [];
     const game: Game = new Game({
-      track,
       roster: [GLIM, ...RIVALS.slice(0, 3)],
       bus,
       step: (car, input, _spec, _track, _dt, b) => {
@@ -205,13 +204,16 @@ describe('Game with rivals', () => {
 });
 
 describe('Game', () => {
-  it('walks title → select → countdown → racing → results → select', () => {
+  it('walks title → select → venue → countdown → racing → results → select', () => {
     const { game, log, run } = setup();
     run(1, go);
     expect(game.phase).toBe('title');
     game.confirm();
     run(1, go);
     expect(game.phase).toBe('select');
+    game.confirm();
+    run(1, go);
+    expect(game.phase).toBe('venue');
     game.confirm();
     run(TITLE_CARD + 3.1, go);
     expect(game.phase).toBe('racing');
@@ -256,10 +258,9 @@ describe('Game', () => {
     expect(game.countdown).toBeNull();
   });
 
-  it('leaves room for a title card before the 3 on the way from the select screen, and only then', () => {
+  it('leaves room for a title card before the 3 on the way from the venue screen, and only then', () => {
     const { game, log, run } = setup();
-    game.confirm();
-    game.confirm();
+    for (let i = 0; i < 3; i++) game.confirm();
     expect(game.phase).toBe('countdown');
     run(TITLE_CARD - 0.1);
     expect(game.countdown).toBeNull();
@@ -417,7 +418,7 @@ describe('Game with a choice of driver', () => {
 
   function setupCast(store: KeyValueStore | null = null, pick?: string) {
     const bus = new EventBus();
-    const game: Game = new Game({ track, roster: ROSTER, pick, bus, store, step: (car, input) => void (car === game.car && fakeStep(car, input)) });
+    const game: Game = new Game({ roster: ROSTER, pick, bus, store, step: (car, input) => void (car === game.car && fakeStep(car, input)) });
     const log: unknown[] = [];
     bus.on('gridReset', ({ player }) => log.push(['gridReset', player, game.player.id]));
     bus.on('driverSelected', ({ id }) => log.push(['driverSelected', id, game.driver.id]));
@@ -519,6 +520,166 @@ describe('Game with a choice of driver', () => {
   });
 });
 
+describe('Game with a choice of venue', () => {
+  const elsewhere: VenueDef = {
+    ...neonBoardwalkVenue,
+    id: 'elsewhere',
+    name: 'Elsewhere',
+    standard: { ...neonBoardwalk, id: 'elsewhere', name: 'Elsewhere', laps: 2, startTime: 70 },
+    extended: { ...neonBoardwalk, name: 'Elsewhere', laps: 1 },
+  };
+  const memory = (): KeyValueStore & { data: Map<string, string> } => {
+    const data = new Map<string, string>();
+    return { data, getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) };
+  };
+
+  function setupTour(store: KeyValueStore | null = null, options: { track?: string; venues?: VenueDef[] } = {}) {
+    const bus = new EventBus();
+    const game: Game = new Game({
+      venues: [neonBoardwalkVenue, elsewhere], roster: ROSTER, bus, store, step: (car, input) => void (car === game.car && fakeStep(car, input)), ...options,
+    });
+    const log: string[] = [];
+    bus.on('gridReset', () => log.push(`gridReset ${game.track.def.id}`));
+    bus.on('venueSelected', ({ venue, variant, track }) => log.push(`${venue} ${variant}${track === game.track ? '' : ', not there yet'}`));
+    bus.on('phase', ({ phase }) => log.push(phase));
+    const run = (seconds: number, input = idle) => {
+      for (let i = 0; i < Math.round(seconds / DT); i++) game.update(DT, input);
+    };
+    const openVenue = () => {
+      game.openSelect();
+      game.openVenue();
+      log.length = 0;
+    };
+    const race = () => {
+      game.start();
+      run(TITLE_CARD + 3.1 + 61, go);
+      expect(game.phase).toBe('results');
+    };
+    return { game, log, run, openVenue, race };
+  }
+
+  it('moves the field to the venue picked, then announces it', () => {
+    const { game, log, openVenue } = setupTour();
+    expect(game).toMatchObject({ venue: neonBoardwalkVenue, variant: 'standard' });
+    openVenue();
+    const before = game.racers;
+    game.selectVenue('elsewhere');
+    expect(log).toEqual(['gridReset elsewhere', 'elsewhere standard']);
+    expect(game.venue).toBe(elsewhere);
+    expect(game.racers).not.toBe(before);
+    expect(game.racers).toHaveLength(9);
+    expect(game.race).toMatchObject({ laps: 2, clock: 70 });
+    game.selectVenue('elsewhere', 'reverse');
+    expect(game.track.def).toMatchObject({ id: 'elsewhere:reverse', reversed: true });
+    const { car } = game;
+    const { tangent } = game.track.sampleAt(car.s);
+    expect(tangent.z).toBeLessThan(-0.9);
+    expect(Math.sin(car.heading) * tangent.x + Math.cos(car.heading) * tangent.z).toBeGreaterThan(0.99);
+  });
+
+  it('only takes a pick on the venue screen, and only one there is', () => {
+    const { game, log, run, openVenue } = setupTour();
+    game.openVenue();
+    game.selectVenue('elsewhere');
+    expect(game.phase).toBe('title');
+    game.openSelect();
+    game.selectVenue('elsewhere');
+    game.openVenue();
+    log.length = 0;
+    game.selectVenue('neon-boardwalk');
+    game.selectVenue('nowhere');
+    game.selectVenue('neon-boardwalk', 'extended');
+    expect(log).toEqual([]);
+    game.start();
+    run(4.5);
+    game.selectVenue('elsewhere');
+    expect(game.phase).toBe('racing');
+    expect(game.venue).toBe(neonBoardwalkVenue);
+    openVenue();
+  });
+
+  it('goes back to the drivers, keeping both picks, and on again', () => {
+    const { game, run, openVenue } = setupTour();
+    game.openSelect();
+    game.selectDriver('kit');
+    openVenue();
+    game.selectVenue('elsewhere', 'night');
+    game.back();
+    expect(game.phase).toBe('venue');
+    run(0.4);
+    game.back();
+    expect(game.phase).toBe('select');
+    expect(game).toMatchObject({ venue: elsewhere, variant: 'night' });
+    expect(game.driver.id).toBe('kit');
+    game.confirm();
+    game.confirm();
+    expect(game.phase).toBe('countdown');
+    expect(game.track.def.night).toBe(true);
+  });
+
+  it('races the distance of the variant, and stays there for a retry', () => {
+    const { game, race, openVenue } = setupTour();
+    openVenue();
+    game.selectVenue('elsewhere', 'extended');
+    race();
+    expect(game.lastResult).toMatchObject({ outcome: 'finish' });
+    expect(game.lastResult?.lapTimes).toHaveLength(1);
+    game.start();
+    expect(game.track.def.id).toBe('elsewhere:extended');
+  });
+
+  it('keeps records by venue and variant', () => {
+    const store = memory();
+    const { game, race, openVenue } = setupTour(store);
+    race();
+    const { bestLap } = game.records;
+    expect(bestLap).not.toBeNull();
+    openVenue();
+    for (const [venue, variant] of [['neon-boardwalk', 'reverse'], ['neon-boardwalk', 'night'], ['elsewhere', 'standard']] as const) {
+      game.selectVenue(venue, variant);
+      expect(game.records.bestLap, `${venue} ${variant}`).toBeNull();
+    }
+    race();
+    expect(game.records.bestLap).not.toBeNull();
+    openVenue();
+    game.selectVenue('neon-boardwalk');
+    expect(game.records.bestLap).toBe(bestLap);
+    expect([...store.data.keys()].filter((k) => k.includes('records')).sort()).toEqual(['rouge-racer:records:elsewhere', 'rouge-racer:records:neon-boardwalk']);
+  });
+
+  it('carries the records of an old save over to the standard Neon Boardwalk', () => {
+    const store = memory();
+    // As the game wrote it before there was a tour.
+    store.setItem('rouge-racer:records:neon-boardwalk', '{"layout":"3077m x3","bestLap":58.2,"bestTotal":179.4,"bestLapDriver":"kit","bestTotalDriver":"razz","bestLapManual":true,"bestTotalManual":false}');
+    const { game, openVenue } = setupTour(store);
+    expect(game.records).toEqual({ bestLap: 58.2, bestTotal: 179.4, bestLapDriver: 'kit', bestTotalDriver: 'razz', bestLapManual: true, bestTotalManual: false });
+    openVenue();
+    game.selectVenue('neon-boardwalk', 'reverse');
+    expect(game.records.bestLap).toBeNull();
+  });
+
+  it('remembers the pick across visits, ahead of the one it is given, while it is on the tour', () => {
+    const store = memory();
+    const { game, openVenue } = setupTour(store);
+    openVenue();
+    game.selectVenue('elsewhere', 'reverse');
+    expect(setupTour(store, { track: 'neon-boardwalk:night' }).game).toMatchObject({ venue: elsewhere, variant: 'reverse' });
+    expect(setupTour(store, { venues: [neonBoardwalkVenue] }).game).toMatchObject({ venue: neonBoardwalkVenue, variant: 'standard' });
+    expect(setupTour(null, { track: 'neon-boardwalk:night' }).game).toMatchObject({ venue: neonBoardwalkVenue, variant: 'night' });
+    expect(() => setupTour(null, { track: 'nowhere' })).toThrow(/nowhere/);
+  });
+
+  it('works without a store that works', () => {
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    const { game, openVenue } = setupTour({ getItem: blocked, setItem: blocked });
+    openVenue();
+    game.selectVenue('elsewhere');
+    expect(game.venue).toBe(elsewhere);
+  });
+});
+
 describe('liveries', () => {
   const memory = (): KeyValueStore => {
     const data = new Map<string, string>();
@@ -529,7 +690,6 @@ describe('liveries', () => {
   function setupTour({ store = null, beaten = false, solo = false }: { store?: KeyValueStore | null; beaten?: boolean; solo?: boolean } = {}) {
     const bus = new EventBus();
     const game: Game = new Game({
-      track,
       roster: solo ? [GLIM] : ROSTER,
       bus,
       store,
@@ -658,7 +818,6 @@ describe('the transmission', () => {
   function setupBox(store: KeyValueStore | null = null, transmission?: 'automatic' | 'manual') {
     const steps: { gear: number; shift: CarInput['shift'] }[] = [];
     const game: Game = new Game({
-      track,
       roster: ROSTER,
       transmission,
       bus: new EventBus(),

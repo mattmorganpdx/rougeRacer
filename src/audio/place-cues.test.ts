@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type PlaceCue, PlaceCues, placeStinger } from './place-cues';
-import { SONG_STEPS, STEP_SECONDS, chordAt } from './song';
+import { boardwalk } from './songs/boardwalk';
 
 /** Feed a list of [time, place] changes, polling at 60 Hz, and log what sounds. */
 function listen(changes: [number, number][], from: number, seconds = 30): [number, PlaceCue][] {
@@ -67,14 +67,14 @@ describe('PlaceCues', () => {
 });
 
 describe('placeStinger', () => {
-  const steps = Array.from({ length: SONG_STEPS }, (_, i) => i);
-  const melody = (cue: PlaceCue, step: number) => placeStinger(cue, step).notes.filter((n) => n.sound === 'bell');
+  const steps = Array.from({ length: boardwalk.steps }, (_, i) => i);
+  const melody = (cue: PlaceCue, step: number) => placeStinger(cue, boardwalk, step).notes.filter((n) => n.sound === 'bell');
 
   it('uses only notes of the chord the song is on as each one sounds', () => {
     for (const cue of ['gain', 'loss', 'lead'] as const) {
       for (const step of steps) {
-        for (const n of placeStinger(cue, step).notes) {
-          const under = chordAt(step + Math.round(n.at / STEP_SECONDS)).tones.map((t) => t % 12);
+        for (const n of placeStinger(cue, boardwalk, step).notes) {
+          const under = boardwalk.chordAt(step + Math.round(n.at / boardwalk.stepSeconds)).tones.map((t) => t % 12);
           expect(under, `${cue} at step ${step}`).toContain(n.midi % 12);
         }
       }
@@ -87,7 +87,7 @@ describe('placeStinger', () => {
         const notes = melody(cue, step);
         for (let i = 1; i < notes.length; i++) {
           expect((notes[i].midi - notes[i - 1].midi) * dir).toBeGreaterThanOrEqual(3);
-          expect(notes[i].at - notes[i - 1].at).toBeCloseTo(STEP_SECONDS);
+          expect(notes[i].at - notes[i - 1].at).toBeCloseTo(boardwalk.stepSeconds);
         }
       }
     }
@@ -103,6 +103,6 @@ describe('placeStinger', () => {
   });
 
   it('makes more of the lead', () => {
-    expect(placeStinger('lead', 0).notes.length).toBeGreaterThan(2 * placeStinger('gain', 0).notes.length);
+    expect(placeStinger('lead', boardwalk, 0).notes.length).toBeGreaterThan(2 * placeStinger('gain', boardwalk, 0).notes.length);
   });
 });

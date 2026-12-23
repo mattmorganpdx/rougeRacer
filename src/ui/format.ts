@@ -1,4 +1,10 @@
+import type { VariantId } from '../track/types';
+
 export const NO_TIME = '--';
+
+/** NEON BOARDWALK, or NEON BOARDWALK · NIGHT */
+export const placeName = (venue: { name: string }, variant: VariantId): string =>
+  (variant === 'standard' ? venue.name : `${venue.name} · ${variant}`).toUpperCase();
 
 /** 65.432 → 1'05.43". Works in whole hundredths so 59.999 carries into the minute. */
 export function formatTime(seconds: number | null): string {

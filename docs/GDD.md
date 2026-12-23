@@ -105,7 +105,7 @@ understatement. Rex is the hype; SYNTHIA is the data.
 - Arcade checkpoint racing. You start with a countdown clock; each checkpoint
   adds time. Clock hits zero → *"That's a wrap!"* (game over). Finish the
   final lap → results.
-- Default race: 3 laps, rolling stage-lights start (3‑2‑1‑SHOWTIME).
+- Default race: about three minutes, which is 3 laps at Neon Boardwalk; rolling stage-lights start (3‑2‑1‑SHOWTIME).
 - **Any of the nine can be the player**, Misfires included. The pick is made on
   the select screen before the race, survives a retry and is remembered on the
   next visit. Whoever is not picked races as a rival, Glim included.
@@ -165,7 +165,7 @@ Arcade, not sim. The gearbox is automatic unless the player asks for a manual.
 rated 1 to 5 for speed, acceleration, handling and drift on the select screen.
 The ratings are worked out from those same numbers. The Comet has a 3 for
 everything and is the one to start with; every other car is worse than that at
-something. A track's records are shared by all nine and by both gearboxes, and say
+something. The records of each venue and variant are shared by all nine and by both gearboxes, and say
 who set them, with an (M) if it was in a manual.
 
 **Liveries.** Stage outfits for the cars: three each, the house livery and two to earn.
@@ -204,7 +204,7 @@ who set them, with an (M) if it was in a manual.
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Steer, choose a driver | ← → / A D | Left stick / D-pad |
+| Steer, choose a driver or venue | ← → / A D | Left stick / D-pad |
 | Throttle | ↑ / W | RT / A |
 | Brake / reverse | ↓ / S | LT / X |
 | Showtime | Space | B |
@@ -212,7 +212,7 @@ who set them, with an (M) if it was in a manual.
 | Pause | Esc / P | Start |
 | Confirm (menus) | Enter / Space | A |
 | Back (menus) | Backspace | View |
-| Livery (driver select) | ↑ ↓ / W S | Left stick / D-pad |
+| Livery (driver select), variant (venue screen) | ↑ ↓ / W S | Left stick / D-pad |
 | Retry (results, pause) | R | Y |
 | Automatic / manual (driver select) | T | Y |
 | Sound on/off | M | — |
@@ -238,7 +238,27 @@ Touch controls are post-MLP.
   wall hits, Showtime, low time, finish, game over.
 - **Music**: one original procedural synth-pop loop with a chorus layer.
 
-### 4.2 Full-game content (target)
+### 4.2 Venues and variants
+
+The Glamour Prix is a tour. Each venue is a circuit with a look, a song and an introduction from Rex and SYNTHIA of its own.
+
+| Stop | What it is |
+|---|---|
+| **Neon Boardwalk** | The seaside city of §4.1, at permanent sunset |
+| **Galleria Loop** | A shopping mall and its car park, at midday. Short, tight and technical |
+| **Laser Peak** | A mountain ski resort on a clear night. Long and flowing, with real elevation |
+| **Backlot Boulevard** | A television studio lot at dawn. Fast, with quick changes of scene |
+
+Neon Boardwalk is in the game; the others are M4 issues. Every venue comes in variants:
+
+- **Standard**: the layout as designed.
+- **Reverse**: the same road from the same start line, driven the other way. Landmarks stay where they are and signs face the traffic.
+- **Night**: the standard layout after dark, with a moon, lit windows and headlights. The song drops a tone and its cymbals step back.
+- **Extended**: an alternative route, for the venues that have one.
+
+The number of laps differs so that a race is always about three minutes. Reverse and night may have a clock and checkpoints of their own.
+
+### 4.3 Full-game content (target)
 
 - 9+ cars (one per band member), 4 circuits × variants (reverse, night,
   extended), Tour mode, rival AI with personalities and dirty tricks,
@@ -265,22 +285,25 @@ Touch controls are post-MLP.
 
 - All audio is synthesized at runtime with WebAudio — no sample downloads.
 - Engine: pitch follows speed, through the gears the player picks in a manual. Tyres squeal in drifts.
-- Music: step-sequenced synth-pop (bass, arp, pads, gated drums). Showtime
-  unmutes the chorus layer.
+- Music: step-sequenced synth-pop (bass, arp, pads, gated drums), a song for each venue. Showtime
+  unmutes the chorus layer. Fanfares and cues are played in the key of the song. Under a roof the music is muffled.
 - MC voice: text captions in MLP; real or synthesized VO later.
 
-### 5.3 Screens (MLP)
+### 5.3 Screens
 
-`Title → Select → (countdown) Race → Results → Select`, and back to the title from
-either end. Retry goes straight to the countdown with the same driver.
+`Title → Select → Venue → (countdown) Race → Results → Select`, and back to the title from
+either end. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue.
 
-- **Title**: logo, "PRESS START", size of the field and laps, best lap and best
+- **Title**: logo, "PRESS START", the last venue picked with its size of field, laps, best lap and best
   race, controls hint.
 - **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
   portraits along the top, Lumigrams v Misfires; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
   car's name, four ratings, automatic or manual and livery on the right. In the middle,
-  their car on a turntable out at sea in front of the sunset. Confirming cuts to
+  their car on a turntable out at sea in front of the sunset.
+- **Venue**: "Next stop". The tour along the top; for the venue picked, a map, a line about it, its length and laps, the
+  variants, and the records for that variant. The camera flies round the venue behind it and the MCs introduce it.
+  The last pick is remembered. Confirming cuts to
   a title card for the driver, which is swept away as the countdown starts: the 3 waits for it.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
   countdown clock, speed, gear and shift light (manual only), lap n/N,
@@ -288,7 +311,7 @@ either end. Retry goes straight to the countdown with the same driver.
   shadows take the driver's colour, and their portrait is next to their place.
   Small windows show only the cars ahead and behind.
 - **Pause**: the running order with gaps to the leader.
-- **Results**: the driver's portrait and a headline for the outcome (the Misfires
+- **Results**: the venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
   them, new-record callout, retry / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
@@ -307,20 +330,25 @@ either end. Retry goes straight to the countdown with the same driver.
 | Module | Owns |
 |---|---|
 | `core/` | Loop, input, typed event bus, game state machine |
-| `track/` | Track definitions, spline sampling, projection queries |
+| `track/` | The tour: venues, their layouts and variants; spline sampling, projection queries |
 | `car/` | Car specs, car state, arcade physics step, car-to-car contact |
 | `ai/` | Rival drivers: read the sim, return the same inputs a player gives |
 | `race/` | The cast, the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence |
-| `render/` | Three.js scene, track/car/scenery meshes, camera, effects |
+| `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue |
 | `ui/` | DOM overlay: title, HUD, results |
-| `audio/` | WebAudio engine/tyre SFX, music sequencer |
-| `mc/` | Rex & SYNTHIA line bank, event → caption director |
+| `audio/` | WebAudio engine/tyre SFX, music sequencer; `songs/` has the music |
+| `mc/` | Rex & SYNTHIA line bank, event → caption director; `venues/` has the lines about each venue |
 
+- **Venues are data.** A venue is a `VenueDef`: a standard `TrackDef`, optional rules for its variants, and an optional
+  extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
+  `theme` and `song`, which are looked up in a registry each, and `night` is a flag for the two of them to read. Its id,
+  `venue` or `venue:variant`, is what records are kept under. The renderer builds a `World` per track and disposes of it on
+  a change of venue.
 - **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
   player; rivals only appear in events that carry a racer id. Presentation
   modules subscribe. No presentation module mutates sim state.
-- **Persistence**: `localStorage` for best times, the last driver, the transmission, liveries earned and worn, and settings.
+- **Persistence**: `localStorage` for best times by venue and variant, the last driver and venue, the transmission, liveries earned and worn, and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
   no network requests after first load.
 

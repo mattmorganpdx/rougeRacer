@@ -1,3 +1,5 @@
+import type { VariantId } from '../track/types';
+
 export type McSpeaker = 'rex' | 'synthia';
 
 export interface McLine {
@@ -10,6 +12,7 @@ export type McBeat = McLine[];
 
 export type McCategory =
   | 'titleIdle'
+  | 'venueIntro'
   | 'countdown'
   | 'raceStart'
   | 'firstDrift'
@@ -73,6 +76,15 @@ export type McPool = `${'overtake' | 'overtaken'}.${'lumigrams' | 'misfires'}` |
 
 /** Beats that are only true some of the time, to add to the general ones. */
 export type McBank = Partial<Record<McSlot | McPool, McBeat[]>>;
+
+/** Lines for one venue, in `venues/`. */
+export interface VenueBank {
+  /** Only in these variants. In all of them if left out. */
+  variants?: readonly VariantId[];
+  /** Only with this driver as the player, by id. */
+  player?: string;
+  lines: McBank;
+}
 
 /** Fills the `{rival}`, `{place}`, `{speed}`, `{driver}` and `{livery}` in a line. */
 export interface McFacts {

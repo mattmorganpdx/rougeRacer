@@ -28,7 +28,7 @@
 
 .rr-hud, .rr-screen { position: absolute; inset: 0; display: none; }
 [data-phase='countdown'] .rr-hud, [data-phase='racing'] .rr-hud, [data-phase='paused'] .rr-hud { display: block; }
-[data-phase='title'] .rr-title, [data-phase='select'] .rr-select, [data-phase='results'] .rr-results, [data-phase='paused'] .rr-pause { display: flex; }
+[data-phase='title'] .rr-title, [data-phase='select'] .rr-select, [data-phase='venue'] .rr-venues, [data-phase='results'] .rr-results, [data-phase='paused'] .rr-pause { display: flex; }
 [data-phase='paused'] .rr-hud * { animation-play-state: paused !important; }
 
 /* Shared pieces */
@@ -332,7 +332,32 @@
 .rr-switch .rr-star-billing, .rr-switch .rr-star-bio { animation: rr-fade-in 0.3s 0.08s backwards; }
 .rr-switch .rr-stats-car { animation: rr-fade-in 0.2s; }
 
-/* The driver's title card between select and the grid. Out of sight unless it is playing. */
+/* The venue screen, plain for now: the tour along the top, and a plate about the stop picked. */
+
+.rr-venues { box-sizing: border-box; padding-top: 0.6em; background: linear-gradient(#1a0833d0, #1a083340 40%, #1a083340 70%, #1a0833a6); }
+.rr-venues .rr-headline { font-size: 2.6em; }
+.rr-stops { display: flex; gap: 0.6em; margin-top: 0.7em; }
+.rr-stop, .rr-variant {
+  padding: 0.35em 0.8em;
+  background: #1a0833d9;
+  border: 0.14em solid #8f86c4;
+  box-shadow: 0.2em 0.2em 0 var(--ink);
+  transform: skewX(-9deg);
+}
+.rr-stop { display: flex; gap: 0.5em; font-size: 0.9em; }
+.rr-stop-number { color: var(--cyan); }
+.rr-stop.rr-picked, .rr-variant.rr-picked { color: var(--ink); background: var(--yellow); border-color: #fff; }
+.rr-stop.rr-picked .rr-stop-number { color: var(--ink); }
+.rr-venue-plate { display: flex; align-items: center; gap: 1.6em; width: 43em; margin: auto 0; padding: 0.9em 1.6em; }
+.rr-venue-plate .rr-map { flex: none; width: 13em; height: 13em; margin: 0; transform: skewX(9deg); }
+.rr-venue-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35em; }
+.rr-venue-name { font-size: 1.6em; line-height: 1; color: var(--yellow); text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-venue-blurb { min-height: 3.6em; line-height: 1.2; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-variants { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.6em; }
+.rr-variant-list { display: flex; flex-direction: column; gap: 0.5em; font-size: 0.9em; }
+.rr-venue-keys { display: flex; align-items: center; gap: 0.3em; font-size: 0.8em; }
+
+/* The driver's title card between the venue screen and the grid. Out of sight unless it is playing. */
 
 .rr-wipe { --band: var(--lumigrams); position: absolute; z-index: 3; inset: 0; overflow: hidden; visibility: hidden; }
 .rr-wipe[data-band='misfires'] { --band: var(--misfires); }
@@ -579,6 +604,8 @@
 .rr-board { display: flex; flex-direction: column-reverse; justify-content: space-between; width: 18em; padding: 0.7em 1.2em 0.8em; }
 .rr-row-record { font-size: 0.86em; }
 .rr-laps, .rr-totals { display: flex; flex-direction: column; gap: 0.3em; }
+/* On the edge of the board, so that it takes no room from what is on it. */
+.rr-results-place { position: absolute; top: -0.85em; left: 50%; padding: 0.1em 0.8em; font-size: 0.8em; color: var(--ink); background: var(--cyan); box-shadow: 0.2em 0.2em 0 var(--ink); white-space: nowrap; transform: translateX(-50%); }
 .rr-laps { padding-top: 0.6em; border-top: 0.12em solid #35e6ff66; }
 
 .rr-field { width: 35em; padding: 0.3em 0.5em 0.45em; }
@@ -708,6 +735,7 @@
   .rr-count[data-n='0'] .rr-count-text { font-size: 4.6em; }
   .rr-boards { flex-direction: column-reverse; align-items: center; }
   .rr-board .rr-callout { top: auto; bottom: -0.7em; right: -0.6em; font-size: 0.85em; }
+  .rr-results-place { top: auto; bottom: -0.8em; left: 1em; transform: none; }
   .rr-board { width: 35em; flex-direction: row-reverse; gap: 1.6em; }
   .rr-laps, .rr-totals { flex: 1; }
   .rr-laps { padding: 0 0 0 1.6em; border-top: 0; border-left: 0.12em solid #35e6ff66; }
@@ -732,6 +760,11 @@
   .rr-stats-car, .rr-options { grid-column: 1 / -1; }
   .rr-stats-car { text-align: center; }
   .rr-pip { width: 1em; }
+  .rr-venues { padding-bottom: calc(2.6vh + 118px); }
+  .rr-stops { flex-wrap: wrap; justify-content: center; margin: 0.7em 1em 0; }
+  .rr-venue-plate { flex-wrap: wrap; justify-content: center; width: 30em; }
+  .rr-venue-words { flex: 1 0 24em; }
+  .rr-variants, .rr-variant-list { flex-direction: row; }
   .rr-select-foot { height: auto; flex-direction: row; gap: 1em; }
   .rr-results-head { gap: 0.8em; }
   .rr-results-face { width: 6em; height: 6em; }
