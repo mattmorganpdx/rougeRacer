@@ -21,7 +21,8 @@ export interface TrafficPlan {
 /** Another car as seen from this one. */
 interface Neighbour {
   id: string;
-  isPlayer: boolean;
+  /** How much harder than anybody else they are defended against and leaned on, 0..1. */
+  spite: number;
   /** Metres along the road from this car's middle to theirs. */
   gap: number;
   /** Metres right of the centreline. */
@@ -95,18 +96,13 @@ export class Traffic {
   private shift = 0;
   /** The side each car near by is being passed on. */
   private sides = new Map<string, Side>();
-  /** Metres left beside anybody, and beside the player. */
-  private room: { usual: number; player: number };
 
   constructor(
     private profile: AiProfile,
     private spec: CarSpec,
     private track: Track,
     private line: RacingLine,
-  ) {
-    const room = (aggression: number) => ROOM[0] + (ROOM[1] - ROOM[0]) * aggression;
-    this.room = { usual: room(profile.aggression), player: room(Math.min(1, profile.aggression + (profile.grudge ?? 0))) };
-  }
+  ) {}
 
   reset(): void {
     this.offset = null;
@@ -147,7 +143,7 @@ export class Traffic {
 
     for (const other of this.near(self, racers, v)) {
       const { gap, id, length } = other;
-      const berth = this.spec.halfWidth + other.halfWidth + (other.isPlayer ? this.room.player : this.room.usual);
+      const berth = this.spec.halfWidth + other.halfWidth + this.room(other);
       const beside = Math.abs(gap) < length + 0.8;
       const apart = other.lateral - car.lateral;
       if (gap < -length - 0.8) {
@@ -208,14 +204,25 @@ export class Traffic {
       const { tangent } = samples[Math.floor(r.car.s / sampleSpacing) % samples.length];
       const speed = r.car.vx * tangent.x + r.car.vz * tangent.z;
       if (gap > SIGHT + Math.max(0, v - speed) * CLOSING_TIME) continue;
-      found.push({ id: r.id, isPlayer: r.isPlayer, gap, lateral: r.car.lateral, speed, halfWidth: r.spec.halfWidth, length: self.spec.halfLength + r.spec.halfLength });
+      found.push({ id: r.id, spite: this.spite(self, r), gap, lateral: r.car.lateral, speed, halfWidth: r.spec.halfWidth, length: self.spec.halfLength + r.spec.halfLength });
     }
     return found.sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap));
   }
 
+  /** Metres to leave beside them. */
+  private room({ spite }: Neighbour): number {
+    return ROOM[0] + (ROOM[1] - ROOM[0]) * Math.min(1, this.profile.aggression + spite);
+  }
+
+  private spite(self: Readonly<Racer>, other: Readonly<Racer>): number {
+    const { grudge = 0, contrary = 0 } = this.profile;
+    const leads = other.position === (self.position === 1 ? 2 : 1);
+    return (other.isPlayer ? grudge : 0) + (leads ? contrary : 0);
+  }
+
   /** Where to be with `behind` about to come past. */
   private blocked(behind: Neighbour, v: number, want: number): number {
-    const defend = Math.min(1, this.profile.defend + (behind.isPlayer ? (this.profile.grudge ?? 0) : 0));
+    const defend = Math.min(1, this.profile.defend + behind.spite);
     if (defend === 0 || behind.speed < v + 0.5) return want;
     return want + clamp(behind.lateral - want, -4, 4) * defend;
   }

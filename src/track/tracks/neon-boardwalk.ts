@@ -58,6 +58,8 @@ export const neonBoardwalk: TrackDef = {
   // Runs out at an average lap of 74.7 s. Weighted to the start, so a poor first lap is forgiven more than a poor last one.
   startTime: 48,
   checkpointBonus: 22,
+  // The other nine were balanced here, so they have none. These three came later.
+  rivals: { lead: { manifesto: -15, metronome: -25, seance: -5 } },
   // Before the pier, and on the climb out of the hairpin
   checkpoints: [0.3, 0.64],
   zones: [
@@ -76,7 +78,7 @@ const withRelay: TrackDef = {
   checkpointBonus: 25,
   // From `pnpm balance --tune`, like those in reverse. The standard layout is what they are relative to
   rivals: {
-    lead: { comet: -30, minuet: -20, bluenote: 0, sashay: 0, kickdrum: -35, tantrum: 10, knuckle: -10, drizzle: -30, duchess: -20 },
+    lead: { comet: -30, minuet: -20, bluenote: 0, sashay: 0, kickdrum: -35, tantrum: 10, knuckle: -10, drizzle: -30, duchess: -20, manifesto: -10, metronome: -55, seance: 5 },
   },
   // Before the pier, and at the top of the hill
   checkpoints: [0.269, 0.6],
@@ -101,7 +103,7 @@ export const neonBoardwalkVenue: VenueDef = {
   reverse: {
     checkpoints: [0.36, 0.66],
     rivals: {
-      lead: { comet: -35, minuet: -30, bluenote: -30, sashay: -20, kickdrum: -5, tantrum: 45, knuckle: -15, drizzle: -65, duchess: -30 },
+      lead: { comet: -35, minuet: -30, bluenote: -30, sashay: -20, kickdrum: -5, tantrum: 45, knuckle: -15, drizzle: -65, duchess: -30, manifesto: -15, metronome: -55, seance: -50 },
     },
   },
   extended: withRelay,

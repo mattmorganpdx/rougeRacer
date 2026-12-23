@@ -93,10 +93,22 @@ understatement. Rex is the hype; SYNTHIA is the data.
 > **Rex:** "She's sideways! She's SIDEWAYS! Is she supposed to be sideways?!"
 > **SYNTHIA:** "Slip angle thirty-one degrees. This is optimal, Rex."
 
-### 2.4 Later additions (post-MLP)
+### 2.4 The Zingers (the third band)
 
-- **The Zingers** — a third band of smug European art-rockers fronted by
-  **Ruckus**, who arrive mid-tour and play both sides.
+Smug European art-rockers, who turn up for the second leg of the tour as if it had been waiting for them. They have pledged their
+full support to the Lumigrams and to the Misfires, in writing, with the same bunch of flowers. They are on whichever side is
+interesting, which is never the one that is winning. Their one song so far is *Both Sides of It*: a dead straight beat, some chords that should not
+work, and a loop that is one step too short for the bar.
+
+| Member | Role | Car | Drives like | Notes |
+|---|---|---|---|---|
+| **Ruckus** (he/him) | Lead whispers | the **Manifesto**, a shooting brake like a hearse with loudspeakers | Top speed and drift, for ever getting going | Has never raised his voice. Against whoever leads, regardless of band: he blocks them and leans on them, and leaves everybody else alone. When it is him, he calls it growth |
+| **Velour** (she/her) | Drum machine | the **Metronome**, a pickup with the machine in the back | Launch and drift, no top speed | Presses the button once a night. Every lap is the same as the one before, because that is what a loop is |
+| **Fugue** (they/them) | Theremin | the **Séance**, a teardrop with its back wheels covered up | Corners, gripping or sliding; no engine to speak of | Has never touched anything: not the instrument, not the wheel, not another car. Nobody sees them arrive |
+
+Their colour is orange, with cream; their mark is a disc in two halves that have slipped. Their cars are one colour seen from the left and another from the right.
+
+Rex cannot decide whether he likes them, and changes his mind from one line to the next. SYNTHIA finds their choice of chords statistically improbable.
 
 ## 3. Core Gameplay
 
@@ -106,10 +118,11 @@ understatement. Rex is the hype; SYNTHIA is the data.
   adds time. Clock hits zero → *"That's a wrap!"* (game over). Finish the
   final lap → results.
 - Default race: about three minutes, which is 3 laps at Neon Boardwalk; rolling stage-lights start (3‑2‑1‑SHOWTIME).
-- **Any of the nine can be the player**, Misfires included. The pick is made on
+- **Any of the twelve can be the player**, Misfires included, the Zingers once a tour has been finished (§3.7). The pick is made on
   the select screen before the race, survives a retry and is remembered on the
   next visit. Whoever is not picked races as a rival, Glim included.
-- **The field** is nine cars: the player and eight others, however many there are in the cast. They line up in staggered pairs
+- **The field** is nine cars: the player and eight others, however many there are in the cast. In Free Race that is the Lumigrams and the
+  Misfires. A Zinger as the player brings the other two, and meets three of each; on tour, the stop says who is there (§3.5). They line up in staggered pairs
   behind the start line in a fixed order, less the player, who starts last.
 - **The clock is the player's alone.** Rivals have none: they race the full
   distance and are ranked by finish time, then by progress. It is set so that a
@@ -130,7 +143,7 @@ understatement. Rex is the hype; SYNTHIA is the data.
   round the Galleria.
 - What that should come to, in the Comet: a good player reaches the podium nearly every time
   and wins about half; one who never drifts finishes 4th to 6th; a first-timer
-  passes somebody. In any of the nine cars, at any venue, a good player wins between about 30% and 50% of the time.
+  passes somebody. In any of the cars, at any venue, a good player wins between about 30% and 50% of the time.
 - The race ends when the player takes the flag or runs out of time, and their
   place is part of the result. On a time-up they are classified by progress.
 - Rivals who have finished lift off and roll round slowly; the rest race on
@@ -169,18 +182,19 @@ Arcade, not sim. The gearbox is automatic unless the player asks for a manual.
   clock runs out.
 - Each car has its own gears: the Kickdrum and the Duchess four long ones, the Minuet and the Tantrum six, the rest five.
 
-**Nine cars.** Each is the Comet with some numbers moved (`car/specs.ts`), and
+**Twelve cars.** Each is the Comet with some numbers moved (`car/specs.ts`), and
 rated 1 to 5 for speed, acceleration, handling and drift on the select screen.
 The ratings are worked out from those same numbers. The Comet has a 3 for
 everything and is the one to start with; every other car is worse than that at
-something. The records of each venue and variant are shared by all nine and by both gearboxes, and say
+something. The Zingers' three have what no other car does: drift together with speed, with acceleration, or with handling.
+The records of each venue and variant are shared by all twelve and by both gearboxes, and say
 who set them, with an (M) if it was in a manual.
 
 **Liveries.** Stage outfits for the cars: four each, the house livery and three to earn.
 
 - The **tour** livery is for finishing a race as that driver, the **encore** one for winning as them. A first win gives
   both. Running out of time gives nothing.
-- The **gold record** is for winning a tour as them. All nine are in the same old gold and black vinyl, with a touch of the driver's own colour.
+- The **gold record** is for winning a tour as them. All twelve are in the same old gold and black vinyl, with a touch of the driver's own colour.
 - They are named and coloured in the driver's taste. A livery has a body colour, a second and a third; the bands wear
   them in different places, so a Misfire still looks like one.
 - Rivals always wear the house livery, and no livery makes the player harder to tell from a rival than two rivals are
@@ -199,6 +213,9 @@ who set them, with an (M) if it was in a manual.
 | Knuckle | Blackout | Unmarked: petrol, white roof, red bars | Loophole: acid green, black, pink | Fool's Gold |
 | Drizzle | Light Drizzle | Silver Lining: storm grey, silver, mint | Sunny Spell: sky, sunshine, orange | Pot of Gold |
 | Duchess | Faded Ermine | High Tea: tea-rose, jade, cream | Crown Jewels: purple, gold, emerald | Family Silver |
+| Manifesto | Untitled: plain black, orange, cream | Untitled No. 2: oxblood, cream, orange | Negative Space: concrete, ink, orange | Irony, in Gold |
+| Metronome | Dry Clean Only: tobacco, cream, orange | Do Not Touch: dusty blue, cream, tobacco | Crushed: burgundy, amber, cream | Solid Gold Loop |
+| Séance | Pale Interest: ectoplasm, violet, ink | Long Exposure: midnight, pale mint, cream | Northern Light: teal, cream, orange | Hollow Gold |
 
 ### 3.3 Glam Meter & Showtime
 
@@ -239,6 +256,9 @@ A career in twelve races, about forty minutes of driving, with one driver from s
 
 - **Three legs of four stops**, every venue once in each: *The Opening Night* has the standard layouts, *The Difficult Second Leg* reverse
   and night, *The Farewell Leg* the extended ones. Between two legs there is a Music Video (§4.3).
+- **Who races.** The Lumigrams and the Misfires in the first leg. The Zingers arrive at the start of the second, all three of them and to their own
+  song, and from there on there are twelve for nine places: the tour says who sits out each stop, everybody two or three times in the last eight, but for
+  Glim and Razz, who are who the title is mostly between, and the player. Who sits out scores nothing.
 - **Points** by finishing position: 12, 9, 7, 5, 4, 3, 2, 1, 0, and one more for the fastest lap. There are standings for the drivers,
   and for the bands, whose points are their members' together. On equal points, whoever has more of the better places is ahead. The tour
   is won on driver points.
@@ -283,7 +303,7 @@ The Misfires cheat. On every stop of the tour, a little more of it in each leg, 
 **The player has a gadget too**, in any race with tricks. A Misfire has their own on a button, with the same warning as anybody else's. A Lumigram has
 **SYNTHIA's Encore**: two holograms of their car, which whatever is aimed at them goes for instead. It earns no Glam, so
 dodging is still the better answer. The button lights when there is somebody to use it on, or something to get out of, and takes 22 seconds to charge for a trick and 50 for
-an Encore. Rival Lumigrams think of theirs now and then.
+an Encore. Rival Lumigrams think of theirs now and then. The Zingers have none: they consider gadgets a little eager.
 
 **Reduced flashing** is a switch on the pause screen, and starts as the browser has it. The searchlight is then a slow, soft glow, the noise on the
 HUD stands still and the warning sign does not blink.
@@ -291,18 +311,18 @@ HUD stands still and the warning sign does not blink.
 ### 3.7 Unlocks
 
 What has to be earned is one table, `race/unlocks.ts`: a livery by its own driver, a driver by anybody. What is not in it is there from the start. A driver who
-is still locked is a silhouette on the select screen. All nine are open, and so is every variant of every venue.
+is still locked is a silhouette on the select screen. The Zingers take finishing a tour, in any place and as anybody. The other nine are open, and so is every variant of every venue.
 
 ## 4. Content
 
 ### 4.1 MLP content
 
-- **Cars**: the nine in §2, each with a body of its own (`render/cars/`), told
+- **Cars**: those in §2, each with a body of its own (`render/cars/`), told
   apart by outline before colour: the Comet's wedge and high wing, the Minuet's
   short tall box, the Bluenote's bonnet and drawn-in tail, the Sashay's single
   curve and ducktail, the Kickdrum's shoulders and blower, the Tantrum's low flat
   tail, the Knuckle's slab and chimneys, the Drizzle's keytar case on the roof,
-  the Duchess's fins.
+  the Duchess's fins, the Manifesto's roof to the very end, the Metronome's cab and bed, the Séance's drawn-out tail.
 - **Track: Neon Boardwalk** — a ~3 km seaside city circuit at permanent
   sunset. Start/finish straight passes under a concert stage arch; fast
   beachfront sweepers; a tunnel through the pier arcade; a tight uphill
@@ -362,7 +382,7 @@ beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her el
 
 ### 4.4 Full-game content (target)
 
-- 9+ cars (one per band member), 4 circuits × variants (reverse, night,
+- 12 cars (one per band member), 4 circuits × variants (reverse, night,
   extended), Tour mode, rival AI with personalities and dirty tricks,
   unlockable liveries, a soundtrack of original tracks per band.
 
@@ -385,7 +405,7 @@ beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her el
 
 - All audio is synthesized at runtime with WebAudio — no sample downloads.
 - Engine: pitch follows speed, through the gears the player picks in a manual. Tyres squeal in drifts.
-- Music: step-sequenced synth-pop (bass, arp, pads, gated drums), a song for each venue. Showtime
+- Music: step-sequenced synth-pop (bass, arp, pads, gated drums), a song for each venue, and one for the Zingers. Showtime
   unmutes the chorus layer. Fanfares and cues are played in the key of the song. Under a roof the music is muffled.
 - MC voice: text captions in MLP; real or synthesized VO later.
 
@@ -399,8 +419,8 @@ Next venue to the venue screen with the next of them picked.
 - **Title**: logo, a menu, the records at the last venue picked, how many of the venues have been played
   and won, controls hint. The menu is Free Race and Go on tour; with a tour under way it starts with Continue tour. Once a Music Video has
   been seen it ends with Videos, which lists them with their best grades.
-- **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
-  portraits along the top, Lumigrams v Misfires; the highlighted driver's
+- **Select**: "Tonight's line-up", a TV card for the three bands. All twelve as
+  portraits along the top, Lumigrams v Misfires v Zingers; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
   car's name, four ratings, automatic or manual and livery on the right. In the middle,
   their car on a turntable out at sea in front of the sunset. For a tour there is the difficulty to choose as well.
@@ -423,7 +443,7 @@ Next venue to the venue screen with the next of them picked.
   metronome. At the end the grade, with the counts behind it and what it was worth.
 - **Pause**: the running order with gaps to the leader. Reduced flashing. In a Music Video, its timing as well, instead of the order.
 - **Results**: on tour, what the stop was worth and where that puts the player, and an encore if there is one to be had. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
-  do not win, they steal the show), the classification as it stood when the
+  do not win, they steal the show; the Zingers find winning obvious), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
   them, new-record callout, retry / next venue / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
   its own once the one for the result is over, and the MCs get to it after the result.
@@ -455,7 +475,7 @@ Next venue to the venue screen with the next of them picked.
   extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
   `theme` and `song`, which are looked up in a registry each, and `night` is a flag for the two of them to read. Its id,
   `venue` or `venue:variant`, is what records are kept under. The renderer builds a `World` per track and disposes of it on
-  a change of venue. Themes are fetched one by one: the one for the venue last picked before the title, the others
+  a change of venue. The lines about each driver are a file of their own too, fetched while the title is up. Themes are fetched one by one: the one for the venue last picked before the title, the others
   while the title is up. `Game` will not start a race until the theme is there (`GameView.ready`).
 - **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the

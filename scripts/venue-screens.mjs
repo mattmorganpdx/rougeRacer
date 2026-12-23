@@ -1,18 +1,20 @@
 // Lays the venue screen out with a full tour of stand-ins (src/dev/fake-tour.ts), in every shape of window, and checks that
 // nothing on it runs into the MC cards, the edge of the window or each other: `node scripts/venue-screens.mjs [shotDir]`
-// The title gets the same check, and so do the tour hub and its closing screen, on the real tour: `--tour` for only those.
+// The title gets the same check, and so do the select screen, with everybody unlocked and with the Zingers not, and the tour hub
+// and its closing screen, on the real tour: `--select` or `--tour` for only those.
 // The cards are filled with a line as long as the line bank allows. Then the same for the prompts of the results, which
 // takes a minute more, because somebody has to run out of time first. `--no-results` leaves that out, and `--title` everything but the title.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
-import { savedTour } from './saved-tour.mjs';
+import { LOCKED, savedTour, TOURED } from './saved-tour.mjs';
 
 const args = process.argv.slice(2);
 const results = !args.includes('--no-results');
 const titleOnly = args.includes('--title');
 const tourOnly = args.includes('--tour');
+const selectOnly = args.includes('--select');
 const shotDir = args.find((a) => !a.startsWith('--')) ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
@@ -118,7 +120,7 @@ async function check(page, label, parts) {
   }
 }
 
-if (!tourOnly) {
+if (!tourOnly && !selectOnly) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
   await page.goto(server.resolvedUrls.local[0]);
   // With as much on the menu as there can be.
@@ -138,8 +140,24 @@ if (!tourOnly) {
   await page.close();
 }
 
+// The headline and the prompts are let overlap a little: they lean.
+const SELECT = ['.rr-cast-row', '.rr-star', '.rr-stats'];
+for (const [driver, history] of tourOnly || titleOnly ? [] : [[LOCKED[1], TOURED], ['cortina', []]]) {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
+  page.on('pageerror', (e) => problems.push(`page error: ${e}`));
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.evaluate((picks) => Object.assign(localStorage, picks), { 'rouge-racer:driver': driver, 'rouge-racer:career': JSON.stringify({ current: null, history, begun: 1 }) });
+  await page.reload();
+  await page.keyboard.press('Enter');
+  await reach(page, 'select');
+  // Past the first idle remark.
+  await page.waitForTimeout(9000);
+  await check(page, `select-${driver}`, SELECT);
+  await page.close();
+}
+
 const TOUR = { hub: ['.rr-hub .rr-tour-head', '.rr-hub-bill', '.rr-hub .rr-tour-table', '.rr-hub .rr-prompt'], end: ['.rr-tour-end .rr-results-head', '.rr-tour-end .rr-tour-table', '.rr-end-band', '.rr-tour-end .rr-prompt', '.rr-tour-end .rr-prize'] };
-for (const [name, stops] of titleOnly ? [] : [['hub', 5], ['end', 12]]) {
+for (const [name, stops] of titleOnly || selectOnly ? [] : [['hub', 5], ['end', 12]]) {
   const { page, stop } = await realTour();
   await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(stops, 'cortina')));
   await page.reload();
@@ -151,7 +169,7 @@ for (const [name, stops] of titleOnly ? [] : [['hub', 5], ['end', 12]]) {
 }
 
 const SCREEN = ['.rr-tour-head', '.rr-stop', '.rr-poster', '.rr-venue-foot .rr-prompt'];
-for (const [venue, variant, records] of titleOnly || tourOnly ? [] : [['neon-boardwalk', 'standard', true], ['fake-compact', 'extended', false], ['fake-thin', 'reverse', true], ['fake-tall', 'night', true]]) {
+for (const [venue, variant, records] of titleOnly || tourOnly || selectOnly ? [] : [['neon-boardwalk', 'standard', true], ['fake-compact', 'extended', false], ['fake-thin', 'reverse', true], ['fake-tall', 'night', true]]) {
   const page = await open(venue, variant, records);
   // Until the introduction is over, or the MCs would type over the lines put on their cards.
   await page.waitForTimeout(9000);

@@ -17,6 +17,9 @@ export const CAST: Readonly<Record<string, CastNotes>> = {
   moxie: { instrument: 'BASS', bio: 'Read the rulebook twice. It never says I have to brake.' },
   squall: { instrument: 'KEYTAR', bio: 'Sorry in advance. And sorry again about turn one.' },
   cortina: { instrument: 'SAXOPHONE', bio: 'The Duchess has been in my family for simply weeks.' },
+  ruckus: { instrument: 'LEAD WHISPERS', bio: 'Whoever is winning, I am against it. If it is me, I have grown.' },
+  velour: { instrument: 'DRUM MACHINE', bio: 'I press the button once a night. The rest of you are busking.' },
+  fugue: { instrument: 'THEREMIN', bio: 'One never touches it. The instrument, the wheel, other people.' },
 };
 
 /** Relative luminance, 0 to 1. */

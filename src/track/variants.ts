@@ -58,3 +58,6 @@ export function trackOf(venue: VenueDef, variant: VariantId): Track | undefined 
 /** The same road for another number of laps, with records of its own; the same object for the number it has. */
 export const withLaps = (track: Track, laps = track.def.laps): Track =>
   laps === track.def.laps ? track : { ...track, def: { ...track.def, id: `${track.def.id}:x${laps}`, laps } };
+
+/** The same road to another song; the same object for its own. */
+export const withSong = (track: Track, song = track.def.song): Track => (song === track.def.song ? track : { ...track, def: { ...track.def, song } });

@@ -1,8 +1,9 @@
+import { insist } from '../core/insist';
 import { findDriver, rivalsOf } from '../race/roster';
 import type { VariantId } from '../track/types';
 import { both, rex, synthia } from './beats';
 import { BAND_LINES } from './lines-bands';
-import { PLAYER_LINES } from './lines-players';
+import { CLASSIC_LINES, ZINGERS_THERE } from './lines-field';
 import { PRESENCE_LINES } from './lines-presence';
 import { TOUR_LINES } from './lines-tour';
 import { VIDEO_LINES } from './lines-video';
@@ -38,10 +39,10 @@ export function fillLine(text: string, { rival, place, speed, driver, livery }: 
  *
  * They also have to be true whoever the player is, so they never call the player by name, by "she" or by what they drive,
  * and Rex takes no side. Who is driving decides what is added: `BAND_LINES` has him cheer or suffer, `PLAYER_LINES` is
- * about one driver, and `PRESENCE_LINES` needs a driver to be in the race. Glim's name only comes up here off the track
- * and in the sets about her as a rival.
+ * about one driver, `PRESENCE_LINES` needs a driver to be in the race, and `lines-field.ts` is about which bands are. Glim's
+ * name only comes up here off the track and in the sets about her as a rival.
  *
- * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome`, `leadLost.misfires` and the sets about one rival;
+ * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome`, `leadLost.misfires`, `leadLost.zingers` and the sets about one rival;
  * `{speed}` for `contact`; `{place}` for changes of place and endings (the player's), and `rivalHome` (the rival's);
  * `{driver}` and `{livery}` for `unlock`. For the tour and the tricks, see `lines-tour.ts` and `tricks/`.
  * `contact.own` lines are for when the player did the hitting. The other `contact` sets also cover the bumps that were
@@ -165,9 +166,9 @@ export const LINES: Record<McSlot, McBeat[]> = {
 
   // Field races. The three-second limit applies to these countdowns too.
   'countdown.grid': [
-    rex('Five Lumigrams, four Misfires, one dry mouth!'),
     synthia('The Misfires passed inspection. The inspector retired.'),
-    synthia('On the grid: two bands, nine cars, one grudge.'),
+    synthia('Nine cars. Statistically, somebody will be ninth.'),
+    rex('Every car is HERE! Every hairdo is HERE!'),
   ],
   // For a change of driver since the last race; otherwise it is `countdown.grid` or `countdown.retry`.
   'countdown.pick': [
@@ -236,6 +237,22 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('Past Rev! I heard a drumstick snap!', 'That is pair number forty.'),
     synthia('Rev passed, on the offbeat.'),
   ],
+  'overtake.ruckus': [
+    both('Past Ruckus! Is that good? Do we LIKE Ruckus?', 'You have asked me twice since the countdown.'),
+    both("Ruckus got passed! He's writing it DOWN!", 'It will be one whisper, over four minutes of hum.'),
+    both('Past Ruckus! He says losing was the POINT!', 'He said that about the last album as well.'),
+    synthia('Ruckus passed. He calls it a negative victory.'),
+  ],
+  'overtake.velour': [
+    both('Past Velour! She never even BLINKED!', 'She blinks on the four. You were early.'),
+    both("Velour's been passed! Is she upset?", 'She pressed a button. I believe that was it.'),
+    synthia('Velour passed. Her tempo did not change. It never does.'),
+  ],
+  'overtake.fugue': [
+    both('Past Fugue! Did they just NOD at me?', 'They nodded near you. It is different.'),
+    both('Fugue got passed! And nothing TOUCHED!', 'They have never touched anything. It is in the rider.'),
+    synthia('Fugue passed. They waved, without quite waving.'),
+  ],
 
   overtaken: [
     both("It's a stampede! In sequins!", 'Down to {place}. Mind the glitter.'),
@@ -298,6 +315,24 @@ export const LINES: Record<McSlot, McBeat[]> = {
     rex('Rev goes by! I can feel it in my ribs!'),
     synthia('Rev is past. The count-in was your warning.'),
   ],
+  'overtaken.ruckus': [
+    both('Ruckus goes by! And he looks so BORED!', 'He has moved on from bored. This is the sequel.'),
+    both('Ruckus is through! What did he WHISPER?', 'That he is against whoever leads. Do carry on.'),
+    both("That's RUCKUS! I love him! I hate him! Do I?", 'I have pencilled in both.'),
+    synthia('Ruckus is past. Expect him to object to first place.'),
+  ],
+  'overtaken.velour': [
+    both('Velour goes by! Tick! Tock! TICK!', 'Every corner on the beat. I set my clocks by her.'),
+    both("Velour's through! What a COLD pass! I clapped!", 'You clapped on one and three. She noticed.'),
+    both('Did she even LOOK? That was right on the BEAT!', 'She can do nothing else. We have discussed it.'),
+    synthia('Velour is ahead, by exactly as much as she intended.'),
+  ],
+  'overtaken.fugue': [
+    both('Fugue floats by! FLOATS! Are there wheels?', 'Four. Two of them are considered private.'),
+    both('Something cold went past! Was that FUGUE?', 'It was. Do not say hello. They find it loud.'),
+    both('Fugue is by! Hands nowhere NEAR the wheel!', 'It is how they play, too.'),
+    synthia('Fugue is through. The air has gone slightly minor.'),
+  ],
 
   topThree: [
     synthia('Top three. The podium has been dusted, just in case.'),
@@ -314,6 +349,13 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both("{rival}'s in front! This is how villains win!", 'Briefly, as a rule.'),
     both('Not {rival}! Hide the trophy!', 'I have made it slightly transparent.'),
     synthia('{rival} leads. The booing is not a fault in your set.'),
+  ],
+  // Rex has not made up his mind about the Zingers, whoever is driving.
+  'leadLost.zingers': [
+    both('{rival} has the lead! Boo? Hooray? WHICH?', 'You may hum until you have decided.'),
+    both('A ZINGER in front! I need to sit DOWN!', 'You would have to stand up first.'),
+    both("{rival} leads! They'll be UNBEARABLE!", 'They were that already. Now they have the view.'),
+    synthia('{rival} leads, in a key I had believed to be closed.'),
   ],
   lastPlace: [
     synthia('Last place. There is only one direction left.'),
@@ -345,6 +387,13 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('Cortina! Were you raised in a BARN?', 'Above a chip shop. Impact at {speed}.'),
     rex('That is NOT a curtsy, Cortina!'),
   ],
+  // All three of them.
+  'contact.zingers': [
+    both('{rival}! Was that a BUMP or was it ART?', 'At {speed}, a bump. It already has a title.'),
+    both('Do I complain about the Zingers? To WHOM?', 'Contact at {speed}. The form is in four languages.'),
+    both('{rival} left a DENT! It is quite a CHIC dent!', 'It was {speed}. It is a numbered edition.'),
+    synthia('Contact with {rival}, {speed}. It rang as a minor ninth.'),
+  ],
   'contact.glim': [
     both('GLIM! Is she hurt? Should I ring JESS?', 'Neither can come to the phone. {speed}.'),
     both('Not Glim! Mind the HAIR!', 'The hair is unharmed. It is mostly light. {speed}.'),
@@ -360,6 +409,11 @@ export const LINES: Record<McSlot, McBeat[]> = {
     rex('Right in the {rival}! I did NOT enjoy that! Much!'),
     both('{rival} got BUMPED! How awful! How... ha!', 'Closing speed {speed}. Your grief is noted.'),
   ],
+  'contact.own.zingers': [
+    both('Straight into {rival}! I GASPED! Out of STYLE!', 'At {speed}, a gasp is acceptable.'),
+    both('{rival} got nudged! Will there be a SONG about it?', 'It is called {speed}. It has no chorus.'),
+    synthia('{rival} has been nudged, {speed}. The sigh was in tune.'),
+  ],
 
   // A Lumigram wins.
   rivalWin: [
@@ -371,6 +425,12 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both("A Misfire wins! I'm going to be ill!", 'Derek Payola is already spending it.'),
     both('No! {rival} gets the headline slot?', 'The songs are good. That is the painful part.'),
     synthia('{rival} wins. Please count the trophies.'),
+  ],
+  'rivalWin.zingers': [
+    both("{rival} WINS! I'm thrilled! I'm appalled! HELP!", 'I have written you down as present.'),
+    both('A Zinger wins it! Which side are they ON?', 'Both. It saves on parties.'),
+    both('{rival} won! And is YAWNING about it!', 'It is a very good yawn. It was rehearsed.'),
+    synthia('{rival} wins, on a chord that should not have worked.'),
   ],
   'rivalWin.glim': [
     both('GLIM WINS! Quick, get JESS on the phone!', 'You will get the machine. Trust me.'),
@@ -438,8 +498,17 @@ const weigh = (banks: McBank[], weight: number) => {
 };
 const venueBanks = [...Object.values(VENUE_LINES).flat(), ...ANYWHERE];
 const linesOf = (banks: readonly VenueBank[]) => banks.map((b) => b.lines);
-weigh([...Object.values(BAND_LINES), ...Object.values(PRESENCE_LINES), ...linesOf(venueBanks.filter((b) => !b.player))], 2);
-weigh([...Object.values(PLAYER_LINES), ...linesOf(venueBanks.filter((b) => b.player))], 4);
+weigh([...Object.values(BAND_LINES), ...Object.values(CLASSIC_LINES), ZINGERS_THERE, ...Object.values(PRESENCE_LINES), ...linesOf(venueBanks.filter((b) => !b.player))], 2);
+weigh(linesOf(venueBanks.filter((b) => b.player)), 4);
+
+/** `PLAYER_LINES`, once they are here. */
+let players: Readonly<Record<string, McBank>> = {};
+
+/** They are the longest of the banks and nobody needs them on the title, so they are a file of their own. Until it has come, `linesFor` does without. */
+export async function loadPlayerLines(): Promise<void> {
+  ({ PLAYER_LINES: players } = await insist('lines about each driver', () => import('./lines-players')));
+  weigh(Object.values(players), 4);
+}
 
 export const weightOf = (beat: McBeat): number => WEIGHTS.get(beat) ?? 1;
 
@@ -472,7 +541,9 @@ function venueLines(player: string | null, { venue, variant }: McPlace): McBank[
 export function linesFor(player: string | null, field = false, place?: McPlace, rivals: readonly string[] = rivalsOf(player ?? '').map((d) => d.id)): Record<McSlot, McBeat[]> {
   const band = findDriver(player)?.band;
   const racing = field ? [player ?? '', ...rivals] : [player ?? ''];
-  const banks = [band && BAND_LINES[band], PLAYER_LINES[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
+  const zingers = racing.some((id) => findDriver(id)?.band === 'zingers');
+  const company = field && band ? (zingers ? ZINGERS_THERE : CLASSIC_LINES[band]) : undefined;
+  const banks = [band && BAND_LINES[band], company, players[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
   const slots = Object.entries(LINES) as [McSlot, McBeat[]][];
   return Object.fromEntries(
     slots.map(([slot, beats]) => {

@@ -2,14 +2,14 @@
 
 *Big hair. Bigger slides.*
 
-A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Nine drivers to
+A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Twelve drivers to
 pick from, eight rivals, four venues, each also in reverse, at night and the long way round, and a clock that only checkpoints can feed.
 Race anywhere in Free Race, or take one driver on the Glamour Prix tour: twelve stops, points, a rival, three encores, and Misfires who cheat.
 Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 
 ![Razz off the back of the grid on Neon Boardwalk, with Kit alongside and the pack ahead](docs/screens/field.png)
 
-![Tonight's line-up: Cortina and the Duchess on the turntable, in the Crown Jewels livery](docs/screens/select.png)
+![Tonight's line-up: Velour and the Metronome on the turntable, next to the rest of the Zingers](docs/screens/select.png)
 
 ## The venues
 
@@ -74,12 +74,12 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 |---|---|
 | `pnpm check` | Typecheck, unit tests and build. Must pass before a PR. |
 | `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo; with `--seeds` that adds the spread of finishing places and how each rival did. `--as razz` puts the bots in another driver's car. |
-| `pnpm playtest cars` | The good bot in each of the nine cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
+| `pnpm playtest cars` | The good bot in each of the twelve cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
 | `pnpm playtest gears` | Automatic against manual in each car, and against never changing gear. Takes `--seeds N`. The two above take `--manual`. |
 | `pnpm playtest tour` | Whole tours with each bot at each difficulty, on every core: final places, encores, points gap, how each leg and stop went, tricks hit and dodged. `--seeds N`, `--as id,id`, `--difficulty openingAct\|headliner\|legend`. |
 | `pnpm playtest tricks` | What each dirty trick costs, alone on the road, and what they do to a race at each level. `--seeds N`, `--as id,id`, `--costs` or `--races` for half of it. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
-| `pnpm balance` | How often the good bot wins in each of the nine cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
+| `pnpm balance` | How often the good bot wins in each of the twelve cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
 | `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour and a Music Video. Takes about twenty-seven minutes and saves screenshots; `--venue` for just one venue takes sixteen. |
 | `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |

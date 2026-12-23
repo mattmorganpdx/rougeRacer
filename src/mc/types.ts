@@ -56,6 +56,7 @@ export type TrickCategory = 'trickWarn' | 'trickHit' | 'trickDodged' | 'trickOwn
 
 type Misfire = 'razz' | 'moxie' | 'squall' | 'cortina';
 type Lumigram = 'glim' | 'kit' | 'azure' | 'shay' | 'rev';
+type Zinger = 'ruckus' | 'velour' | 'fugue';
 
 /**
  * A set of interchangeable beats: a category's general ones, or `category.variant` for a particular rival or situation.
@@ -68,14 +69,17 @@ export type McSlot =
   | 'countdown.retry'
   | 'countdown.encore'
   | 'raceStart.field'
-  | `overtake.${Misfire | Lumigram}`
-  | `overtaken.${Misfire | Lumigram}`
+  | `overtake.${Misfire | Lumigram | Zinger}`
+  | `overtaken.${Misfire | Lumigram | Zinger}`
   | 'leadLost.misfires'
+  | 'leadLost.zingers'
   | 'bestLap.fastest'
-  | `contact.${Misfire | 'glim'}`
+  | `contact.${Misfire | 'glim' | 'zingers'}`
   | 'contact.own'
   | 'contact.own.misfires'
+  | 'contact.own.zingers'
   | 'rivalWin.misfires'
+  | 'rivalWin.zingers'
   | 'rivalWin.glim'
   | 'finish.win'
   | 'finish.podium'
@@ -93,7 +97,7 @@ export type McSlot =
   | `${TrickCategory}.${TrickId}`;
 
 /** Beats about any rival in a band, which join the set of each of them. */
-export type McPool = `${'overtake' | 'overtaken'}.${'lumigrams' | 'misfires'}` | 'contact.misfires';
+export type McPool = `${'overtake' | 'overtaken'}.${'lumigrams' | 'misfires' | 'zingers'}` | 'contact.misfires';
 
 /** Beats that are only true some of the time, to add to the general ones. */
 export type McBank = Partial<Record<McSlot | McPool, McBeat[]>>;

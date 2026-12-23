@@ -19,6 +19,9 @@ export const UNLOCKS: readonly UnlockRule[] = [
   { kind: 'livery', id: 'tour', feat: 'finish' },
   { kind: 'livery', id: 'encore', feat: 'win' },
   { kind: 'livery', id: 'gold', feat: 'tourWin' },
+  { kind: 'driver', id: 'ruckus', feat: 'tourFinish' },
+  { kind: 'driver', id: 'velour', feat: 'tourFinish' },
+  { kind: 'driver', id: 'fugue', feat: 'tourFinish' },
 ];
 
 /** The feat it takes, or null if it is there from the start. */

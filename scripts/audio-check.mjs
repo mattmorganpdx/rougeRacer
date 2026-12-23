@@ -123,7 +123,7 @@ const render = (name, raw = false) =>
       'music-chorus': { seconds: whole, music: true, mix: { ...showtime, car: 0 } },
       tunnel: { seconds: 12, music: true, mix: { ...mixFor('racing', true, false), car: 0 } },
       title: { seconds: 12, music: true, mix: mixFor('title', false, false) },
-      // The same launch in each of the nine cars.
+      // The same launch in each of the cars.
       ...Object.fromEntries(ROSTER.map(({ id, spec }) => [`engine ${id}`, { seconds: 14, mix: { ...solo, car: 1 }, car: launch, throttle: (t) => (t < 11 ? 1 : 0), spec }])),
       // Changing up on the light, then forgetting to, then two gears too low.
       manual: { seconds: 14, mix: { ...solo, car: 1 }, car: (t) => ({ ...launch(t), gear: t < 1 ? 1 : t < 2.5 ? 2 : t < 9 ? 3 : t < 11 ? 5 : 2 }), throttle: () => 1 },

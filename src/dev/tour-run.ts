@@ -59,7 +59,7 @@ export function playTour({ profile, driver, difficulty, seed, races: most = Infi
   const bot = PROFILES[profile];
   const roster = ROSTER.map((d) => (d.id === driver && bot.driftChance === 0 ? { ...d, spec: { ...d.spec, driftMinSpeed: Infinity } } : { ...d, ai: { ...d.ai, seed: d.ai.seed + seed * 100 } }));
   const bus = new EventBus();
-  const game = new Game({ roster, bus });
+  const game = new Game({ roster, bus, unlocks: [] });
   const keyboard = new BotKeyboard();
   const races: TourRace[] = [];
   let encoresUsed = 0;

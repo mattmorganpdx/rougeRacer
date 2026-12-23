@@ -1,23 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { comet } from '../car/specs';
-import { findDriver, rivalsOf, ROSTER } from './roster';
+import { FIELD_SIZE, findDriver, rivalsOf, ROSTER } from './roster';
 
 describe('roster', () => {
-  it('has nine different drivers in nine different cars, Glim in the Comet', () => {
+  it('has twelve different drivers in twelve different cars, Glim in the Comet', () => {
     for (const key of [(d) => d.id, (d) => d.name, (d) => d.spec.id, (d) => d.car.name, (d) => d.car.body, (d) => d.grid] as ((d: (typeof ROSTER)[number]) => unknown)[]) {
-      expect(new Set(ROSTER.map(key)).size).toBe(9);
+      expect(new Set(ROSTER.map(key)).size).toBe(12);
     }
     expect(ROSTER.filter((d) => d.band === 'misfires')).toHaveLength(4);
     expect(findDriver('glim')?.spec).toBe(comet);
   });
 
   it('is in band order, for showing', () => {
-    expect(ROSTER.map((d) => d.band)).toEqual([...Array(5).fill('lumigrams'), ...Array(4).fill('misfires')]);
+    expect(ROSTER.map((d) => d.band)).toEqual([...Array(5).fill('lumigrams'), ...Array(4).fill('misfires'), ...Array(3).fill('zingers')]);
   });
 
   it('lines rivals up by grid place, whatever order the roster is in', () => {
     expect(rivalsOf('glim').map((d) => d.id)).toEqual(['razz', 'azure', 'moxie', 'rev', 'cortina', 'shay', 'squall', 'kit']);
     expect(rivalsOf('razz', [...ROSTER].reverse()).map((d) => d.id)[0]).toBe('glim');
+  });
+
+  it('only has the Zingers in Free Race when one of them is the player, and then with as many of either band', () => {
+    for (const { id, band } of ROSTER) {
+      const count = (b: string) => rivalsOf(id).filter((d) => d.band === b).length;
+      expect(rivalsOf(id)).toHaveLength(FIELD_SIZE - 1);
+      if (band === 'zingers') expect(['lumigrams', 'misfires', 'zingers'].map(count), id).toEqual([3, 3, 2]);
+      else expect(count('zingers'), id).toBe(0);
+    }
   });
 });
 
@@ -56,7 +65,8 @@ describe('liveries', () => {
     expect(closest).toBeGreaterThan(14);
     for (const { id, liveries } of ROSTER) {
       for (const { name, colors } of liveries.slice(1)) {
-        for (const rival of rivalsOf(id)) expect(apart(colors.body, rival.colors.body), `${name} and ${rival.name}`).toBeGreaterThanOrEqual(closest);
+        // On tour it can be any of them.
+        for (const rival of ROSTER.filter((d) => d.id !== id)) expect(apart(colors.body, rival.colors.body), `${name} and ${rival.name}`).toBeGreaterThanOrEqual(closest);
       }
     }
   });

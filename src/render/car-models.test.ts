@@ -16,7 +16,7 @@ describe('car models', () => {
   describe.each(ROSTER.map((d) => [d.car.name, d] as const))('%s', (_, { car, spec, band, colors, liveries }) => {
     const model = carModel(car.body);
 
-    it.each(['lumigrams', 'misfires'] as const)('has a shell, lamps and a mark in the colours of the %s', (band) => {
+    it.each(['lumigrams', 'misfires', 'zingers'] as const)('has a shell, lamps and a mark in the colours of the %s', (band) => {
       for (const geometry of [model.shell(colors, band), model.lamps(band), model.mark(band)]) {
         expect(geometry.getAttribute('position').count).toBeGreaterThan(0);
       }
@@ -61,7 +61,7 @@ describe('car models', () => {
       expect(model.hubs[0][2]).toBeGreaterThan(model.hubs[2][2]);
     });
 
-    it.each(['lumigrams', 'misfires'] as const)('shows its lamps behind the bodywork, for the %s', (band) => {
+    it.each(['lumigrams', 'misfires', 'zingers'] as const)('shows its lamps behind the bodywork, for the %s', (band) => {
       const lamps = bounds(model.lamps(band));
       expect(lamps.max.z).toBeLessThan(-model.halfLength * 0.9);
       for (const [x, y] of model.lampSpots) {

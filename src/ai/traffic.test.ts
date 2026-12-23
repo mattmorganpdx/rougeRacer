@@ -134,8 +134,8 @@ describe('dirty tricks', () => {
 });
 
 describe('a grudge', () => {
-  /** What Razz does about somebody 10 m behind and faster, or alongside: the player or somebody else. */
-  const about = (who: 'player' | 'other', gap: number, lateral: number, ai: Partial<AiProfile>) => {
+  /** What Razz does about somebody 10 m behind and faster, or alongside: the player or somebody else. `places` are Razz's and theirs. */
+  const about = (who: 'player' | 'other', gap: number, lateral: number, ai: Partial<AiProfile>, places = [5, 6]) => {
     const racers = createRacers(track, GLIM, RIVALS.slice(0, 2));
     const [self, other] = [racers[1], who === 'player' ? racers[0] : racers[2]];
     const far = who === 'player' ? racers[2] : racers[0];
@@ -143,6 +143,7 @@ describe('a grudge', () => {
       Object.assign(r.car, createCar(track, START + g, l));
       Object.assign(r.car, { vx: Math.sin(r.car.heading) * speed, vz: Math.cos(r.car.heading) * speed, speed });
     }
+    [self.position, other.position, far.position] = [...places, 9];
     const traffic = new Traffic({ ...GLIM.ai, defend: 0, aggression: 0.2, ...ai }, GLIM.spec, track, middle);
     let last = traffic.plan(self, racers, DT);
     for (let t = DT; t < 1; t += DT) last = traffic.plan(self, racers, DT);
@@ -153,6 +154,16 @@ describe('a grudge', () => {
     expect(about('player', -10, 3, {})).toBe(0);
     expect(about('player', -10, 3, { grudge: 0.5 })).toBeGreaterThan(1);
     expect(about('other', -10, 3, { grudge: 0.5 })).toBe(0);
+  });
+
+  it('is against whoever leads for somebody contrary, the player or not, and nobody else', () => {
+    const contrary = { contrary: 1 };
+    expect(about('other', -10, 3, contrary, [5, 1])).toBeGreaterThan(1);
+    expect(about('other', -10, 3, contrary, [2, 3])).toBe(0);
+    expect(about('other', -10, 3, contrary, [1, 2])).toBeGreaterThan(1);
+    expect(about('player', -10, 3, contrary, [1, 2])).toBeGreaterThan(1);
+    expect(about('other', -10, 3, contrary, [1, 3])).toBe(0);
+    expect(about('other', 0, 2, contrary, [2, 1])).toBeGreaterThan(about('other', 0, 2, contrary, [3, 2]));
   });
 
   it('leaves the player less room, and everybody else as much as ever', () => {

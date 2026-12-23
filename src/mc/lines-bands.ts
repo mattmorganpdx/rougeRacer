@@ -4,7 +4,8 @@ import type { McBank } from './types';
 
 /**
  * By the band of the player: where Rex's bias lives. He manages the Lumigrams, so he cheers for one of them and suffers
- * through a good race by a Misfire. SYNTHIA backs nobody, and lets him know that she can hear it.
+ * through a good race by a Misfire. About a Zinger he changes his mind from one line to the next. SYNTHIA backs nobody,
+ * lets him know that she can hear it, and finds the Zingers' choice of chords statistically improbable.
  *
  * True for anyone in the band, so never "she" or the player's name. The pools (`overtake.misfires` and so on) join the set of
  * every rival in that band.
@@ -12,9 +13,7 @@ import type { McBank } from './types';
 export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
   lumigrams: {
     'countdown.grid': [
-      rex('Nine cars! Four of them are Misfires! Boo!'),
       rex('Boo the Misfires now, folks, beat the rush!'),
-      synthia('Four Misfires, four bandmates, and you. At the back.'),
     ],
     'countdown.retry': [
       rex('Fresh start! Same Misfires, sadly!'),
@@ -53,6 +52,17 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     'overtake.misfires': [
       both("Past {rival}! That's one for the GOOD guys!", 'Rex keeps a tally. It is inside his jacket.'),
       both("{rival} is BEHIND! Wave! No! Don't wave!", 'Several thousand people have now waved.'),
+    ],
+    'overtake.zingers': [
+      both('Past {rival}! Serves them right! For being COOL!', 'You are wearing their scarf, Rex.'),
+      both('{rival} sent us FLOWERS! And we PASSED them!', 'The Misfires got the same flowers. And the same card.'),
+    ],
+    'overtaken.zingers': [
+      both('{rival} went by! I thought they were with US!', 'They said so. They said so to everyone.'),
+      both('{rival} is ahead! So STYLISH! No! Boo! So stylish!', 'You boo beautifully when you are torn.'),
+    ],
+    'contact.zingers': [
+      both('{rival} HIT us! After I learned the WORDS!', 'There are two words. It was {speed}.'),
     ],
     'overtaken.misfires': [
       both('{rival} went by! Boo! Everybody! BOO!', 'I have turned the crowd up. And you down.'),
@@ -153,9 +163,7 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
 
   misfires: {
     'countdown.grid': [
-      rex('Five Lumigrams! Three Misfires! And... you.'),
       rex("I'm impartial! Go Lumi... go EVERYBODY!"),
-      synthia('Five Lumigrams ahead. Rex has winked at each one.'),
     ],
     'countdown.retry': [
       rex('Another go? For a MISFIRE? Fine! FINE!'),
@@ -245,6 +253,17 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
       both('{rival} got passed by a MISFIRE! Popcorn!', 'There were gestures. I blurred four.'),
       both("They can't STAND each other! It's wonderful!", 'They share a bus. With a line down the middle.'),
       synthia('{rival} passed, with a sneer. The sneer was returned.'),
+    ],
+    'overtake.zingers': [
+      both('A Misfire got {rival}! Who do I cheer? NOBODY!', 'A restful choice.'),
+      both('Past {rival}! Were they not on the SAME side?', 'On alternate days. It is in both contracts.'),
+    ],
+    'overtaken.zingers': [
+      both('{rival} got the Misfire! I LIKE them! Today!', 'I shall note the time. It has been brief before.'),
+      both('Go on, {rival}! Are we friends? Go ON!', 'They have you down as a maybe.'),
+    ],
+    'contact.zingers': [
+      both('{rival} bumped a Misfire! So they are on MY side!', 'At {speed}, they were on the left side.'),
     ],
     'overtaken.lumigrams': [
       both('{rival} goes by! YES! I mean, noted! YES!', 'Noted twice.'),
@@ -340,6 +359,176 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     ],
     'timeUp.last': [
       both("Last AND late! It's my BIRTHDAY!", 'It is not. He says this every time.'),
+    ],
+  },
+
+  zingers: {
+    'countdown.retry': [
+      rex('Again! With the Zingers! Hooray? HOORAY?'),
+      synthia('Once more. They are calling it a remix.'),
+    ],
+    'raceStart.field': [
+      both('A ZINGER starts last! Is that a STATEMENT?', 'It is the grid. They are treating it as one.'),
+      both("They're off! I'm rooting for... give me a MINUTE!", 'You have about three.'),
+    ],
+    longDrift: [
+      both('What a slide! I hate it! I LOVE it! Next!', 'Both opinions are on tape. In that order.'),
+      both('Still sideways! Is it meant to be SARCASTIC?', 'The angle is sincere. The rest I cannot vouch for.'),
+    ],
+    driftWall: [
+      both('Into the WALL! Was that on PURPOSE?', 'They will say so by tomorrow.'),
+      synthia('The slide has ended in a wall. A bold final chord.'),
+    ],
+    wallHit: [
+      both('Oh no! Or oh GOOD? Oh, I do not KNOW!', 'The wall is also undecided.'),
+      both('Right into the barrier! Is that art NOW?', 'It is being signed.'),
+    ],
+    checkpoint: [
+      both('Through the gate! Do I clap? I clapped HALF!', 'One hand. We all heard it.'),
+      synthia('Gate cleared. They asked if it came in grey.'),
+    ],
+    lowTime: [
+      both("Time's nearly gone! And nobody's PANICKING!", 'They consider panic a little provincial.'),
+      synthia('Little time remains. They have called it texture.'),
+    ],
+    lapComplete: [
+      both('A whole lap! I liked it! Then I did NOT!', 'You changed your mind four times. A record.'),
+      synthia('Lap complete. The B section was unexpected.'),
+    ],
+    bestLap: [
+      both('Best lap yet! It gave me CHILLS! Bad ones! Good!', 'I will put down chills.'),
+      synthia('A best lap, over a chord I give one in nine thousand.'),
+    ],
+    'bestLap.fastest': [
+      both('FASTEST lap! They look DISAPPOINTED!', 'They had hoped to be misunderstood.'),
+      both('Quickest of the lot! Who are these PEOPLE?', 'I have their file. It is mostly fonts.'),
+    ],
+    finalLap: [
+      both('Last lap! Then I will DECIDE about them!', 'You said that at the start.'),
+    ],
+    glamFull: [
+      both('A full meter! And nobody even SMILED!', 'It fills on slides, Rex. Not on smiles.'),
+    ],
+    showtime: [
+      both('Stars! And they asked for them in BEIGE!', 'I declined.'),
+      synthia('Showtime. They requested one bare bulb. They got stars.'),
+    ],
+    newRecord: [
+      both('A RECORD! By a ZINGER! I am SO... what am I?', 'Loud, chiefly.'),
+    ],
+    'newRecord.beaten': [
+      both('A personal best! And only {place}! They SHRUGGED!', 'It was a personal best shrug, too.'),
+    ],
+
+    overtake: [
+      both('A Zinger past everybody! Both SIDES of them!', 'They like to be fair. Now {place}.'),
+      synthia('Several places gained. They thanked each side in turn.'),
+    ],
+    'overtake.lumigrams': [
+      both('No! {rival}! They said they were our FRIENDS!', 'They said it warmly, too. It was a clean pass.'),
+      both('Past {rival}! And I was starting to LIKE them!', 'You may start again in a moment.'),
+      synthia('{rival} passed. Rex has taken the scarf off.'),
+    ],
+    'overtake.misfires': [
+      both('Past {rival}! YES! I have ALWAYS liked them!', 'Since four seconds ago.'),
+      both('{rival} got passed! I am buying the ALBUM!', 'It is one side long. The other side is blank.'),
+      synthia('{rival} passed. Rex has put the scarf back on.'),
+    ],
+    'overtake.zingers': [
+      both('A Zinger passed a ZINGER! Do they even CARE?', 'One raised an eyebrow. For them, that is a scene.'),
+      both('Past {rival}! Not a word! Not even a LOOK!', 'They will release statements.'),
+      synthia('{rival} passed by a bandmate. In unison, for once.'),
+    ],
+    'overtaken.lumigrams': [
+      both('{rival} goes by! GOOD! Sorry! NOT sorry!', 'You apologised to both. How very Zinger of you.'),
+      both('There goes {rival}! That is my BAND!', 'You had said you were keeping an open mind.'),
+      synthia('{rival} is through. The Zingers applauded, slowly.'),
+    ],
+    'overtaken.misfires': [
+      both('{rival} barged by! Leave the Zingers ALONE!', 'You are fond of them, then.'),
+      both('{rival} is ahead! After they sent FLOWERS!', 'The flowers were from everyone, to everyone.'),
+      synthia('{rival} is past. So much for the joint statement.'),
+    ],
+    'overtaken.zingers': [
+      both('{rival} passed a BANDMATE! Is there a RIFT?', 'There is always a rift. It is the second verse.'),
+      both('Zinger on Zinger! And it is so QUIET!', 'They are furious. This is what it sounds like.'),
+      synthia('{rival} is by. The band has split and reformed.'),
+    ],
+
+    topThree: [
+      both('Top three! Do I iron a flag? WHICH flag?', 'They have sent one. It is grey, on grey.'),
+      both('That is the PODIUM! Well done! Or is it?', 'It is {place}. That part is not a matter of taste.'),
+    ],
+    lead: [
+      both('A ZINGER leads! And they look EMBARRASSED!', 'First place is very mainstream.'),
+    ],
+    leadLost: [
+      both('They LOST the lead! They look RELIEVED!', 'It was getting popular.'),
+      both('The lead is gone! I am sad! Wait! AM I?', 'I will check back with you.'),
+    ],
+    lastPlace: [
+      both('LAST! And they say it is a BETTER view!', 'It is certainly a longer one.'),
+      synthia('Last place. They have described it as underground.'),
+    ],
+
+    contact: [
+      both('{rival} bumped a Zinger! Whose side am I ON?', 'At {speed}, stay off to one side.'),
+    ],
+    'contact.misfires': [
+      both('{rival} hit a ZINGER! I thought they had a DEAL!', 'It is a flexible deal. {speed}.'),
+    ],
+    'contact.zingers': [
+      both('Two Zingers BUMPED! Quick, was that a CHORD?', 'Contact at {speed}. Augmented, if anything.'),
+    ],
+    'contact.own': [
+      both('They nudged {rival}! And BOWED! Who does that?', 'It was {speed}. The bow was slower.'),
+    ],
+    'contact.own.misfires': [
+      both('Straight into {rival}! I LOVE this band!', 'Contact at {speed}. Do write that down, Rex.'),
+    ],
+
+    trickWarn: [
+      both('{rival} is after a ZINGER? They had an AGREEMENT!', 'It had a clause. It is being read out now.'),
+    ],
+    trickHit: [
+      both('{rival} got a ZINGER! Boo! Or... no! BOO!', 'That took you under a second. You are improving.'),
+    ],
+    trickDodged: [
+      both('It MISSED! Did they SEE it? Did they even LOOK?', 'They found it derivative.'),
+    ],
+
+    rivalWin: [
+      both('{rival} WINS! My favourite band! My ONLY band!', 'Welcome home, Rex.'),
+      both('{rival} takes it! The Zingers can OPEN for us!', 'They will open for eleven minutes. With a drone.'),
+    ],
+    'finish.win': [
+      both('A Zinger WINS! I cheered! And then I WORRIED!', 'It was a very clear cheer. The worry was shorter.'),
+      both('First place! They dedicated it to BOTH sides!', 'In two speeches. They disagree with each other.'),
+      synthia('Victory, by a route I had filed under unlikely.'),
+    ],
+    'finish.podium': [
+      both('A podium! They would like the step on its SIDE!', 'It is {place} either way.'),
+      both('They got a trophy! They are calling it FOUND!', 'They found it in {place}.'),
+    ],
+    'finish.midfield': [
+      both('Right in the MIDDLE! Neither here nor THERE!', 'Classified {place}. They call that a position.'),
+    ],
+    'finish.last': [
+      both('LAST! I feel BAD! Then I feel fine! Then BAD!', 'It averages out at mild concern.'),
+      synthia('Classified last. They had it down as an outro.'),
+    ],
+    timeUp: [
+      both('Out of time! Is it OVER? Do I clap now?', 'Nobody ever knows, with them.'),
+    ],
+    'timeUp.podium': [
+      both('Out of time, in {place}! They call it UNFINISHED!', 'So does the clock.'),
+    ],
+    'timeUp.midfield': [
+      both('Out of time in {place}! It just... STOPPED!', 'Their songs do that as well.'),
+    ],
+    'timeUp.last': [
+      both('Last AND late! That is SO them! Is it?', 'You have known them since the first gate, Rex.'),
+      synthia('Last, and out of time. They will say it was a fade.'),
     ],
   },
 };

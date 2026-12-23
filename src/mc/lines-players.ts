@@ -7,7 +7,7 @@ import type { McBank } from './types';
  *
  * `raceStart` and `timeUp` lines also serve the field's own versions of those, so they have to hold in any place, and
  * with nobody else on the road. `countdown.pick` has to fit inside the three-second lights.
- * The GDD gives no pronoun for Azure, Shay, Moxie or Squall, so neither do these.
+ * The GDD gives no pronoun for Azure, Shay, Moxie or Squall, so neither do these. Ruckus is he, Velour she and Fugue they.
  */
 export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
   glim: {
@@ -628,6 +628,153 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       both('Time! Even for royalty! ESPECIALLY for royalty!', 'Clocks do not check titles. Somebody should.'),
       both("Out of time! She's fainting! Is she FAINTING?", 'She is checking that we are looking.'),
       synthia('Time. The reign was brief, and also imaginary.'),
+    ],
+  },
+
+  ruckus: {
+    'countdown.pick': [
+      both('RUCKUS! Shh! No, HE said shh!', 'Quite so.'),
+      rex('Ruckus! Why is he WHISPERING? Why am I?'),
+      rex('A man called RUCKUS! Not a SOUND out of him!'),
+      synthia('Ruckus confirmed. He objects to being confirmed.'),
+    ],
+    raceStart: [
+      both('Ruckus goes! Eventually! There he GOES!', 'The car likes a long introduction.'),
+      both('Did he even press the PEDAL?', 'He implied it.'),
+      synthia('Ruckus is away. The Manifesto is still on page one.'),
+    ],
+    firstDrift: [
+      both('A HEARSE! Going SIDEWAYS! With LOUDSPEAKERS!', 'It is a shooting brake. The mood is his own.'),
+      both("Ruckus is sliding! He's not even LOOKING!", 'He is looking away from it, on principle.'),
+      synthia('First slide. Ruckus has described it as a refusal.'),
+    ],
+    showtime: [
+      both('He put on a second pair of SUNGLASSES!', 'I take it as a compliment to the stars.'),
+      both('Stars! All over a plain black CAR! It works!', 'He asked for none. I sent the bill to none.'),
+      synthia('Showtime. Ruckus is turning his collar up at it.'),
+    ],
+    lead: [
+      both('Ruckus LEADS! But he HATES whoever leads!', 'He is in a very difficult position. First.'),
+      both("Ruckus is in front! He's booing HIMSELF!", 'Quietly. It is quite moving.'),
+      synthia('Ruckus leads. He has gone over to the other side.'),
+    ],
+    lastPlace: [
+      both("Ruckus is LAST! He's NODDING! Why the nod?", 'Everything ahead of him is now the establishment.'),
+      both('Last! And he says he got there FIRST!', 'It is hard to fault. I have tried.'),
+      synthia('Ruckus is last. The loudspeakers are pointing forwards.'),
+    ],
+    'finish.win': [
+      both('Ruckus WINS! He REFUSED it! He kept the CUP!', 'He refused it in a low voice. Nobody was sure.'),
+      both('What did he say? Did he say THANK YOU?', 'He said success is a room with no chairs.'),
+      synthia('Ruckus wins. He will be denying it by the weekend.'),
+    ],
+    'finish.podium': [
+      both('Ruckus came {place}! Is he HAPPY? Blink ONCE!', 'He has blinked. It may have been the flash.'),
+      both('Ruckus on the podium! He is facing the WALL!', 'It is his better angle. {place}, from behind.'),
+      synthia('Ruckus, {place}. High enough to be seen looking down.'),
+    ],
+    timeUp: [
+      both('Time! He was only getting to the CHORUS!', 'There was not going to be a chorus.'),
+      both("It's over! Ruckus calls it a SILENCE!", 'I will allow it. It is a good one.'),
+      synthia('Out of time. Ruckus never recognised the clock.'),
+    ],
+  },
+
+  velour: {
+    'countdown.pick': [
+      both('VELOUR! Smile!', 'That was it.'),
+      rex("It's Velour! She's counting the lights IN!"),
+      rex('Velour! Those GLASSES! Can she see me? HI!'),
+      synthia('Velour confirmed. She has corrected my tempo.'),
+    ],
+    raceStart: [
+      both('On the ONE! She went right on the ONE!', 'To the millisecond. I felt seen.'),
+      both('Velour is away! The drums are in the BACK!', 'One drum machine. It has its own seat belt.'),
+      synthia('Velour has pressed start. It is her favourite button.'),
+    ],
+    firstDrift: [
+      both("She's sideways! In TIME! Two, three, FOUR!", 'You came in late, Rex. She did not.'),
+      both('Velour is sliding! And her hair is NOT!', 'It has been quantised.'),
+      synthia('First slide from Velour. It has been looped.'),
+    ],
+    showtime: [
+      both('The pads are LIT! The whole BED is lit!', 'Hers are red. Mine are everything else.'),
+      both('She pressed the BUTTON! The one for TONIGHT!', 'I thought she was saving it. I am honoured.'),
+      synthia('Showtime. Velour asked for it in bars, not seconds.'),
+    ],
+    lead: [
+      both('Velour leads! Not ONE hair out of place!', 'Nor one tenth. I have looked.'),
+      both("Velour's in front! Is she having FUN?", 'She has scheduled some.'),
+      synthia('Velour leads. The others are welcome to follow the click.'),
+    ],
+    lastPlace: [
+      both('Velour is LAST! And perfectly on TIME!', 'On her own time. It is very good time.'),
+      both("Last! She's not even FROWNING!", 'She has a button for frowning. She is saving it.'),
+      synthia('Velour is last. The pattern has not changed. Only the place.'),
+    ],
+    'finish.win': [
+      both('VELOUR WINS! She raised a FINGER! One FINGER!', 'It was on its way to a button.'),
+      both('First place! Give her a drum ROLL!', 'She has one on a pad. It is better than yours.'),
+      synthia('Velour wins. She would like the applause in four-four.'),
+    ],
+    'finish.podium': [
+      both('Velour, {place}! She checked her WATCH!', 'It agreed with her.'),
+      both('Podium for Velour! Somebody said she SMILED!', 'It was a reflection. {place} has good lighting.'),
+      synthia('Velour, {place}. As per the programme, she says.'),
+    ],
+    timeUp: [
+      both('Velour ran out of TIME? But she IS time!', 'She has asked to see my working.'),
+      both('Time! She pressed STOP! Before the CLOCK did!', 'By one tick. It matters to her.'),
+      synthia('Time. Velour says that my clock was dragging.'),
+    ],
+  },
+
+  fugue: {
+    'countdown.pick': [
+      both('FUGUE! Brrr!', 'They have that effect.'),
+      rex("It's Fugue! They came in through the WALL!"),
+      rex('Fugue! Hands on the wheel! NEAR the wheel!'),
+      synthia('Fugue confirmed. My lights have gone a little green.'),
+    ],
+    raceStart: [
+      both('Fugue is away! I never saw them ARRIVE!', 'Nobody does. It is why they are always early.'),
+      both('Was that the ENGINE? It went WOOOO!', 'That was the aerial. The engine is mostly a rumour.'),
+      synthia('Fugue has departed, in the older sense of the word.'),
+    ],
+    firstDrift: [
+      both("Fugue's sliding! It's like a DRAUGHT!", 'Do close the door.'),
+      both('Fugue is sideways! They LET it! They just LET it!', 'It is the only instruction the car accepts.'),
+      synthia('First slide. Fugue bent the note, and the road with it.'),
+    ],
+    showtime: [
+      both('The stars are going THROUGH them!', 'They are going round. It is only polite.'),
+      both('Fugue is GLOWING! Is it you? Is it THEM?', 'We have agreed not to say.'),
+      synthia('Showtime. Fugue and I are both largely light tonight.'),
+    ],
+    lead: [
+      both("Fugue's in the LEAD! Nobody HEARD them!", 'I did. It was a rising fourth.'),
+      both('Fugue leads! I have goose PIMPLES!', 'That is admiration. Or the draught.'),
+      synthia('Fugue leads. Nobody behind can say when it happened.'),
+    ],
+    lastPlace: [
+      both("Fugue is last! They're HAUNTING everybody!", 'It is best done from behind.'),
+      both('Last! Wait! WHERE are they? I lost them!', 'They are behind you, Rex. Do not turn round.'),
+      synthia('Fugue is last. The others keep checking their mirrors.'),
+    ],
+    'finish.win': [
+      both('FUGUE WINS! They BOWED! I heard a CELLO!', 'There is no cello. Do not dwell on it.'),
+      both("First place! They won't TOUCH the trophy!", 'It is hovering. I am helping a little.'),
+      synthia('Fugue wins. The trophy was cold before they arrived.'),
+    ],
+    'finish.podium': [
+      both('Fugue came {place}! Are they ON the step?', 'Slightly above it.'),
+      both('Fugue on the podium! They shook NO hands!', 'They acknowledged several. {place}, at a distance.'),
+      synthia('Fugue, {place}. The photographs have come out empty.'),
+    ],
+    timeUp: [
+      both('Time! Fugue! Go towards the... NO! Come BACK!', 'They are only parking, Rex.'),
+      both("Out of time! They're FADING! Are they fading?", 'Four seconds, with a little echo.'),
+      synthia('Time. Fugue has crossed over. The car, I mean. To the pits.'),
     ],
   },
 };

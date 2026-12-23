@@ -3,13 +3,15 @@ import { EventBus, type GamePhase } from '../core/events';
 import { findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { venueTrack } from '../track/tracks';
 import { Commentary } from './commentary';
-import { linesFor } from './lines';
+import { linesFor, loadPlayerLines } from './lines';
 import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
 import { seeded } from './seeded';
 import { type TimedEvent, transcribe } from './transcript';
 import type { McBank, McCaption } from './types';
+
+await loadPlayerLines();
 
 const RIVALS = rivalsOf('glim');
 const LINES = linesFor('glim');
@@ -656,6 +658,18 @@ describe('Commentary on the field', () => {
     lap(1, true);
     run(20);
     expect(slots()).toEqual(['bestLap.fastest']);
+  });
+
+  it('has lines of its own for the Zingers: Rex takes no side about them', () => {
+    hit('glim', 'ruckus', 10, 'glim');
+    run(20);
+    expect(slots()).toEqual(['contact.own.zingers']);
+    hit('glim', 'velour', 10, 'velour');
+    run(20);
+    expect(slots()).toEqual(['contact.zingers']);
+    bus.emit('racerFinish', { id: 'fugue', position: 1, time: 180 });
+    run(8);
+    expect(slots()).toEqual(['rivalWin.zingers']);
   });
 
   it('calls the winner home, then the odd one of the rest, but never the player', () => {

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import { findDriver, ROSTER, rivalsOf } from '../race/roster';
+import { rivalsAt, stopsOf } from '../race/tour';
 import { lineDuration } from './commentary';
-import { fillLine, LINES, linesFor, MAX_LINE_LENGTH } from './lines';
+import { fillLine, LINES, linesFor, loadPlayerLines, MAX_LINE_LENGTH } from './lines';
 import { BAND_LINES } from './lines-bands';
+import { CLASSIC_LINES, ZINGERS_THERE } from './lines-field';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
 import { type TrickDef, TRICKS } from '../race/tricks';
@@ -10,6 +13,8 @@ import { venues } from '../track/tracks';
 import { VARIANTS, variantsOf } from '../track/variants';
 import type { McBank, McBeat, McLine, McSlot } from './types';
 import { ANYWHERE, VENUE_LINES } from './venues';
+
+await loadPlayerLines();
 
 const IDS = ROSTER.map((d) => d.id);
 /** The longest name, place, speed and livery that can come up. */
@@ -29,7 +34,7 @@ const MOMENTS: McSlot[] = [
 ];
 
 describe('line bank', () => {
-  const banks: McBank[] = [LINES, ...Object.values(BAND_LINES), ...Object.values(PLAYER_LINES), ...Object.values(PRESENCE_LINES), ...venueBanks.map((b) => b.lines)];
+  const banks: McBank[] = [LINES, ...Object.values(BAND_LINES), ...Object.values(CLASSIC_LINES), ZINGERS_THERE, ...Object.values(PLAYER_LINES), ...Object.values(PRESENCE_LINES), ...venueBanks.map((b) => b.lines)];
   const written = banks.flatMap((bank) => entries(bank));
   const lines = written.flatMap(([, beats]) => beats.flat());
 
@@ -66,7 +71,7 @@ describe('line bank', () => {
       }
       for (const rival of rivalsOf(id)) {
         expect(all[`overtake.${rival.id}` as McSlot]).toEqual(
-          expect.arrayContaining(BAND_LINES[band][`overtake.${rival.band}`] ?? []),
+          expect.arrayContaining((BAND_LINES[band] as McBank)[`overtake.${rival.band}`] ?? []),
         );
       }
     });
@@ -146,10 +151,27 @@ describe('line bank', () => {
   it('counts the field as it is, whoever is picked: the lines have it in words', () => {
     // "Nine cars", "eight ahead", "four Misfires, four bandmates", "five Lumigrams, three Misfires". A different
     // field needs different lines.
-    for (const { id, band } of ROSTER) {
+    for (const { id, band } of ROSTER.filter((d) => d.band !== 'zingers')) {
       const count = (b: string) => rivalsOf(id).filter((d) => d.band === b).length;
       expect([count('lumigrams'), count('misfires')]).toEqual(band === 'misfires' ? [5, 3] : [4, 4]);
     }
+  });
+
+  it('only counts two bands when there are two, and only talks about the third when it is there', () => {
+    const heard = (player: string, rivals?: string[]) => new Set(Object.values(linesFor(player, true, undefined, rivals)).flat());
+    const classic = CLASSIC_LINES.lumigrams['countdown.grid']!;
+    const news = Object.values(ZINGERS_THERE).flat();
+    const stops = stopsOf(GLAMOUR_PRIX).map((stop) => rivalsAt(stop, 'glim', ROSTER));
+    for (const rivals of [rivalsOf('glim'), ...stops]) {
+      const said = heard('glim', rivals.map((d) => d.id));
+      const zingers = rivals.some((d) => d.band === 'zingers');
+      for (const beat of classic) expect(said.has(beat), beat[0].text).toBe(!zingers);
+      for (const beat of news) expect(said.has(beat), beat[0].text).toBe(zingers);
+      // "THREE bands!"
+      if (zingers) expect(new Set(rivals.map((d) => d.band)).size).toBe(3);
+    }
+    expect(stops.some((rivals) => rivals.some((d) => d.band === 'zingers'))).toBe(true);
+    for (const id of ['ruckus', 'velour', 'fugue']) for (const beat of news) expect(heard(id).has(beat)).toBe(true);
   });
 
   it('fits every livery there is into the lines about a new one', () => {
@@ -175,7 +197,7 @@ describe('line bank', () => {
       if (slot.startsWith('rivalWin')) return ['rival'];
       if (slot.startsWith('trickOwn')) return [];
       if (slot === 'rivalNamed' || slot.startsWith('trick')) return ['rival'];
-      if (slot === 'rivalHome' || slot === 'leadLost.misfires' || /^overtaken?\./.test(slot)) return ['rival', 'place'];
+      if (slot === 'rivalHome' || slot.startsWith('leadLost.') || /^overtaken?\./.test(slot)) return ['rival', 'place'];
       if (/^(overtake|overtaken|topThree|lead|leadLost|lastPlace|newRecord\.beaten)$|^(finish|timeUp)\.|^(standings|tourLost)/.test(slot)) return ['place'];
       return [];
     };
@@ -187,7 +209,13 @@ describe('line bank', () => {
 });
 
 describe('lines about a venue', () => {
-  const heard = (player: string, venue: string, variant = VARIANTS[0]) => new Set(Object.values(linesFor(player, true, { venue, variant })).flat());
+  const known = new Map<string, Set<McBeat>>();
+  const heard = (player: string, venue: string, variant = VARIANTS[0]) => {
+    const key = `${player} ${venue} ${variant}`;
+    const lines = known.get(key) ?? new Set(Object.values(linesFor(player, true, { venue, variant })).flat());
+    known.set(key, lines);
+    return lines;
+  };
 
   it.each(venues.map((v) => [v.id, v] as const))('introduce %s in every variant, with some give and take', (id, venue) => {
     for (const variant of variantsOf(venue)) {

@@ -416,9 +416,10 @@ describe('Game with a choice of driver', () => {
     return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
   }
 
+  /** Everybody can be picked. */
   function setupCast(store: KeyValueStore | null = null, pick?: string) {
     const bus = new EventBus();
-    const game: Game = new Game({ roster: ROSTER, pick, bus, store, step: (car, input) => void (car === game.car && fakeStep(car, input)) });
+    const game: Game = new Game({ roster: ROSTER, pick, bus, store, unlocks: [], step: (car, input) => void (car === game.car && fakeStep(car, input)) });
     const log: unknown[] = [];
     bus.on('gridReset', ({ player }) => log.push(['gridReset', player, game.player.id]));
     bus.on('driverSelected', ({ id }) => log.push(['driverSelected', id, game.driver.id]));
@@ -504,7 +505,7 @@ describe('Game with a choice of driver', () => {
 
   it.each(ROSTER.map((d) => d.id))('lines the rest up in order in front of %s', (id) => {
     const { game } = setupCast(null, id);
-    const order = ['razz', 'glim', 'azure', 'moxie', 'rev', 'cortina', 'shay', 'squall', 'kit'];
+    const order = ['razz', 'ruckus', 'glim', 'azure', 'moxie', 'velour', 'rev', 'cortina', 'fugue', 'shay', 'squall', 'kit'].filter((r) => r === id || rivalsOf(id).some((d) => d.id === r));
     expect(game.player).toMatchObject({ id, position: 9 });
     expect([...game.racers].sort((a, b) => a.position - b.position).map((r) => r.id)).toEqual([...order.filter((r) => r !== id), id]);
     expect(game.racers.filter((r) => r.isPlayer)).toHaveLength(1);
@@ -936,7 +937,7 @@ describe('the transmission', () => {
       while (game.phase === 'countdown') game.update(DT, idle);
       steps.length = 0;
       game.update(DT, { ...go, shift: 1 });
-      expect(steps).toEqual([{ gear: 1, shift: 1 }, ...ROSTER.slice(1).map(() => ({ gear: 0, shift: undefined }))]);
+      expect(steps).toEqual([{ gear: 1, shift: 1 }, ...rivalsOf('glim').map(() => ({ gear: 0, shift: undefined }))]);
       game.pause();
     }
   });

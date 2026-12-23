@@ -1,7 +1,7 @@
 import { gripYaw } from './physics';
 import type { CarSpec } from './types';
 
-/** What the select screen says about a car: whole numbers from 1, the worst of the nine, to 5. */
+/** What the select screen says about a car: whole numbers from 1, the worst there is, to 5. */
 export interface CarRatings {
   speed: number;
   acceleration: number;

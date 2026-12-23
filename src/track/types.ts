@@ -25,8 +25,8 @@ export interface TrackZone {
 }
 
 /**
- * How the rivals race on a track. Cars and rivals are balanced on Neon Boardwalk, which does without; these make up for
- * what another road does to that. Measured with the bots: see `pnpm balance`.
+ * How the rivals race on a track. The Lumigrams' and the Misfires' cars are balanced on Neon Boardwalk, which does without
+ * for them; these make up for what another road does to that. Measured with the bots: see `pnpm balance`.
  */
 export interface RivalRules {
   /**

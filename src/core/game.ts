@@ -20,7 +20,7 @@ import { nextVenue, VenuePick } from '../race/venue-pick';
 import { featsOf, Wardrobe } from '../race/wardrobe';
 import { venues as allVenues } from '../track/tracks';
 import type { Track, VariantId, VenueDef } from '../track/types';
-import { trackId, variantsOf, withLaps } from '../track/variants';
+import { trackId, variantsOf, withLaps, withSong } from '../track/variants';
 import type { EventBus, GameMode, GamePhase } from './events';
 import { type Transmission, TransmissionPick } from './transmission';
 import { TrickSwitch } from './trick-switch';
@@ -113,7 +113,7 @@ export interface GameOptions {
   venues?: readonly VenueDef[];
   /** Id of the track to be on until another is selected. One remembered in `store` comes first. Default the first venue's standard one. */
   track?: string;
-  /** Everyone there is. The player and the first eight of the others race, lined up by `DriverDef.grid` with the player last; one alone is a solo race. */
+  /** Everyone there is. The player and eight of the others race (`rivalsOf`), lined up by `DriverDef.grid` with the player last; one alone is a solo race. */
   roster: readonly DriverDef[];
   /** Id of the player's driver until another is selected. A pick remembered in `store` comes first. Default the first of the roster. */
   pick?: string;
@@ -171,7 +171,8 @@ export class Game implements GameView {
   private trying: LiveryId | null = null;
   private gearbox: TransmissionPick;
   /** By id, for everyone who might be a rival here. */
-  private drivers!: ReadonlyMap<string, Driver>;
+  /** Of every rival there has been on this track. */
+  private drivers = new Map<string, Driver>();
   /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
   private contactAgain = new Map<string, number>();
   private bus: EventBus;
@@ -422,7 +423,7 @@ export class Game implements GameView {
     if (!next) return this.closeTour();
     const { stop, index } = next;
     this.place = new VenuePick(this.venues, trackId(stop.venue, stop.variant));
-    const moved = this.moveIn(withLaps(this.place.track, stop.laps));
+    const moved = this.moveIn(withSong(withLaps(this.place.track, stop.laps), stop.song));
     this.resetRace();
     this.setPhase('tour');
     if (moved) this.announceVenue();
@@ -694,7 +695,7 @@ export class Game implements GameView {
   private moveIn(track: Track): boolean {
     const moved = track !== this.here;
     this.here = track;
-    this.drivers = new Map((this.touring ? this.rivals() : this.roster).map((d) => [d.id, createDriver(this.profileOf(d), d.spec, track)]));
+    this.drivers.clear();
     this.times = new RecordBook(track, this.store);
     return moved;
   }
@@ -731,7 +732,11 @@ export class Game implements GameView {
     const replacing = this.racers.length > 0;
     if (replacing) this.endEffects();
     this.racers = createRacers(this.track, this.driver, this.rivals(), this.transmission === 'manual');
-    for (const driver of this.drivers.values()) driver.reset();
+    for (const { id, driver, spec } of this.racers.slice(1)) {
+      const known = this.drivers.get(id);
+      if (known) known.reset();
+      else this.drivers.set(id, createDriver(this.profileOf(driver), spec, this.track));
+    }
     this.contactAgain.clear();
     this.currentRace = new Race(this.track, this.bus, this.times, this.racers);
     this.tricks = this.startTricks();

@@ -2,7 +2,7 @@ import type { Racer, Standing } from '../race/racers';
 import type { DriverDef } from '../race/roster';
 import { formatGap, formatTime, NO_TIME } from './format';
 
-export const BANDS: Record<DriverDef['band'], string> = { lumigrams: 'LUMIGRAMS', misfires: 'MISFIRES' };
+export const BANDS: Record<DriverDef['band'], string> = { lumigrams: 'LUMIGRAMS', misfires: 'MISFIRES', zingers: 'ZINGERS' };
 
 /** `0xrrggbb` → `#rrggbb` */
 export const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;

@@ -2,7 +2,7 @@
 // profiles: clean, grip, sloppy (default: all). --trace prints speed along the lap. --seeds races each N times with different luck.
 // --rivals puts the bots in the full field instead of solo; with --seeds it reports how the field got on too.
 // --as <driver> puts the bots in that driver's car, default glim; the rest of the cast are the rivals.
-// `pnpm playtest cars [--seeds N] [--rivals]` has the clean bot drive each of the nine and compares them.
+// `pnpm playtest cars [--seeds N] [--rivals]` has the clean bot drive each of the cars and compares them.
 // --manual gives the bots a manual gearbox; without it they drive an automatic.
 // `pnpm playtest gears [--seeds N]` has the clean and grip bots drive each car alone in an automatic and in a manual, and
 // the clean one in a manual without ever changing gear.
@@ -30,7 +30,7 @@ const vite = await createServer({ server: { middlewareMode: true, ws: false }, a
 const load = (path) => vite.ssrLoadModule(path);
 const { PROFILES } = await load('/src/dev/bot.ts');
 const { playtest } = await load('/src/dev/playtest.ts');
-const { raceField, shuffledGrid } = await load('/src/dev/field-race.ts');
+const { raceField, shuffledGrid, usualField } = await load('/src/dev/field-race.ts');
 const { reseeded, soloLaps } = await load('/src/dev/field-watch.ts');
 const { ROSTER, findDriver, rivalsOf } = await load('/src/race/roster.ts');
 const track = trackFrom(await load('/src/track/tracks/index.ts'));
@@ -85,7 +85,7 @@ function compareCorners() {
 }
 
 function showField(seed) {
-  const r = raceField(track, shuffledGrid(ROSTER, seed));
+  const r = raceField(track, shuffledGrid(usualField('glim'), seed));
   const { outcome, position, total } = r.result;
   console.log(`\nFIELD, grid ${seed}  player ${outcome} P${position} of ${total}, ${r.contacts.length} contacts, ${r.places.length} changes of place`);
   for (const c of [...r.racers].sort((a, b) => (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity))) {
