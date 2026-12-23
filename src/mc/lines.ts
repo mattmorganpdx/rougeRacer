@@ -409,6 +409,11 @@ export const LINES: Record<McSlot, McBeat[]> = {
     rex('Right in the {rival}! I did NOT enjoy that! Much!'),
     both('{rival} got BUMPED! How awful! How... ha!', 'Closing speed {speed}. Your grief is noted.'),
   ],
+  'contact.own.zingers': [
+    both('Straight into {rival}! I GASPED! Out of STYLE!', 'At {speed}, a gasp is acceptable.'),
+    both('{rival} got nudged! Will there be a SONG about it?', 'It is called {speed}. It has no chorus.'),
+    synthia('{rival} has been nudged, {speed}. The sigh was in tune.'),
+  ],
 
   // A Lumigram wins.
   rivalWin: [

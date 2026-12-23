@@ -658,6 +658,18 @@ describe('Commentary on the field', () => {
     expect(slots()).toEqual(['bestLap.fastest']);
   });
 
+  it('has lines of its own for the Zingers: Rex takes no side about them', () => {
+    hit('glim', 'ruckus', 10, 'glim');
+    run(20);
+    expect(slots()).toEqual(['contact.own.zingers']);
+    hit('glim', 'velour', 10, 'velour');
+    run(20);
+    expect(slots()).toEqual(['contact.zingers']);
+    bus.emit('racerFinish', { id: 'fugue', position: 1, time: 180 });
+    run(8);
+    expect(slots()).toEqual(['rivalWin.zingers']);
+  });
+
   it('calls the winner home, then the odd one of the rest, but never the player', () => {
     bus.emit('racerFinish', { id: 'cortina', position: 1, time: 180 });
     run(8);

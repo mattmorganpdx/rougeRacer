@@ -77,6 +77,7 @@ export type McSlot =
   | `contact.${Misfire | 'glim' | 'zingers'}`
   | 'contact.own'
   | 'contact.own.misfires'
+  | 'contact.own.zingers'
   | 'rivalWin.misfires'
   | 'rivalWin.zingers'
   | 'rivalWin.glim'

@@ -314,8 +314,8 @@ export class Commentary {
     });
     bus.on('contact', ({ a, b, speed, by }) => {
       if (a !== this.player || speed < CONTACT_REMARK_SPEED) return;
-      const own = bandOf(b) === 'misfires' ? 'own.misfires' : 'own';
-      this.cueRace('contact', by === a ? own : [b, bandOf(b)], { rival: b, speed });
+      const band = bandOf(b);
+      this.cueRace('contact', by === a ? [`own.${band}`, 'own'] : [b, band], { rival: b, speed });
     });
     bus.on('racerFinish', ({ id, position: place }) => {
       if (id === this.player) return;
