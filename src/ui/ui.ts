@@ -1,20 +1,24 @@
 import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
-import type { InputDevice } from '../core/input';
+import type { Input, InputDevice } from '../core/input';
+import { insist } from '../core/insist';
 import type { Options } from '../core/options';
 import type { StingerName } from '../audio/stingers';
 import type { DriverDef, LiveryId } from '../race/roster';
 import { nextVenue } from '../race/venue-pick';
 import { signature } from './cast';
-import { CAPS, el } from './dom';
+import { CAPS, el, showBindings } from './dom';
 import { cssColor } from './field';
 import { Hud } from './hud';
 import { nextLivery } from './livery';
+import type { Narrator } from './narrator';
+import type { OptionsScreen } from './options-screen';
 import { PauseScreen, TIMING_STEP } from './pause';
 import { ResultsScreen } from './results';
 import { neighbour, SelectScreen } from './select';
 import { RaceTiming } from './timing';
 import { TitleScreen } from './title';
+import type { TouchPads } from './touch-pads';
 import { loadTourScreens } from './tour-now';
 import type { Prize } from './tour-end';
 import type { TourScreens } from './tour-screens';
@@ -23,13 +27,12 @@ import { DriverWipe } from './wipe';
 import './ui.css';
 import './tour.css';
 import './story.css';
+import './comfort.css';
 
-/** The sound switch, as the pause screen needs it, and what the screens of the tour set off. */
+/** What the screens set off. */
 export interface SoundControl {
-  readonly muted: boolean;
   /** False until the browser lets the page make noise, which takes a key or a click. */
   readonly unlocked: boolean;
-  setMuted(muted: boolean): void;
   cue(name: StingerName): void;
   /** The song at full strength, for the credits. */
   setCredits(on: boolean): void;
@@ -45,7 +48,11 @@ export class GameUi {
   private tour: TourScreens | null = null;
   private results: ResultsScreen;
   private hud: Hud;
-  private pause: PauseScreen;
+  private pauseMenu: PauseScreen;
+  /** These three have a file each, and are null until it has arrived. */
+  private settings: OptionsScreen | null = null;
+  private narrator: Narrator | null = null;
+  private pads: TouchPads | null = null;
   private ui: HTMLElement;
   private driver: DriverDef | null = null;
 
@@ -55,6 +62,7 @@ export class GameUi {
     private game: Game,
     private sound: SoundControl,
     private options: Options,
+    input: Input,
   ) {
     const ui = (this.ui = el('rr-ui', root));
     const start = () => game.start();
@@ -62,7 +70,7 @@ export class GameUi {
     const quit = () => game.quit();
     this.hud = new Hud(bus, ui, game, this.timing, options);
     const openSelect = () => game.openSelect();
-    this.title = new TitleScreen(bus, ui, game, { resume: () => game.resumeTour(), freeRace: openSelect, newTour: () => game.openSelect('tour'), video: (stage) => game.playVideo(stage) });
+    this.title = new TitleScreen(bus, ui, game, { resume: () => game.resumeTour(), freeRace: openSelect, newTour: () => game.openSelect('tour'), options: () => this.openOptions(), video: (stage) => game.playVideo(stage) });
     const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), next: () => game.confirm(), back: quit, harder: () => game.cycleDifficulty() };
     this.select = new SelectScreen(ui, game, choices, [
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
@@ -75,28 +83,64 @@ export class GameUi {
       for (const stop of waiting) stop();
       this.tour = new TourScreens(bus, ui, game, sound, options, () => this.confirm(), won);
     });
-    this.results = new ResultsScreen(bus, ui, game, this.timing, { retry, venue: () => game.openNextVenue(), drivers: openSelect, title: quit, onward: () => this.confirm() });
-    this.pause = new PauseScreen(bus, ui, game, this.timing, {
+    this.results = new ResultsScreen(bus, ui, game, this.timing, options, { retry, venue: () => game.openNextVenue(), drivers: openSelect, title: quit, onward: () => this.confirm() });
+    this.pauseMenu = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),
       restart: retry,
       quit,
-      toggleSound: () => sound.setMuted(!sound.muted),
+      toggleSound: () => options.toggle('muted'),
       skip: () => game.next(),
-      toggleFlashing: () => options.toggleFlashing(),
+      options: () => this.openOptions(),
       adjustTiming: (ms) => options.adjustTiming(ms),
     });
     new DriverWipe(bus, ui, game);
+    this.applyOptions();
+    bus.on('optionsChanged', () => this.applyOptions());
+    bus.on('phase', () => this.settings?.close());
+
+    void insist('options', () => import('./options-screen')).then(({ OptionsScreen }) => (this.settings = new OptionsScreen(bus, ui, options, { input, sound, forgetRecords: () => game.forgetRecords() })));
+    void insist('narrator', () => import('./narrator')).then(({ Narrator }) => (this.narrator = new Narrator(bus, ui, game)));
+    void insist('touch controls', () => import('./touch-pads')).then(({ TouchPads }) => (this.pads = new TouchPads(ui, options, input, game, () => this.pause())));
+  }
+
+  /** What CSS goes by. */
+  private applyOptions(): void {
+    const { options, root } = this;
+    Object.assign(root.dataset, {
+      flashing: options.reducedFlashing ? 'reduced' : 'full',
+      motion: options.reducedMotion ? 'reduced' : 'full',
+      contrast: options.highContrast ? 'high' : 'usual',
+      cues: options.colourSafe ? 'shapes' : 'colours',
+      captions: options.captionSize,
+    });
+    root.style.setProperty('--caption-ground', String(options.captionBackground));
+    showBindings(root, options.bindings);
+  }
+
+  /** Over the title or the pause screen, once it is here; the second time it closes again. */
+  openOptions(): void {
+    if (this.over) return this.over.close();
+    const { phase } = this.game;
+    if ((phase !== 'title' && phase !== 'paused') || this.title.covered) return;
+    this.settings?.open();
+  }
+
+  /** The options, if they are up: then everything that is pressed is for them. */
+  private get over(): OptionsScreen | null {
+    return this.settings?.isOpen ? this.settings : null;
   }
 
   /** Whether something has the whole screen, and the MCs keep off it. */
   get full(): boolean {
-    return this.telling || this.title.covered;
+    return this.telling || this.title.covered || this.over !== null;
   }
 
   /** Confirm was pressed. The title has a menu, and some screens of the tour have more to show before they let go; everywhere else there is one way on. */
   confirm(): void {
-    const { game } = this;
+    const { game, over } = this;
+    if (over) return over.confirm();
     if (game.phase === 'title') return this.title.confirm();
+    if (game.phase === 'paused') return this.pauseMenu.confirm();
     if (game.phase === 'results' && game.mode === 'tour' && (!game.settled || this.results.showStandings())) return;
     // Not before there is a hub to be seen.
     if (game.phase === 'tour' && (!this.tour || this.tour.confirm())) return;
@@ -109,46 +153,63 @@ export class GameUi {
 
   /** Back was pressed. */
   back(): void {
+    if (this.over) return this.over.close();
     if (this.game.phase !== 'title' || !this.title.back()) this.game.back();
+  }
+
+  /** Pause was pressed. It also closes what is over the pause screen. */
+  pause(): void {
+    if (this.over) this.over.close();
+    else this.game.togglePause();
   }
 
   /** Next was pressed. */
   next(): void {
+    if (this.over) return this.over.turn();
     if (this.telling) return this.tour?.skipStory();
-    if (this.game.phase === 'tour' && this.game.tour?.next) this.options.cycleStory();
+    if (this.game.phase === 'tour' && this.game.tour?.next) this.options.cycle('story');
     this.game.cycleDifficulty();
     this.game.next();
   }
 
   /** Retry was pressed. In the tour hub that is to give up, which takes two goes. */
   retry(): void {
-    if (this.telling) return;
+    if (this.telling || this.over) return;
     if (this.game.phase === 'tour') this.tour?.abandon();
     else this.game.retry();
   }
 
   /** Left (-1) or right (1) was pressed: along the menu, the line-up or the venues. Other screens have nothing to move along. */
   moveAcross(step: -1 | 1): void {
-    const { game } = this;
-    if (game.phase === 'title') this.title.move(step);
+    const { game, over } = this;
+    if (over) return over.move(step, 0);
+    if (game.phase === 'title') this.moveMenu(this.title, step);
     if (game.phase === 'select') game.selectDriver(neighbour(game.roster.filter((d) => game.isDriverUnlocked(d.id)), game.driver.id, step));
     if (game.phase === 'venue') game.selectVenue(...nextVenue(game.venues, game, step));
     if (game.settled && game.mode === 'tour') this.results.flip();
-    if (game.phase === 'paused' && game.bonus) this.options.adjustTiming(step * TIMING_STEP);
+    if (game.phase !== 'paused') return;
+    if (game.bonus) this.options.adjustTiming(step * TIMING_STEP);
+    else this.moveMenu(this.pauseMenu, step);
   }
 
-  /** The key of the options was pressed: the gearbox on the select screen, tricks on the venue screen, flashing on the pause screen. */
+  private moveMenu(menu: { move(step: number): void; readonly picked: string }, step: number): void {
+    menu.move(step);
+    this.narrator?.say(menu.picked);
+  }
+
+  /** The key of the switch there is on some screens was pressed: the gearbox on the select screen, tricks on the venue screen. */
   toggleOption(): void {
     const { game } = this;
     game.toggleTransmission();
     game.toggleTricks();
-    if (game.phase === 'paused') this.options.toggleFlashing();
   }
 
   /** Up (-1) or down (1) was pressed: along the menu, or through the driver's liveries or the variants of the venue. */
   moveDown(step: -1 | 1): void {
-    const { game } = this;
-    if (game.phase === 'title') this.title.move(step);
+    const { game, over } = this;
+    if (over) return over.move(0, step);
+    if (game.phase === 'title') this.moveMenu(this.title, step);
+    if (game.phase === 'paused') this.moveMenu(this.pauseMenu, step);
     if (game.phase === 'select') game.selectLivery(nextLivery(game.driver.liveries, game.livery, step));
     if (game.phase === 'venue') game.selectVenue(game.venue.id, nextVariant(game.venue, game.variant, step));
     if (game.phase === 'tour') this.tour?.scroll(step);
@@ -170,8 +231,10 @@ export class GameUi {
     }
     // Only these: behind the results the rivals drive on, but `elapsed` has stopped.
     if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
-    this.pause.update(this.game, this.sound.muted, this.options);
-    dataset.flashing = this.options.reducedFlashing ? 'reduced' : 'full';
+    const over = this.over ? 'options' : '';
+    if (dataset.over !== over) dataset.over = over;
+    this.pads?.update(device);
+    this.pauseMenu.update(this.game, this.options);
     this.title.update(this.game);
     this.select.update(this.game);
     this.venue.update(this.game);

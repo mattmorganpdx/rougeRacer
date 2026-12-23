@@ -1,13 +1,15 @@
 // Plays the built game in headless Chrome, start to finish and, but for the whole tour, in real time (about forty minutes):
 //   title -> select -> venue -> race as Glim -> results -> retry, abandoned -> title -> select -> venue, in reverse -> race as Rev
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
+// then the options: every page, what is remembered of them, and a key and a pad button given something else to do and driven with,
+// then a race by touch from the title to the results, on a phone held sideways, and the start of one with real fingers on a phone held upright,
 // then the first stop of a tour, what is said before it, tricks and all, saved and gone on with after a reload, the second out of time,
 // an encore, and giving up,
 // then the Music Video after the fourth stop, paused half way, its reward on the tour, and once more from the title,
 // then a whole tour, all twelve races and both Music Videos, at several times the speed, with one race left in the middle,
 // then the end of another tour, by way of the credits, the drivers that finishing a tour unlocks, ten times round the tour on the venue
 // screen, looking for leaks, a venue that is slow to arrive, and a race at each of the other venues, going from one to the next.
-// `pnpm e2e [shotDir] [--venue id] [--variant v]`, or `--tour` for the whole tour and nothing else; by default at Neon Boardwalk, standard; the second race is always in reverse.
+// `pnpm e2e [shotDir] [--venue id] [--variant v]`, or `--tour` for the whole tour and nothing else, or `--comfort` for the options and the race by touch; by default at Neon Boardwalk, standard; the second race is always in reverse.
 // With --venue it leaves out the leaks and what follows them (about sixteen minutes). The driving is recorded by the bots, faster than real time, and
 // replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
 // Fails on any page error or surprise.
@@ -19,7 +21,8 @@ import { savedTour } from './saved-tour.mjs';
 import { venueArgs } from './venue-args.mjs';
 
 const { args, venue: only, variant, trackFrom } = venueArgs();
-const tourOnly = args.includes('--tour') && args.splice(args.indexOf('--tour'), 1).length > 0;
+const flag = (name) => args.includes(name) && args.splice(args.indexOf(name), 1).length > 0;
+const [tourOnly, comfortOnly] = [flag('--tour'), flag('--comfort')];
 const shotDir = args[0] ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
@@ -41,7 +44,7 @@ const track = trackFrom(tracks);
 const venue = tracks.venues.find((v) => v.name === track.def.name);
 const REVERSE = tracks.venueTrack(venue.id, 'reverse');
 /** Where the rest of the tour is raced, in its order: every variant comes up somewhere. */
-const TOUR = only || tourOnly ? [] : tracks.venues.slice(1).map(({ id }, i) => ({ id, variant: ['standard', 'night', 'extended'][i % 3] }));
+const TOUR = only || tourOnly || comfortOnly ? [] : tracks.venues.slice(1).map(({ id }, i) => ({ id, variant: ['standard', 'night', 'extended'][i % 3] }));
 const [GLIM, REV] = ['glim', 'rev'].map((id) => ROSTER.find((d) => d.id === id));
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
@@ -71,8 +74,9 @@ const problems = [];
 /** Software rendering grumbles. */
 const EXPECTED = /GPU stall|GL Driver/;
 
-async function openGame({ soundNeedsKey = false } = {}) {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+/** `phone` is the size of one, which has fingers for a mouse. */
+async function openGame({ soundNeedsKey = false, phone = null } = {}) {
+  const page = await browser.newPage(phone ? { viewport: phone, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => problems.push(`page error: ${e}`));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !EXPECTED.test(m.text()) && problems.push(`console: ${m.text()}`));
 
@@ -80,6 +84,13 @@ async function openGame({ soundNeedsKey = false } = {}) {
     // In the order of `KEYS` in src/dev/bot-keys.ts.
     const CODES = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyE', 'KeyQ', 'KeyF'];
     const BUTTONS = [14, 15, 7, 6, 1, 5, 4, 3];
+    const ZONES = ['left', 'right', 'throttle', 'brake', 'showtime', 'shiftUp', 'shiftDown', 'trick'];
+    /** A finger for each, on the middle of what it presses. */
+    const finger = (i, on) => {
+      const zone = document.querySelector(`[data-zone=${ZONES[i]}]`);
+      const { x, y, width, height } = zone.getBoundingClientRect();
+      zone.dispatchEvent(new PointerEvent(on ? 'pointerdown' : 'pointerup', { pointerId: 100 + i, pointerType: 'touch', clientX: x + width / 2, clientY: y + height / 2, bubbles: true, cancelable: true }));
+    };
     const phase = () => document.getElementById('ui')?.dataset.phase;
     const e2e = (window.__e2e = {
       /** Keys to hold on each step of the race, and how. */
@@ -145,13 +156,15 @@ async function openGame({ soundNeedsKey = false } = {}) {
         return [{ mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
       }
       const keyboard = e2e.drive.device === 'keyboard';
+      const touch = e2e.drive.device === 'touch';
       for (let i = 0; i < CODES.length; i++) {
         const on = (bits >> i) & 1;
         if (keyboard && on !== ((held >> i) & 1)) window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: CODES[i] }));
-        if (!keyboard && on) buttons[BUTTONS[i]] = { value: 1, pressed: true };
+        if (touch && on !== ((held >> i) & 1)) finger(i, on);
+        if (!keyboard && !touch && on) buttons[BUTTONS[i]] = { value: 1, pressed: true };
       }
       held = bits;
-      return keyboard ? [] : [{ mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
+      return keyboard || touch ? [] : [{ mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
     };
 
     // The game goes by the time it is given with each frame, and makes up for a quarter of a second at most.
@@ -538,6 +551,295 @@ async function freeRace() {
   expect('variant remembered', (await text('.rr-variant.rr-picked .rr-variant-name'))[0], variant.toUpperCase());
 }
 
+const saved = () => page.evaluate(() => JSON.parse(localStorage['rouge-racer:options'] ?? '{}'));
+/** The options that are up, as they read: LABEL VALUE. */
+const settings = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.rr-set')].filter((n) => n.getClientRects().length).map((n) => [n.querySelector('.rr-set-label').textContent, n.querySelector('.rr-set-value').textContent])));
+const highlighted = () => page.evaluate(() => document.activeElement?.querySelector?.('.rr-set-label')?.textContent ?? document.activeElement?.textContent);
+
+/** The options from the title, by keys and by pad, what they do at once and what is left of them after a reload; then a key and a button moved. */
+async function comfort() {
+  console.log('\nThe options');
+  await page.close();
+  page = await openGame();
+  await reach('title');
+  const root = () => page.evaluate(() => ({ ...document.getElementById('ui').dataset }));
+  const press = async (...keys) => {
+    for (const key of keys) {
+      await page.keyboard.press(key);
+      await rest(0.1);
+    }
+  };
+  await until(() => document.querySelector('.rr-settings'), null, 20);
+  await press('ArrowLeft', 'Enter');
+  expect('the options are up', await page.isVisible('.rr-settings'), true);
+  expect('highlighted', await highlighted(), 'MUTE');
+  await press('ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft');
+  expect('music', (await settings()).MUSIC, '7');
+  await press('KeyN');
+  expect('second page', Object.keys(await settings()).slice(0, 3).join(), 'REDUCED FLASHING,REDUCED MOTION,CAMERA');
+  await press('Enter', 'ArrowDown', 'Enter', 'ArrowDown', 'ArrowRight', 'ArrowRight');
+  expect('at once', await root(), (r) => r.flashing === 'reduced' && r.motion === 'reduced');
+  expect('camera', (await settings()).CAMERA, 'FAR');
+  await shot('60-options-picture');
+  await press('ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowRight');
+  expect('along the pages', Object.keys(await settings())[0], 'CAPTIONS');
+  await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'Space', 'ArrowDown', 'Space', 'ArrowDown', 'ArrowRight');
+  expect('third page', JSON.stringify(await settings()), JSON.stringify({ CAPTIONS: 'NORMAL', 'BEHIND THEM': '9', 'HIGH CONTRAST': 'ON', 'SHAPES FOR COLOURS': 'ON', SPEED: 'MPH' }));
+  await shot('60-options-reading');
+  await press('Backspace');
+  expect('closed', [await page.isVisible('.rr-settings'), await phase()].join(), 'false,title');
+  await page.reload();
+  await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+  expect('remembered', await root(), (r) => r.flashing === 'reduced' && r.motion === 'reduced' && r.contrast === 'high' && r.cues === 'shapes');
+  expect('saved', (({ musicVolume, units, camera, version }) => ({ musicVolume, units, camera, version }))(await saved()), (o) => JSON.stringify(o) === '{"musicVolume":0.7,"units":"mph","camera":"far","version":2}');
+
+  const cdp = await page.context().newCDPSession(page);
+  const { errors, data } = await cdp.send('Page.getAppManifest');
+  expect('web manifest', [errors.length, JSON.parse(data).name].join(), '0,Rouge Racer');
+  // Pages opened by Playwright are private windows, which install nothing.
+  expect('what keeps it from being installed', (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map((e) => e.errorId).join(), 'in-incognito');
+  const pictures = await page.evaluate(async (icons) => Promise.all(icons.map(async ({ src, sizes }) => {
+    const picture = await createImageBitmap(await (await fetch(src)).blob());
+    return `${picture.width}x${picture.height}` === sizes;
+  })), JSON.parse(data).icons);
+  expect('icons of the size they say', pictures.join(), 'true,true,true');
+
+  console.log('\nTab, and the options by pad');
+  await until(() => document.querySelector('.rr-settings'), null, 20);
+  await press('Tab', 'Tab', 'Tab');
+  expect('Tab goes along the menu', await page.evaluate(() => `${document.activeElement.textContent} ${document.activeElement.classList.contains('rr-picked')}`), 'OPTIONS true');
+  await press('Enter');
+  expect('Enter opens it once', await page.isVisible('.rr-settings'), true);
+  await press('Escape');
+  await drive([], 'pad');
+  await tap(0);
+  await rest(0.2);
+  await tap(2);
+  await tap(2);
+  await tap(2);
+  expect('pages by pad', Object.keys(await settings())[0], 'STEERING HELP');
+  await tap(13);
+  await tap(0);
+  expect('auto gas by pad', (await settings())['AUTO GAS'], 'ON');
+  await tap(8);
+  expect('closed by pad', await page.isVisible('.rr-settings'), false);
+
+  console.log('\nOther keys');
+  await drive([], 'keyboard');
+  await press('KeyO', 'ArrowUp');
+  while ((await highlighted()) !== 'CONTROLS') await press('ArrowRight');
+  const slot = (name, i = 0) => page.locator('.rr-remap-row', { has: page.locator(`.rr-remap-name:text-is("${name}")`) }).locator('.rr-remap-slot').nth(i);
+  const said = async () => (await text('.rr-settings-help'))[0];
+  await slot('GAS').click();
+  await page.keyboard.press('KeyI');
+  expect('gas', await slot('GAS').textContent(), 'I');
+  await slot('SHOWTIME').click();
+  await page.keyboard.press('KeyF');
+  expect('a key that was taken changes places', [await slot('SHOWTIME').textContent(), await slot('TRICK').textContent()].join(), 'F,SPACE');
+  expect('and says so', await said(), 'F was on TRICK, which has moved.');
+  await slot('BACK', 1).click();
+  await page.keyboard.press('KeyN');
+  expect('the last key of anything stays', [await slot('BACK', 1).textContent(), await said()].join(), '+,N is all that NEXT has. Give that another one first.');
+  await slot('MUTE').click();
+  await page.keyboard.press('Escape');
+  expect('left as it was', [await slot('MUTE').textContent(), await page.isVisible('.rr-settings')].join(), 'M,true');
+  await shot('61-remap');
+  await page.locator('.rr-remap-head button').first().click();
+  await drive([], 'pad');
+  await slot('PAUSE').click();
+  await rest(0.2);
+  await tap(4);
+  await drive([], 'keyboard');
+  expect('a pad button', [await slot('PAUSE').textContent(), await slot('GEAR DOWN').textContent()].join(), 'LB,START');
+  await press('Backspace');
+  expect('the controls on the title', await page.evaluate(() => [...document.querySelectorAll('.rr-controls .rr-for-keyboard')].map((n) => n.textContent).join(' ')), '← → I ↓ F ESC');
+
+  console.log('\nA race with them');
+  await press('ArrowRight', 'Enter');
+  await reach('select');
+  await press('Enter');
+  await reach('venue');
+  await rest(0.5);
+  await press('Enter');
+  await reach('racing');
+  const speed = async () => Number((await text('.rr-speed-value'))[0]);
+  // The gas looked after itself until here.
+  await page.evaluate(() => (window.__e2e.drive.device = 'pad'));
+  await rest(1);
+  expect('auto gas', await speed(), (v) => v > 5);
+  expect('in miles', (await text('.rr-speed .rr-label'))[0], 'MPH');
+  await tap(4);
+  await reach('paused');
+  await page.evaluate(() => (window.__e2e.drive.device = 'keyboard'));
+  await rest(0.4);
+  await shot('62-paused');
+  await press('KeyO');
+  expect('the options over a race', [await page.isVisible('.rr-settings'), await phase()].join(), 'true,paused');
+  await press('KeyN', 'KeyN', 'KeyN', 'ArrowDown', 'ArrowDown');
+  while ((await settings())['AUTO GAS'] === 'ON') await page.locator('.rr-set', { hasText: 'AUTO GAS' }).click();
+  await press('Escape');
+  await rest(0.2);
+  expect('back to the pause screen', [await page.isVisible('.rr-settings'), await phase()].join(), 'false,paused');
+  await press('Enter');
+  await reach('racing');
+  const before = await speed();
+  await page.keyboard.down('KeyI');
+  await rest(1.2);
+  await page.keyboard.up('KeyI');
+  expect('gas on its new key', [before, await speed()], ([a, b]) => b > a + 5);
+  const view = async () => (await saved()).camera;
+  await press('KeyC');
+  expect('the next camera', await view(), 'standard');
+  await shot('62-race');
+  await press('Escape');
+  await reach('paused');
+  await rest(0.5);
+  await press('KeyO', 'KeyN', 'ArrowUp');
+  while ((await highlighted()) !== 'CONTROLS') await press('ArrowRight');
+  await page.locator('.rr-remap-head button', { hasText: 'RESET ALL' }).click();
+  expect('all as it was', [await slot('GAS').textContent(), (await saved()).bindings].join(), 'RT,');
+  await press('Backspace', 'Backspace');
+  await reach('title');
+}
+
+/** On a phone: from the title to the results and back, steering with the pads on the screen, step for step as the bot did with keys. */
+async function byTouch() {
+  console.log('\nBy touch, held sideways');
+  await page.close();
+  page = await openGame({ phone: { width: 740, height: 360 } });
+  await reach('title');
+  await until(() => document.querySelector('.rr-touch') && document.querySelector('.rr-settings'), null, 20);
+  await drive([], 'touch');
+  const root = (name) => page.evaluate((n) => document.getElementById('ui').dataset[n], name);
+  const touch = async (selector, hasText) => {
+    await page.locator(`${selector}:visible`, hasText ? { hasText } : {}).first().tap();
+    await rest(0.15);
+  };
+  expect('a phone needs no keys on its prompts', [await root('device'), (await text('.rr-key')).length].join(), 'touch,0');
+  await shot('70-touch-title');
+  await touch('.rr-menu-item', 'OPTIONS');
+  await touch('.rr-settings-tab', 'READING');
+  await touch('.rr-set', 'SHAPES FOR COLOURS');
+  expect('an option by finger', (await settings())['SHAPES FOR COLOURS'], 'ON');
+  await touch('.rr-set', 'SHAPES FOR COLOURS');
+  await shot('70-touch-options');
+  await touch('.rr-settings .rr-prompt', 'DONE');
+  await touch('.rr-menu-item', 'FREE RACE');
+  await reach('select');
+  await touch('.rr-cast-card', 'AZURE');
+  expect('a driver by finger', await picked(), 'AZURE');
+  await touch('.rr-cast-card', 'GLIM');
+  await touch('.rr-option', 'GEARS');
+  expect('the gearbox by finger', await transmission(), 'MANUAL');
+  await touch('.rr-option', 'GEARS');
+  await shot('71-touch-select');
+  await touch('.rr-prompt', 'CHOOSE VENUE');
+  await reach('venue');
+  await touch('.rr-stop', 'LASER PEAK');
+  expect('a venue by finger', await stopName(), 'LASER PEAK');
+  await touch('.rr-stop', venue.name.toUpperCase());
+  await touch('.rr-variant', variant.toUpperCase());
+  await rest(1);
+  await shot('71-touch-venue');
+  await drive(clean.keys, 'touch');
+  await touch('.rr-prompt', 'RACE!');
+  await reach('countdown');
+  await page.waitForTimeout(1500);
+  await shot('72-touch-countdown');
+  await reach('racing');
+  await atStep(Math.round((clean.events.find((e) => e.type === 'driftStart')?.t ?? 0) * 60) + 40);
+  await shot('73-touch-drift');
+  await atStep(Math.round((clean.events.find((e) => e.type === 'showtimeStart')?.t ?? 0) * 60) + 40);
+  await shot('73-touch-showtime');
+  await reach('results', RACE_TIMEOUT);
+  expect('the controls go with the race', await page.isVisible('.rr-touch'), false);
+  await rest(1.5);
+  await shot('74-touch-results');
+  await checkResults('race by touch', clean, GLIM, track.def, variant);
+  await touch('.rr-results .rr-prompt', 'TITLE');
+  await reach('title');
+
+  console.log('\nWith two real fingers, held upright');
+  await page.close();
+  page = await openGame({ phone: { width: 360, height: 740 } });
+  await reach('title');
+  await until(() => document.querySelector('.rr-touch') && document.querySelector('.rr-settings'), null, 20);
+  await drive([], 'touch');
+  await shot('75-upright-title');
+  await touch('.rr-menu-item', 'FREE RACE');
+  await reach('select');
+  await touch('.rr-option', 'GEARS');
+  await rest(1);
+  await shot('75-upright-select');
+  await touch('.rr-prompt', 'CHOOSE VENUE');
+  await reach('venue');
+  await rest(1);
+  await shot('75-upright-venue');
+  await touch('.rr-prompt', 'RACE!');
+  await reach('countdown');
+  await page.waitForTimeout(1500);
+  await shot('76-upright-countdown');
+  await reach('racing');
+  const cdp = await page.context().newCDPSession(page);
+  const middle = (zone) => page.evaluate((z) => {
+    const { x, y, width, height } = document.querySelector(z).getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  }, zone.startsWith('.') ? zone : `[data-zone=${zone}]`);
+  /** Those that come down, move or are lifted. */
+  const fingers = async (type, ...points) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    await rest(0.1);
+  };
+  const lit = () => page.evaluate(() => [...document.querySelectorAll('.rr-touch .rr-on')].map((n) => n.dataset.zone).sort().join());
+  const speed = async () => Number((await text('.rr-speed-value'))[0]);
+  const [gas, left, right, up, stop] = await Promise.all(['throttle', 'left', 'right', 'shiftUp', '.rr-touch-pause'].map(middle));
+  await fingers('touchStart', { ...gas, id: 1 });
+  await fingers('touchStart', { ...gas, id: 1 }, { ...right, id: 2 });
+  expect('two fingers down', await lit(), 'right,throttle');
+  await fingers('touchMove', { ...gas, id: 1 }, { ...left, id: 2 });
+  expect('the one that steers has slid across', await lit(), 'left,throttle');
+  await fingers('touchMove', { ...gas, id: 1 }, { x: gas.x - 6, y: gas.y - 4, id: 2 });
+  expect('and on to the gas, which is not for it', await lit(), 'throttle');
+  await fingers('touchMove', { ...gas, id: 1 }, { ...right, id: 2 });
+  await rest(0.5);
+  await shot('77-upright-driving');
+  await fingers('touchEnd', { ...right, id: 2 });
+  expect('one lifted', await lit(), 'throttle');
+  await rest(1);
+  expect('and off it goes', await speed(), (v) => v > 20);
+  const geared = await gear();
+  await fingers('touchStart', { ...gas, id: 1 }, { ...up, id: 3 });
+  await fingers('touchEnd', { ...up, id: 3 });
+  expect('a gear up with the gas down', [geared, await gear()].join(), '1,2');
+  await fingers('touchStart', { ...gas, id: 1 }, { ...stop, id: 4 });
+  await reach('paused');
+  await fingers('touchEnd', { ...gas, id: 1 }, { ...stop, id: 4 });
+  await rest(0.4);
+  await shot('78-upright-paused');
+  expect('nothing has moved, been picked or grown', await page.evaluate(() => [scrollX, scrollY, getSelection().toString(), visualViewport.scale].join()), '0,0,,1');
+  await touch('.rr-pause .rr-prompt', 'OPTIONS');
+  await touch('.rr-settings-tab', 'DRIVING');
+  await page.locator('.rr-set', { hasText: 'TOUCH' }).locator('.rr-set-arrow').last().tap();
+  await rest(0.2);
+  expect('the other layout', (await settings()).TOUCH, 'DRAG');
+  await touch('.rr-settings .rr-prompt', 'DONE');
+  await touch('.rr-pause .rr-prompt', 'RESUME');
+  await reach('racing');
+  await rest(1.5);
+  expect('the gas looks after itself', await speed(), (v) => v > 25);
+  await fingers('touchStart', { x: 90, y: 500, id: 1 });
+  await fingers('touchMove', { x: 150, y: 480, id: 1 });
+  await shot('79-upright-drag');
+  await page.keyboard.press('ShiftLeft');
+  await rest(0.2);
+  expect('gone at the touch of a key', [await root('device'), await page.isVisible('.rr-touch')].join(), 'keyboard,false');
+  await page.keyboard.press('Escape');
+  await reach('paused');
+  await rest(0.5);
+  await page.keyboard.press('Backspace');
+  await reach('title');
+}
+
 /** One stop driven to the flag, one out of time, an encore, and giving up, with the page closed in between. */
 async function goOnTour() {
   console.log('\nThe first stop of a tour');
@@ -558,7 +860,7 @@ async function goOnTour() {
     }
     expect('the hub once it is told', [await telling(), await page.isVisible('.rr-hub')].join(), 'false,true');
   };
-  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR');
+  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, OPTIONS');
   await page.keyboard.press('ArrowRight');
   await KEYS.confirm();
   await reach('select');
@@ -623,7 +925,7 @@ async function goOnTour() {
   console.log('\nThe tour on the next visit');
   await page.reload();
   await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
-  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR');
+  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, OPTIONS');
   await shot('34-title-tour');
   await KEYS.confirm();
   await reach('tour');
@@ -657,7 +959,7 @@ async function goOnTour() {
   await page.keyboard.press('KeyR');
   await reach('title');
   await rest(0.3);
-  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR');
+  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, OPTIONS');
 
   console.log('\nThe end of a tour');
   await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(12)));
@@ -683,7 +985,9 @@ async function goOnTour() {
   await KEYS.confirm();
   await reach('title');
   await rest(0.3);
-  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, TOUR HISTORY');
+  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, TOUR HISTORY, OPTIONS');
+  await page.keyboard.press('ArrowLeft');
+  await rest(0.2);
   await page.keyboard.press('ArrowLeft');
   await KEYS.confirm();
   await rest(0.3);
@@ -709,7 +1013,7 @@ async function musicVideo() {
   const atBeat = (n) => until((n) => Number(document.querySelector('.rr-video').dataset.beat) >= n || document.querySelector('.rr-video').dataset.state === 'over', n, 120);
   const graded = () => until(() => document.querySelector('.rr-video').dataset.state === 'over', null, 240);
   const saved = () => page.evaluate(() => JSON.parse(localStorage['rouge-racer:career']).current);
-  expect('title menu before it has been seen', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR');
+  expect('title menu before it has been seen', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, OPTIONS');
   await page.evaluate((chart) => (window.__e2e.chart = chart), videoChart);
   const { encores } = await saved();
   await KEYS.confirm();
@@ -728,7 +1032,7 @@ async function musicVideo() {
   const at = await beat();
   await page.waitForTimeout(1500);
   expect('the beat while it is paused', await beat(), at);
-  expect('what can be done about it', (await text('.rr-pause .rr-prompt-label')).join(', '), (s) => /^RESUME, RESTART · NO ENCORE, QUIT, SOUND: ON, SKIP, FLASHING: (FULL|REDUCED), TIMING: 0 MS$/.test(s));
+  expect('what can be done about it', (await text('.rr-pause .rr-prompt-label')).join(', '), (s) => /^RESUME, RESTART · NO ENCORE, QUIT, SOUND: ON, SKIP, OPTIONS, TIMING: 0 MS$/.test(s));
   await shot('42-video-paused');
   await page.keyboard.press('Escape');
   await reach('bonus');
@@ -757,7 +1061,9 @@ async function musicVideo() {
   expect('its grade on the map', (await text('.rr-leg-star'))[0], grade);
   await page.keyboard.press('Backspace');
   await reach('title');
-  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, VIDEOS');
+  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, VIDEOS, OPTIONS');
+  await page.keyboard.press('ArrowLeft');
+  await rest(0.2);
   await page.keyboard.press('ArrowLeft');
   await rest(0.2);
   await KEYS.confirm();
@@ -1037,9 +1343,14 @@ async function restOfTour() {
   for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
 }
 if (tourOnly) await wholeTour();
-else {
+else if (comfortOnly) {
+  await comfort();
+  await byTouch();
+} else {
   await freeRace();
   if (!only) await leaks();
+  await comfort();
+  await byTouch();
   await goOnTour();
   await musicVideo();
   await meetTheZingers();

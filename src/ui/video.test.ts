@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { timingLabel } from './pause';
+import { timingText } from './pause';
 import { titleMenu, videoMenu } from './title';
 import { rewardText } from './video';
 
 describe('the Music Videos on the title', () => {
-  it('are last on the menu once one has been seen', () => {
+  it('are on the menu once one has been seen', () => {
     expect(titleMenu(true).map((m) => m.action)).not.toContain('videos');
-    expect(titleMenu(true, true).map((m) => m.action)).toEqual(['resume', 'freeRace', 'newTour', 'videos']);
+    expect(titleMenu(true, true).map((m) => m.action)).toEqual(['resume', 'freeRace', 'newTour', 'videos', 'options']);
   });
 
   it('are listed in the order of the tour, with the best grade of each', () => {
@@ -23,5 +23,5 @@ it('says what a grade is worth on tour, if anything', () => {
 });
 
 it('labels the timing either side of nothing', () => {
-  expect([20, 0, -10].map(timingLabel)).toEqual(['TIMING: +20 MS', 'TIMING: 0 MS', 'TIMING: −10 MS']);
+  expect([20, 0, -10].map(timingText)).toEqual(['+20 MS', '0 MS', '−10 MS']);
 });

@@ -1,0 +1,133 @@
+/*
+ * What the player has asked for, over everything else: `data-` attributes on the root, set by `GameUi` from `Options`. Then what it takes
+ * to be played with fingers. The options screen itself and the controls for driving are in options.css and touch.css.
+ */
+
+.rr-caps { display: contents; }
+[data-device='touch'] .rr-caps { display: none; }
+
+.rr-ui :focus { outline: none; }
+.rr-ui :focus-visible { outline: 0.18em solid #fff; outline-offset: 0.14em; box-shadow: 0 0 0 0.14em var(--ink), 0 0 0 0.5em var(--ink); z-index: 3; }
+.rr-pause .rr-prompt.rr-picked { color: var(--ink); background: var(--yellow); text-shadow: none; }
+
+/* No motion. What flashes up is information, so it still appears; it just does not move. */
+[data-motion='reduced'] .rr-ui *, [data-motion='reduced'] .rr-ui *::before, [data-motion='reduced'] .rr-ui *::after { animation: none !important; transition: none !important; }
+[data-motion='reduced'] .rr-ui .rr-flash { animation: rr-hold 2.2s both !important; }
+/* The driver's card comes up and goes again instead of being swept away. */
+[data-motion='reduced'] .rr-ui .rr-wipe.rr-go { animation: rr-wipe-fade 1.05s both !important; }
+@keyframes rr-wipe-fade { 0% { visibility: visible; opacity: 0; } 18%, 70% { visibility: visible; opacity: 1; } 99% { visibility: visible; } 100% { visibility: hidden; opacity: 0; } }
+
+/* No flashing: whatever goes on and off stays on. */
+[data-flashing='reduced'] :is(.rr-start, .rr-plate, .rr-spark, .rr-low .rr-clock-face, .rr-prompt-main .rr-prompt, .rr-gear .rr-key, .rr-gadget-key, .rr-glam-key, .rr-glam .rr-glam-tube, .rr-place, .rr-star-face *),
+[data-flashing='reduced'] .rr-live::before { animation: none; }
+[data-flashing='reduced'] .rr-low .rr-clock-face { background: #e3122f; }
+[data-flashing='reduced'] .rr-pop { animation-name: rr-fade-in; }
+
+/* On solid black. */
+[data-contrast='high'] .rr-ui { --cyan: #8ff2ff; --shade: #000; --ink: #000; }
+[data-contrast='high'] :is(.rr-hud, .rr-video, .rr-preview, .rr-pause, .rr-results) .rr-plate { background: #000; border-color: #fff; animation: none; }
+[data-contrast='high'] :is(.rr-hud, .rr-video, .rr-preview) .rr-label { color: #fff; }
+[data-contrast='high'] .rr-tower-row:not(.rr-me) { background: #000; }
+[data-contrast='high'] .rr-clock-face { background: #000; }
+[data-contrast='high'] .rr-clock { filter: drop-shadow(0 0 0.12em #fff) drop-shadow(0 0 0.06em #fff); }
+[data-contrast='high'] .rr-low .rr-clock-face { background: var(--yellow); color: #000; animation: none; }
+[data-contrast='high'] .rr-low :is(.rr-clock-whole, .rr-clock-tenth) { text-shadow: none; }
+[data-contrast='high'] .rr-glam-tube { background: #000; }
+[data-contrast='high'] .rr-glam-fill { background: #fff; }
+[data-contrast='high'] .rr-glam:is([data-mode='ready'], [data-mode='showtime']) .rr-glam-fill { background: var(--yellow); }
+[data-contrast='high'] .rr-map-edge { stroke: #000; stroke-width: 10; }
+[data-contrast='high'] .rr-map-road { stroke: #fff; }
+[data-contrast='high'] .rr-dot:not(.rr-dot-me) { stroke: #000; }
+[data-contrast='high'] .rr-banner > *, [data-contrast='high'] .rr-alert-note, [data-contrast='high'] .rr-bonus { padding: 0 0.35em; background: #000; }
+[data-contrast='high'] .rr-banner-note { color: var(--yellow); }
+[data-contrast='high'] :is(.mc-panel, .rr-said-panel) { color: #fff !important; background: #000 !important; border-color: #fff !important; }
+[data-contrast='high'] .mc-synthia .mc-panel::before { display: none; }
+
+/* Never by colour alone. The map has a shape for every band, and the running order the same ones. */
+.rr-dot path { display: none; }
+[data-cues='shapes'] .rr-dot path { display: inline; }
+[data-cues='shapes'] .rr-dot circle { display: none; }
+[data-cues='shapes'] .rr-dot-me circle { display: inline; fill: #1a0833; r: 8.5px; }
+[data-cues='shapes'] .rr-chip::before { width: 0.95em; height: 0.95em; border: 0; border-radius: 0; box-shadow: none; background: var(--ink); clip-path: polygon(50% 0, 63% 34%, 100% 37%, 71% 60%, 81% 97%, 50% 76%, 19% 97%, 29% 60%, 0 37%, 37% 34%); }
+[data-cues='shapes'] [data-band='misfires'] .rr-chip::before { clip-path: polygon(50% 5%, 100% 92%, 0 92%); }
+[data-cues='shapes'] [data-band='zingers'] .rr-chip::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+/* Low on time: stripes, and a mark on either side of the number. */
+[data-cues='shapes'] .rr-low .rr-clock-face { background: repeating-linear-gradient(-45deg, #e3122f 0 0.7em, #7d0718 0.7em 1.4em); animation: none; }
+[data-cues='shapes'] .rr-low .rr-clock-face::before, [data-cues='shapes'] .rr-low .rr-clock-face::after { content: '!'; margin: 0 0.2em; font-size: 2.2em; line-height: 1; color: var(--yellow); text-shadow: 0.07em 0.07em 0 var(--ink); }
+[data-contrast='high'][data-cues='shapes'] .rr-low .rr-clock-face { background: repeating-linear-gradient(-45deg, #000 0 0.7em, #444 0.7em 1.4em); color: #fff; }
+/* A place gained or lost. */
+[data-cues='shapes'] .rr-place::after { position: absolute; left: 100%; top: 0.1em; margin-left: 0.15em; font-size: 1.6em; }
+[data-cues='shapes'] .rr-gained::after { content: '▲'; color: #7dff9a; animation: rr-hold 2.2s both; }
+[data-cues='shapes'] .rr-lost::after { content: '▼'; color: #ff8a8a; animation: rr-hold 2.2s both; }
+[data-cues='shapes'] .rr-place { position: relative; }
+[data-motion='reduced'][data-cues='shapes'] .rr-ui .rr-place::after { animation: rr-hold 2.2s both !important; }
+[data-cues='shapes'] .rr-alert-title::before { margin-right: 0.35em; }
+[data-cues='shapes'] [data-kind='warn'] .rr-alert-title::before { content: '!'; }
+[data-cues='shapes'] [data-kind='hit'] .rr-alert-title::before { content: '✖'; }
+[data-cues='shapes'] [data-kind='dodged'] .rr-alert-title::before { content: '✔'; }
+[data-cues='shapes'] .rr-gear[data-light='up'] .rr-gear-value::before { content: '▲'; font-size: 0.6em; }
+[data-cues='shapes'] .rr-gear[data-light='down'] .rr-gear-value::before { content: '▼'; font-size: 0.6em; }
+[data-cues='shapes'] .rr-gadget[data-state='ready'] .rr-gadget-name::after { content: ' !'; }
+[data-cues='shapes'] .rr-video-layer[data-on='yes']::before { content: '♪ '; }
+[data-cues='shapes'] :is(.rr-fastest .rr-label, .rr-fastest-lap > :last-child)::after { content: ' ★'; }
+[data-cues='shapes'] .rr-swatch.rr-locked { background: repeating-linear-gradient(-45deg, #1a0833 0 0.18em, transparent 0.18em 0.42em), linear-gradient(105deg, var(--body) 52%, var(--accent) 52% 78%, var(--third) 78%); }
+
+/* How big the words of the MCs are. */
+[data-captions='large'] { --caption-scale: 1.3; }
+[data-captions='huge'] { --caption-scale: 1.6; }
+/* The words count for more than the faces once there is no room for both. */
+[data-captions='huge'] .mc-face { display: none; }
+[data-captions='huge'] .mc-stage .mc-panel { border-style: solid; border-width: 3px; }
+@media (max-height: 480px), (max-width: 530px) {
+  [data-captions='large'] .mc-face { display: none; }
+  [data-captions='large'] .mc-stage .mc-panel { border-style: solid; border-width: 3px; }
+}
+
+/* The options have the screen to themselves. */
+[data-over='options'] :is(.mc-stage, .rr-title, .rr-pause, .rr-hud) { visibility: hidden; }
+
+/* Fingers. The rims of a phone are kept clear by a border that lets the background through. */
+.rr-screen, .rr-settings, .rr-history { border: 0 solid transparent; border-width: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.rr-hud, .rr-video, #ui .mc-stage { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.rr-for-fingers { display: none; }
+[data-device='touch'] .rr-for-fingers { display: block; }
+[data-device='touch'] .rr-for-hands, [data-device='touch'] .rr-controls, [data-device='touch'] .rr-venue-keys { display: none; }
+/* Everything that can be tapped is big enough to be: up to its own edges where there is room, and otherwise beyond them. */
+[data-device='touch'] .rr-start { animation: none; }
+[data-device='touch'] .rr-ui .rr-menu { flex-wrap: wrap; gap: 8px; max-width: none; font-size: 13px; }
+[data-device='touch'] .rr-menu-item { min-height: 42px; padding: 0 14px; }
+[data-device='touch'] .rr-prompt { min-height: 40px; font-size: max(1em, 12px); }
+[data-device='touch'] :is(.rr-prompt, .rr-option, .rr-swatch, .rr-stop, .rr-cast-card)::after { content: ''; position: absolute; inset: var(--reach, -4px); }
+[data-device='touch'] :is(.rr-option, .rr-stop) { position: relative; }
+@media (max-aspect-ratio: 1/1) {
+  [data-device='touch'] .rr-ui .rr-menu { flex-direction: column; align-items: stretch; width: 240px; margin: 14px auto 0; font-size: 16px; }
+  [data-device='touch'] .rr-menu-item { min-height: 46px; }
+}
+[data-device='touch'] :is(.rr-stop, .rr-variant) { min-height: 34px; }
+[data-device='touch'] .rr-options { gap: 4px; }
+[data-device='touch'] .rr-options .rr-option { min-height: 30px; }
+[data-device='touch'] .rr-swatches { flex: 1; gap: 8px; margin: 0; }
+[data-device='touch'] .rr-swatches .rr-swatch { flex: 1; height: 28px; }
+[data-device='touch'] .rr-livery .rr-label { display: none; }
+@media (max-aspect-ratio: 1/1) {
+  [data-device='touch'] :is(.rr-stop, .rr-variant) { min-height: 38px; }
+}
+/* On its side a phone has no height to spare: the numbers close up to make room for what can be tapped. */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  [data-device='touch'] .mc-card { width: clamp(220px, 28vw, 460px); }
+  [data-device='touch'] .rr-stats { padding: 0.4em 0.9em 0.5em; }
+  [data-device='touch'] .rr-stats > .rr-label { display: none; }
+  [data-device='touch'] .rr-stat { margin-top: 0.1em; }
+  [data-device='touch'] .rr-options { margin-top: 0.35em; padding-top: 0.35em; }
+  [data-device='touch'] .rr-livery-line { margin-top: 0.1em; line-height: 1; }
+  [data-device='touch'] .rr-options .rr-option { min-height: 26px; }
+  [data-device='touch'] .rr-swatches .rr-swatch { height: 26px; }
+  [data-device='touch'] .rr-cast { margin-top: 0.2em; }
+  [data-device='touch'] .rr-star { --frame: 6.6em; }
+}
+/* The prompts are up beside the title there, and taller than it. */
+@media (max-width: 800px) and (min-aspect-ratio: 1/1) {
+  [data-device='touch'] .rr-venues .rr-stops { margin-top: 24px; }
+}
+/* What is behind it is out of reach, for Tab as well. */
+.rr-title:has(.rr-history:not([hidden])) > :not(.rr-history) { visibility: hidden; }

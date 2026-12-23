@@ -201,6 +201,4 @@
   .rr-tally { flex-direction: column; }
   .rr-tally-drivers, .rr-tally-bands { width: 30em; box-sizing: border-box; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .rr-credits { overflow-y: auto; pointer-events: auto; }
-}
+[data-motion='reduced'] .rr-credits { overflow-y: auto; pointer-events: auto; touch-action: pan-y; }

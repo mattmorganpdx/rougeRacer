@@ -1,7 +1,7 @@
 import type { DriverDef } from '../race/roster';
 import type { TourDifficulty } from '../race/tour';
 import type { TourRecord } from '../race/tour-book';
-import { button, CAPS, el, keyCaps } from './dom';
+import { button, CAPS, el, keyCaps, mark } from './dom';
 import { ordinal } from './format';
 import { portrait } from './portraits';
 import { DIFFICULTIES } from './tour-table';
@@ -31,7 +31,7 @@ export class TourHistory {
   private rows: HTMLElement;
 
   constructor(parent: HTMLElement) {
-    this.root = el('rr-history', parent);
+    this.root = mark(el('rr-history', parent), 'dialog', 'Tour history');
     this.root.hidden = true;
     const plate = el('rr-plate rr-history-board', this.root);
     const head = el('rr-history-row rr-history-head', plate);

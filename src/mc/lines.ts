@@ -3,7 +3,6 @@ import { findDriver, rivalsOf } from '../race/roster';
 import type { VariantId } from '../track/types';
 import { both, rex, synthia } from './beats';
 import type { McBank, McBeat, McFacts, McSlot, VenueBank } from './types';
-import { ANYWHERE, VENUE_LINES } from './venues';
 
 export const MAX_LINE_LENGTH = 60;
 
@@ -491,14 +490,11 @@ const WEIGHTS = new Map<McBeat, number>();
 const weigh = (banks: McBank[], weight: number) => {
   for (const beat of banks.flatMap((bank) => Object.values(bank)).flat()) WEIGHTS.set(beat, weight);
 };
-const venueBanks = [...Object.values(VENUE_LINES).flat(), ...ANYWHERE];
 const linesOf = (banks: readonly VenueBank[]) => banks.map((b) => b.lines);
-weigh(linesOf(venueBanks.filter((b) => !b.player)), 2);
-weigh(linesOf(venueBanks.filter((b) => b.player)), 4);
 
 /** `PLAYER_LINES` and the rest of the bank, once they are here. */
 let players: Readonly<Record<string, McBank>> = {};
-let more: Pick<typeof import('./lines-more'), 'BAND_LINES' | 'EXTRA_LINES' | 'CLASSIC_LINES' | 'ZINGERS_THERE' | 'PRESENCE_LINES'> | null = null;
+let more: Pick<typeof import('./lines-more'), 'BAND_LINES' | 'EXTRA_LINES' | 'CLASSIC_LINES' | 'ZINGERS_THERE' | 'PRESENCE_LINES' | 'VENUE_LINES' | 'ANYWHERE'> | null = null;
 
 /** Most of the bank is in two files of their own, as nobody needs it on the title. Until they have come, `linesFor` does without. */
 export async function loadLines(): Promise<void> {
@@ -506,6 +502,9 @@ export async function loadLines(): Promise<void> {
   players = who.PLAYER_LINES;
   more = rest;
   Object.assign(LINES, rest.LATER);
+  const venueBanks = [...Object.values(rest.VENUE_LINES).flat(), ...rest.ANYWHERE];
+  weigh(linesOf(venueBanks.filter((b) => !b.player)), 2);
+  weigh(linesOf(venueBanks.filter((b) => b.player)), 4);
   weigh([...Object.values(rest.BAND_LINES), ...Object.values(rest.CLASSIC_LINES), rest.ZINGERS_THERE, ...Object.values(rest.PRESENCE_LINES)], 2);
   weigh(Object.values(players), 4);
 }
@@ -531,7 +530,7 @@ export interface McPlace {
 /** What can only be said here, with this driver. */
 function venueLines(player: string | null, { venue, variant }: McPlace): McBank[] {
   const holds = (b: VenueBank) => (b.variants?.includes(variant) ?? true) && (b.player ?? player) === player;
-  return linesOf([...(VENUE_LINES[venue] ?? []), ...ANYWHERE].filter(holds));
+  return more ? linesOf([...(more.VENUE_LINES[venue] ?? []), ...more.ANYWHERE].filter(holds)) : [];
 }
 
 /**

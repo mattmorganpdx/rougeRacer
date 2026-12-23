@@ -3,7 +3,7 @@ import type { GameView } from '../core/game';
 import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
 import { championLine, endingFor } from '../mc/story';
 import { creditsFor, CreditsRoll } from './credits';
-import { CAPS, el, prompt, Readout } from './dom';
+import { CAPS, el, mark, prompt, Readout } from './dom';
 import { BANDS } from './field';
 import { ordinal } from './format';
 import { paintSwatch } from './livery';
@@ -46,7 +46,7 @@ export class TourEnd {
 
   /** `won` is what has been unlocked before this was there to show it. */
   constructor(bus: EventBus, root: HTMLElement, private game: GameView, private actions: EndActions, won: readonly Prize[]) {
-    const screen = (this.screen = el('rr-screen rr-tour-end', root));
+    const screen = (this.screen = mark(el('rr-screen rr-tour-end', root), 'region', 'The end of the tour'));
     screen.hidden = true;
     const head = el('rr-results-head', screen);
     this.face = el('rr-results-face', head);

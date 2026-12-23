@@ -45,7 +45,7 @@ export class World {
     const { color, near, far } = this.scenery.fog;
     this.fog = new THREE.Fog(color, near, far);
     this.glare = glareOf(color);
-    this.gates = track.def.checkpoints.map((f) => new HoloGate(track.sampleAt(f * track.length), this.glare));
+    this.gates = track.def.checkpoints.map((f) => new HoloGate(track, f, this.glare));
     this.showcase = new Showcase(this.field, this.scenery.sun);
     this.root.add(this.scenery.root, ...this.gates.map((g) => g.mesh), this.showcase.group);
   }

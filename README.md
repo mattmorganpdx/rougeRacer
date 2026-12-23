@@ -38,6 +38,12 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 | ![Moxie's loophole](docs/screens/trick-loophole.png) Moxie has found a **loophole**. It is wide enough for two, if you are quick | ![Cortina's jammer](docs/screens/trick-feedback.png) Cortina's **feedback** gets into SYNTHIA's instruments. Do not sit behind her |
 | ![Two bunches of flowers land in front of Velour](docs/screens/trick-bouquet.png) A Zinger never cheats. A Zinger sends **flowers**, to both sides | ![Derek Payola has a word with a steward](docs/screens/trick-inquiry.png) The last race of a tour, and somebody is looking into you being first. **Slide it off** |
 
+## On a phone, and to suit you
+
+| | |
+|---|---|
+| ![Neon Boardwalk on a phone, with pads for both thumbs](docs/screens/touch.png) Pads for two thumbs, or drag to steer, or tilt. Put it on your home screen and it runs without the browser | ![The options, with a corner of a race that shows what they do](docs/screens/options.png) Everything can be turned down, turned up, made bigger, made calmer or moved to another key |
+
 ## Play
 
 ```
@@ -60,14 +66,26 @@ pnpm dev
 | Next venue (results), tour difficulty (driver select), skip the story (tour), or how much of it there is (hub) | N | X |
 | Automatic or manual gearbox (driver select), dirty tricks (venue) | T | Y |
 | Livery (driver select), variant (venue screen) | ↑ ↓ or W S | Left stick or D-pad |
-| Reduced flashing (pause) | T | |
-| Sound on/off | M | |
+| Options (title, pause) | O | On the menu |
+| Next camera (race) | C | Press the right stick |
+| Sound on/off | M | On the pause menu |
+
+These are what the keys and buttons start as. Every one of them can be changed under Options, Controls, and what the screens tell you to press changes with
+them. On the title and the pause screen the arrows go along the menu; Tab goes through everything there is on any screen, and Enter presses it.
+
+**Touch:** the controls appear when you touch the screen, and go when you touch a key or a pad. There are pads for steering, gas, brake and Showtime, and when they are
+of use for the gears and your trick. Under Options, Driving there are two more layouts, in which the gas looks after itself: drag a thumb to steer, or tilt the phone. **Tap the brake and
+steer to drift.** Held upright it works too, but there is more to see sideways.
 
 **To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
 for more angle, let go to straighten up. Drifting fills the Glam Meter; when it is full, Showtime is a three-second boost.
 
+**Options:** volumes for the music, the effects and the MCs; reduced flashing and reduced motion; three cameras; caption size and background; high contrast; shapes
+for colours; km/h or mph; help with the steering, automatic gas, the gearbox; the keys; how much story there is; and a way to forget every record. The first visit starts
+with what your browser says you prefer. What each does is in the [design document](docs/GDD.md), §5.4.
+
 **Music Videos:** tap left or right to be in the lane of the next gate by the beat, and hold the wheel into a bend for as long as it lasts. If the music
-and the picture seem apart, with wireless headphones say, pause and set the timing.
+and the picture seem apart, with wireless headphones say, pause and set the timing, there or in the options.
 
 **Dirty tricks:** the Misfires cheat on tour, and in Free Race if you let them. There is always a warning, and a way out: dodging fills the Glam Meter.
 
@@ -90,7 +108,8 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest tricks` | What each dirty trick costs, alone on the road, and what they do to a race at each level. `--seeds N`, `--as id,id`, `--costs` or `--races` for half of it. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm balance` | How often the good bot wins in each of the twelve cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour, a Music Video, the end of a tour, and one whole tour of twelve races at six times the speed. Takes about forty minutes and saves screenshots; `--venue` for just one venue takes sixteen, `--tour` for only the whole tour eight. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour, a Music Video, the end of a tour, and one whole tour of twelve races at six times the speed. Also the options, a key and a button moved, and a race by touch. Takes about forty-five minutes and saves screenshots; `--venue` for just one venue takes twenty, `--tour` for only the whole tour eight, `--comfort` for only the options and touch five. |
+| `node scripts/comfort.mjs [dir]` | Lays out every screen and the race on phones and a tablet, both ways up, and fails if the touch controls, the HUD and the captions run into each other or something is too small to tap; puts the same moments with each accessibility option side by side; and measures that nothing flashes with reduced flashing. `--touch`, `--modes` or `--flash` for one of the three. |
 | `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
 | `node scripts/tour-text.mjs` | Everything there is to read in a whole tour, in order, played by a bot. `--as id`, `--bot`, `--difficulty`, `--seed N`. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
@@ -98,7 +117,7 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `node scripts/venue-screens.mjs [dir]` | Lays out the title, the venue screen, the results and every screen of the tour in fifteen window sizes, with a cast of twelve, and fails if anything overlaps, leaves the window or does not fit its box. `--tour` for only the tour. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
 | `pnpm worlds` | Builds every venue in one renderer: time to build, draw calls and triangles at the heaviest view, and a check that switching leaks nothing. `GPU=1` draws on the real graphics card and times a frame. |
-| `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels. Give it a folder to get WAVs to listen to, and `--song id` to play everything over another song. |
+| `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels, and that each volume moves what it says. Give it a folder to get WAVs to listen to, and `--song id` to play everything over another song. |
 
 `playtest`, `map`, `shot` and `e2e` take `--venue <id>` and `--variant standard|reverse|night|extended`; without them they are at Neon
 Boardwalk, standard.

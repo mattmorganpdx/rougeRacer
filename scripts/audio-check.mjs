@@ -1,7 +1,7 @@
 // Renders the audio graph offline in headless Chrome and measures it: `node scripts/audio-check.mjs [wavDir] [--song id]`
 // Everything is played over one song, by default the first, and then every song is checked by itself, by day and at night.
 // Fails if anything is silent, clips, or leans on the soft clipper, or if the rest of the field crowds the player's car
-// or the music. With `wavDir`, also writes each scenario as a WAV to listen to.
+// or the music; or if a volume lets anything but its own through. With `wavDir`, also writes each scenario as a WAV to listen to.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -36,6 +36,8 @@ const ALONE = songs.flatMap((id) => ['', ' night'].flatMap((hour) => ['', ' chor
 
 /** A race with a rival going by, one source at a time and then together: `pass:<source>`. */
 const PASS_SOURCES = ['music', 'player', 'rivals', 'shimmer', 'contact', 'cues'];
+/** A bit of everything with only one of the volumes up, and with none. */
+const VOLUMES = ['music', 'effects', 'voice'];
 const PASS = [...PASS_SOURCES, 'no-field', 'all'].map((s) => `pass:${s}`);
 
 // The scenario runs in the page; `name` picks what is audible. `raw` leaves the soft clipper out, to see how close to it
@@ -172,6 +174,7 @@ const render = (name, raw = false) =>
     };
     const sc = name.startsWith('song ')
       ? { seconds: whole, music: true, mix: { ...(how.includes('chorus') ? showtime : racing), car: 0 } }
+      : name.startsWith('only ') ? { ...scenarios.everything, seconds: 9, events: [4, 7].map((time) => ({ time, play: (rig, t) => rig.sting(t, 'bulletin') })) }
       : name.startsWith('pass:') ? pass(name.slice(5)) : scenarios[name] ?? { seconds: 4, mix: solo, at0: (rig) => rig.sting(0.05, name) };
 
     const ctx = new OfflineAudioContext(2, sc.seconds * 44100, 44100);
@@ -179,6 +182,7 @@ const render = (name, raw = false) =>
     const rig = new AudioRig(ctx, playing);
     rig.setMaster(0, 1);
     rig.setMix(0, sc.mix);
+    if (name.startsWith('only ')) rig.setVolumes(0, Object.fromEntries(['music', 'effects', 'voice'].map((v) => [v, name === `only ${v}` ? 1 : 0])));
     if (sc.music) rig.startMusic(0.05);
     const tick = (t) => {
       rig.pump(t);
@@ -254,7 +258,7 @@ if (wavDir) mkdirSync(wavDir, { recursive: true });
 const continuous = [...ALONE, 'music', 'music-chorus', 'tunnel', 'title', ...engines, 'manual', 'drift', 'stage', 'everything'];
 const problems = [];
 const measured = {};
-for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...PASS]) {
+for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...PASS, ...VOLUMES.map((v) => `only ${v}`)]) {
   const m = (measured[name] = await render(name));
   if (name === 'pass:no-field' || name === 'pass:all') m.raw = await render(name, true);
   console.log(
@@ -275,6 +279,11 @@ for (const layer of ['', ' chorus']) {
     if (Math.abs(off) > SONG_SPREAD) problems.push(`${name} is ${Math.abs(off).toFixed(1)} dB ${off > 0 ? 'louder' : 'quieter'} than ${songs[0]}`);
   }
 }
+
+const nothing = await render('only silence');
+console.log(`with every volume at nothing${' '.repeat(3)} rms ${nothing.rmsDb.toFixed(1)} dB`);
+if (nothing.rmsDb > -50) problems.push('something is heard with every volume at nothing');
+for (const v of ['effects', 'voice']) if (measured[`only ${v}`].rmsDb < nothing.rmsDb + 15) problems.push(`there is nothing in the ${v} volume`);
 
 const passing = (source) => measured[`pass:${source}`];
 for (const source of ['rivals', 'shimmer', 'contact', 'cues']) {

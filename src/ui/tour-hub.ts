@@ -3,7 +3,7 @@ import type { GameView } from '../core/game';
 import type { Options, StoryOption } from '../core/options';
 import { tauntFor } from '../mc/story';
 import { legOf } from '../race/tour';
-import { CAPS, el, prompt, Readout } from './dom';
+import { CAPS, el, mark, prompt, Readout } from './dom';
 import { portrait } from './portraits';
 import { TourMap } from './tour-map';
 import { DIFFICULTIES, stopCount, stopName, TourTable } from './tour-table';
@@ -44,10 +44,10 @@ export class TourHub {
   private charged = false;
 
   constructor(bus: EventBus, root: HTMLElement, private actions: HubActions, private options: Options) {
-    const screen = (this.screen = el('rr-screen rr-hub', root));
+    const screen = (this.screen = mark(el('rr-screen rr-hub', root), 'region', 'The tour'));
     screen.hidden = true;
     const head = el('rr-tour-head', screen);
-    el('rr-headline', head, 'THE GLAMOUR PRIX');
+    mark(el('rr-headline', head, 'THE GLAMOUR PRIX'), 'heading');
     this.level = new Readout('rr-tour-year', head);
 
     const columns = el('rr-hub-columns', screen);

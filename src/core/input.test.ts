@@ -4,7 +4,7 @@ import { comet } from '../car/specs';
 import type { CarInput } from '../car/types';
 import { buildTrack } from '../track/build';
 import { type Action, DEFAULT_BINDINGS, PAD } from './bindings';
-import { Input, type Pad } from './input';
+import { Input, type InputOptions, type Pad } from './input';
 import { rampSteer, stickCurve, triggerCurve } from './input-curves';
 
 const DT = 1 / 60;
@@ -24,7 +24,7 @@ function pad({ x = 0, y = 0, buttons = {}, mapping = 'standard' }: PadState = {}
   };
 }
 
-function setup(options: { bindings?: typeof DEFAULT_BINDINGS } = {}) {
+function setup(options: Pick<InputOptions, 'bindings' | 'reserved'> = {}) {
   const target = new EventTarget();
   const slots: (Pad | null)[] = [null, null, null, null];
   const input = new Input({ target, pads: () => slots, ...options });
@@ -102,7 +102,7 @@ describe('default bindings', () => {
     ...(frame.car.shift === 1 ? (['shiftUp'] as const) : []),
     ...(frame.car.shift === -1 ? (['shiftDown'] as const) : []),
     ...(frame.car.trick ? (['trick'] as const) : []),
-    ...(['confirm', 'pause', 'back', 'retry', 'up', 'down', 'transmission', 'next'] as const).filter((action) => frame.pressed[action]),
+    ...(['confirm', 'pause', 'back', 'retry', 'up', 'down', 'transmission', 'next', 'options', 'camera', 'mute'] as const).filter((action) => frame.pressed[action]),
   ];
 
   it.each(keyboard)('key %s triggers %s', (code, action) => {
@@ -129,6 +129,7 @@ describe('default bindings', () => {
     ['RB', { buttons: { 5: 1 } }, ['shiftUp']],
     ['LB', { buttons: { 4: 1 } }, ['shiftDown']],
     ['Start', { buttons: { 9: 1 } }, ['pause']],
+    ['right stick pressed', { buttons: { 11: 1 } }, ['camera']],
     ['View', { buttons: { 8: 1 } }, ['back']],
     ['Y', { buttons: { 3: 1 } }, ['trick', 'retry', 'transmission']],
   ])('pad %s', (_name, state, actions) => {
@@ -403,4 +404,93 @@ describe('drifting from the keyboard', () => {
     expect(ramped.entry * DT).toBeLessThanOrEqual(0.05);
     expect(ramped.angle / snapped.angle).toBeGreaterThan(0.9);
   });
+});
+
+describe('asking for a control', () => {
+  const asked = () => {
+    const t = setup();
+    const got: unknown[] = [];
+    return { ...t, got, ask: (device: 'keys' | 'pad') => t.input.ask(device, (control) => got.push(control)) };
+  };
+
+  it('gets the next key, which then does nothing else', () => {
+    const t = asked();
+    t.down('ArrowUp');
+    t.ask('keys');
+    expect(t.read().car.throttle).toBe(0);
+    t.down('Enter');
+    expect(t.got).toEqual(['Enter']);
+    expect(t.read().pressed.confirm).toBe(false);
+    t.up('Enter');
+    t.down('Enter');
+    expect(t.read().pressed.confirm).toBe(true);
+    expect(t.got).toHaveLength(1);
+  });
+
+  it('gets nothing by way of Escape, and turns down keys that are spoken for', () => {
+    const t = asked();
+    t.ask('keys');
+    for (const code of ['Tab', 'F5', 'MetaLeft']) t.down(code);
+    expect(t.got).toEqual([]);
+    t.down('Escape');
+    expect(t.got).toEqual([null]);
+    expect(t.read().pressed.pause).toBe(false);
+  });
+
+  it('gets a pad button or half a stick, but not one that was down already', () => {
+    const t = asked();
+    t.slots[0] = pad({ buttons: { 0: 1 } });
+    t.read();
+    t.ask('pad');
+    t.down('KeyJ');
+    t.read(3);
+    expect(t.got).toEqual([]);
+    t.slots[0] = pad({ buttons: { 0: 1, 9: 1 } });
+    expect(t.read().pressed.pause).toBe(false);
+    expect(t.got).toEqual([PAD.START]);
+    // Still down, and still not a press.
+    expect(t.read().pressed.pause).toBe(false);
+    t.slots[0] = pad();
+    t.read();
+    t.ask('pad');
+    t.read();
+    t.slots[0] = pad({ y: -1 });
+    t.read();
+    expect(t.got).toEqual([PAD.START, PAD.STICK_UP]);
+  });
+
+  it('can be called off', () => {
+    const t = asked();
+    t.ask('keys')();
+    t.down('KeyR');
+    expect(t.got).toEqual([]);
+    expect(t.read().pressed.retry).toBe(true);
+  });
+});
+
+it('leaves a key alone that the browser has a use for', () => {
+  const t = setup({ reserved: ({ code }) => code === 'Enter' });
+  t.down('Enter');
+  t.down('KeyN');
+  expect(t.read().pressed).toMatchObject({ confirm: false, next: true });
+});
+
+it('forgets a key that has done its job until it is pressed again', () => {
+  const t = setup();
+  t.down('Space');
+  t.down('ArrowUp');
+  expect(t.read().car.showtime).toBe(true);
+  t.input.spend('confirm');
+  t.down('Space', true);
+  expect(t.read().car).toMatchObject({ showtime: false, throttle: 1 });
+  t.up('Space');
+  t.down('Space');
+  expect(t.read().car.showtime).toBe(true);
+});
+
+it('goes by other bindings from the moment it is given them', () => {
+  const t = setup();
+  t.input.bindings = { ...DEFAULT_BINDINGS, throttle: { keys: ['KeyI'], pad: [] } };
+  t.down('KeyI');
+  expect(t.read().car.throttle).toBe(1);
 });

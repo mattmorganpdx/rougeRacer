@@ -2,7 +2,7 @@ import type { BonusStage, Judgement } from '../bonus';
 import { LAYERS, STAGES } from '../bonus';
 import type { EventBus, GameEvents } from '../core/events';
 import type { GameView } from '../core/game';
-import { CAPS, el, keyCaps, prompt, Readout, replay } from './dom';
+import { CAPS, el, keyCaps, mark, prompt, Readout, replay } from './dom';
 import './video.css';
 
 const VERDICT: Readonly<Record<Judgement, string>> = { perfect: 'PERFECT!', good: 'GOOD', miss: 'MISS' };
@@ -90,7 +90,7 @@ export class VideoScreen {
       el('', item, label);
     }
 
-    const grade = (this.grade = el('rr-screen rr-video-grade', root));
+    const grade = (this.grade = mark(el('rr-screen rr-video-grade', root), 'region', 'The grade'));
     this.words = new Readout('rr-tagline', grade);
     const row = el('rr-video-result', grade);
     this.letter = new Readout('rr-video-letter', row);

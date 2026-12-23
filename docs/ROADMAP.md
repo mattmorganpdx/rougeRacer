@@ -110,3 +110,14 @@ in parallel:
 
 Touch controls, options menu, accessibility (reduced flashing, caption size,
 remapping), ghost replays, voiced MCs, performance pass.
+
+The foundation lands first (#19), because the rest reads its contracts: `Options` and the `optionsChanged` event
+(`core/options.ts`, `ui/option-rows.ts`), the controls as data (`core/bindings.ts`), three devices behind one `Input`
+(`core/input.ts`, `core/touch.ts`), and what is between them and the car (`core/assist.ts`, `Racer.input`). Then #20 and #61 in parallel, and #62 last:
+
+| Issue | Module | Summary |
+|---|---|---|
+| #19 Options, remapping, touch, accessibility | `core/`, `ui/`, small reads elsewhere | The options and their screen, every key and button movable, touch controls, help with driving, installable |
+| #20 Ghosts and voices | `race/`, `render/`, `ui/`, `audio/`, `mc/` | Time Attack, replays, synthesized MC voices |
+| #61 Performance | `render/`, build | Budgets, quality levels, loading, robustness |
+| #62 Final polish | any | Every screen in every mode, credits, how to play, the checklist for a human |

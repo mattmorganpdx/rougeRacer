@@ -9,7 +9,7 @@ import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import { DriverPick } from '../race/pick';
 import { Race, type RaceResult, type RaceState } from '../race/race';
 import { createRacers, type Racer } from '../race/racers';
-import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
+import { forgetRecords, type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
 import { type DriverDef, type LiveryId, rivalsOf } from '../race/roster';
 import { clockFor, comeBack, getGoing, legOf, raceSeed, recordBonus, recordStop, rivalsAt, stopResult, takeBack, tuningsFor, type TourDef, type TourDifficulty, type TourState, type TourView, useEncore, viewTour } from '../race/tour';
 import { TourBook, type TourRecord } from '../race/tour-book';
@@ -22,7 +22,7 @@ import { venues as allVenues } from '../track/tracks';
 import type { Track, VariantId, VenueDef } from '../track/types';
 import { trackId, variantsOf, withClock, withLaps, withSong } from '../track/variants';
 import type { EventBus, GameMode, GamePhase } from './events';
-import { type Transmission, TransmissionPick } from './transmission';
+import { Options, type Transmission } from './options';
 import { TrickSwitch } from './trick-switch';
 
 const COUNTDOWN_FROM = 3;
@@ -124,7 +124,9 @@ export interface GameOptions {
   /** Id of the player's driver until another is selected. A pick remembered in `store` comes first. Default the first of the roster. */
   pick?: string;
   bus: EventBus;
-  /** Until it is toggled. One remembered in `store` comes first. Default automatic. */
+  /** Of which only the gearbox is read. Default those in `store`. */
+  options?: Options;
+  /** Without `options`: until it is toggled. One remembered in `store` comes first. Default automatic. */
   transmission?: Transmission;
   /** Default the Glamour Prix. */
   tour?: TourDef;
@@ -175,7 +177,7 @@ export class Game implements GameView {
   private starts = 0;
   /** The locked livery being tried on, if any. */
   private trying: LiveryId | null = null;
-  private gearbox: TransmissionPick;
+  private options: Options;
   /** Of every rival there has been on this track. */
   private drivers = new Map<string, Driver>();
   /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
@@ -189,7 +191,7 @@ export class Game implements GameView {
   private phaseTime = 0;
   private resumeTo: GamePhase = 'racing';
 
-  constructor({ venues = allVenues, track, roster, pick, transmission, bus, tour = GLAMOUR_PRIX, unlocks = UNLOCKS, store = null, isReady = () => true, step = stepCar }: GameOptions) {
+  constructor({ venues = allVenues, track, roster, pick, options, transmission, bus, tour = GLAMOUR_PRIX, unlocks = UNLOCKS, store = null, isReady = () => true, step = stepCar }: GameOptions) {
     this.venues = venues;
     this.roster = roster;
     this.store = store;
@@ -205,7 +207,7 @@ export class Game implements GameView {
     if (!this.isDriverUnlocked(this.pick.current.id)) this.pick.current = roster.find((d) => this.isDriverUnlocked(d.id)) ?? roster[0];
     this.wardrobe = new Wardrobe(roster, store);
     this.log = new VenueLog(venues.flatMap((v) => variantsOf(v).map((variant) => trackId(v.id, variant))), store);
-    this.gearbox = new TransmissionPick(transmission, store);
+    this.options = options ?? new Options(store, transmission && { transmission }, bus);
     this.trickSwitch = new TrickSwitch(store);
     this.bus = bus;
     this.isReady = isReady;
@@ -256,7 +258,7 @@ export class Game implements GameView {
   }
 
   get transmission(): Transmission {
-    return this.gearbox.current;
+    return this.options.transmission;
   }
 
   get player(): Racer {
@@ -371,12 +373,18 @@ export class Game implements GameView {
 
   /** Automatic to manual or back, on the select screen only. Remembered like the driver. */
   toggleTransmission(): void {
-    if (this.phase === 'select') this.gearbox.toggle();
+    if (this.phase === 'select') this.options.cycle('transmission');
   }
 
   /** Dirty tricks in Free Race or not, on the venue screen only. Remembered like the driver. */
   toggleTricks(): void {
     if (this.phase === 'venue') this.trickSwitch.toggle();
+  }
+
+  /** Forgets every best lap and best race, everywhere. What has been finished, won and earned stays. */
+  forgetRecords(): void {
+    forgetRecords(this.venues.flatMap((v) => variantsOf(v).map((variant) => trackId(v.id, variant))), this.store);
+    this.times.clear();
   }
 
   /** The next difficulty for a new tour, round the end, on the select screen only. */

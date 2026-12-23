@@ -34,6 +34,15 @@ export function hasRaceTime(trackId: string, store: KeyValueStore | null): boole
   }
 }
 
+/** Those of a track that has a `RecordBook` have to be cleared there as well. */
+export function forgetRecords(trackIds: readonly string[], store: KeyValueStore | null): void {
+  try {
+    for (const id of trackIds) if (store?.getItem(keyOf(id))) store.setItem(keyOf(id), 'null');
+  } catch {
+    // Blocked: then there are none either.
+  }
+}
+
 /** All-time bests for one track. Keeps working in memory if the store is missing, full or blocked. */
 export class RecordBook {
   private best = NONE;
@@ -52,6 +61,11 @@ export class RecordBook {
 
   get current(): Readonly<TrackRecords> {
     return this.best;
+  }
+
+  /** For this session. See `forgetRecords` for the store. */
+  clear(): void {
+    this.best = NONE;
   }
 
   /** Returns true, and saves, if this beats the best lap. */

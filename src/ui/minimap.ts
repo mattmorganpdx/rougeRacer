@@ -48,7 +48,7 @@ export function startArrow({ samples, sampleSpacing }: Pick<Track, 'samples' | '
   return { ...project(pos.x, pos.z), turn: (Math.atan2(-tangent.x, tangent.z) * 180) / Math.PI };
 }
 
-function svg(tag: string, className: string, parent: Element, attributes: Record<string, string | number> = {}): SVGElement {
+export function svg(tag: string, className: string, parent: Element, attributes: Record<string, string | number> = {}): SVGElement {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
   node.setAttribute('class', className);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
@@ -63,7 +63,7 @@ export class TrackMap {
   private road: SVGElement;
 
   constructor(parent: HTMLElement, track: Track, private directed = false) {
-    this.root = svg('svg', 'rr-map', parent);
+    this.root = svg('svg', 'rr-map', parent, { 'aria-hidden': 'true' });
     this.road = svg('g', '', this.root);
     this.setTrack(track);
   }
@@ -95,6 +95,22 @@ export class TrackMap {
   }
 }
 
+/** The shape of each band, for whoever goes by shapes: a star, a triangle and a square on its corner. The circle is for everybody else. */
+const SHAPES: Readonly<Record<string, string>> = {
+  lumigrams: 'M0 -1.5 L0.42 -0.5 L1.45 -0.45 L0.65 0.22 L0.9 1.25 L0 0.68 L-0.9 1.25 L-0.65 0.22 L-1.45 -0.45 L-0.42 -0.5 Z',
+  misfires: 'M0 -1.35 L1.3 1 L-1.3 1 Z',
+  zingers: 'M0 -1.35 L1.35 0 L0 1.35 L-1.35 0 Z',
+};
+
+/** Somebody on a map. CSS shows either the circle or the shape. */
+export function mapDot(map: SVGElement, band: string, isPlayer: boolean, fill: string, stroke: string): SVGElement {
+  const node = svg('g', isPlayer ? 'rr-dot rr-dot-me' : 'rr-dot', map, { fill, stroke: isPlayer ? '#fff' : stroke });
+  const r = isPlayer ? 5 : 3;
+  svg('circle', '', node, { r });
+  svg('path', '', node, { d: SHAPES[band], transform: `scale(${r * 1.15})`, 'vector-effect': 'non-scaling-stroke' });
+  return node;
+}
+
 /** The map of the race HUD: everybody's place on the track. */
 export class MiniMap extends TrackMap {
   private dots = new Map<string, { node: SVGElement; at: string }>();
@@ -106,11 +122,7 @@ export class MiniMap extends TrackMap {
     this.dots.clear();
     // The player is first in the field and has to be drawn last to end up on top.
     for (const { id, driver, isPlayer } of [...racers].reverse()) {
-      const node = svg('circle', isPlayer ? 'rr-dot rr-dot-me' : 'rr-dot', this.root, {
-        r: isPlayer ? 5 : 3,
-        fill: cssColor(driver.colors.body),
-        stroke: isPlayer ? '#fff' : cssColor(driver.colors.accent),
-      });
+      const node = mapDot(this.root, driver.band, isPlayer, cssColor(driver.colors.body), cssColor(driver.colors.accent));
       this.dots.set(id, { node, at: '' });
     }
   }

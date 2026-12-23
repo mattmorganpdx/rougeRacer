@@ -18,8 +18,20 @@ const LOOKAHEAD = 0.2;
 const KNEE = 0.8;
 const CEILING = 0.98;
 const SHAPER_RANGE = 4;
+/** What the player hears of each, 0..1. */
+export interface Volumes {
+  music: number;
+  /** Everything but the music and the voices: cars, cues and knocks. */
+  effects: number;
+  /** Rex and SYNTHIA. */
+  voice: number;
+}
+
 /** Headroom for the field. At 1 the song's loudest hits and the player's car already reach the knee by themselves. */
 const TRIM = 0.95;
+
+/** Those that go with Rex and SYNTHIA rather than with the race. */
+const SPOKEN: ReadonlySet<StingerName> = new Set(['bulletin']);
 
 function softClipCurve(): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(8193);
@@ -60,6 +72,10 @@ export class AudioRig {
   private contactLevel: GainNode;
   private layers: Record<SongNote['layer'], Outs>;
   private cues: Outs;
+  private voices: Outs;
+  private volumes: Record<keyof Volumes, GainNode>;
+  /** Where to connect anything the MCs say: it has their volume, and what `duck` does leaves it alone. */
+  readonly voice: AudioNode;
 
   /** The echoes, which keep time with the song. */
   private echoes: DelayNode[] = [];
@@ -81,14 +97,18 @@ export class AudioRig {
     clipper.connect(this.master);
     const bus = gain(TRIM / SHAPER_RANGE, clipper);
 
-    this.carLevel = gain(0, bus);
+    this.volumes = { music: gain(1, bus), effects: gain(1, bus), voice: gain(1, bus) };
+    const { music, effects, voice } = this.volumes;
+    this.voice = voice;
+
+    this.carLevel = gain(0, effects);
     this.car = new CarVoice(ctx, this.carLevel);
-    this.rivalLevel = gain(0, bus);
-    this.shimmerLevel = gain(0, bus);
-    this.contactLevel = gain(0, bus);
+    this.rivalLevel = gain(0, effects);
+    this.shimmerLevel = gain(0, effects);
+    this.contactLevel = gain(0, effects);
     this.rivals = new RivalVoices(ctx, this.rivalLevel, this.shimmerLevel);
 
-    this.musicDuck = gain(1, bus);
+    this.musicDuck = gain(1, music);
     this.musicLevel = gain(0, this.musicDuck);
     this.musicFilter = ctx.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
@@ -98,7 +118,8 @@ export class AudioRig {
     this.chorusLevel = gain(0, this.musicFilter);
     this.layers = { base: this.withEffects(this.musicFilter), chorus: this.withEffects(this.chorusLevel) };
     this.instruments = new Instruments(ctx);
-    this.cues = { ...this.withEffects(bus), dry: bus };
+    this.cues = this.withEffects(effects);
+    this.voices = this.withEffects(voice);
     this.setSong(0, song);
   }
 
@@ -122,6 +143,10 @@ export class AudioRig {
 
   setMaster(now: number, level: number): void {
     this.master.gain.setTargetAtTime(level, now, 0.02);
+  }
+
+  setVolumes(now: number, volumes: Volumes): void {
+    for (const name of ['music', 'effects', 'voice'] as const) this.volumes[name].gain.setTargetAtTime(volumes[name], now, 0.02);
   }
 
   setMix(now: number, mix: Mix): void {
@@ -205,7 +230,7 @@ export class AudioRig {
   }
 
   sting(now: number, name: StingerName): void {
-    this.play(now, this.stingers[name]);
+    this.play(now, this.stingers[name], SPOKEN.has(name) ? this.voices : this.cues);
     if (name === 'showtime') this.instruments.whoosh(now, this.cues);
   }
 
@@ -237,14 +262,17 @@ export class AudioRig {
     for (const o of this.held.osc) o.frequency.setTargetAtTime(midiToHz(midi), now, 0.03);
   }
 
-  private play(at: number, { notes, duck }: Stinger): void {
-    for (const n of notes) this.instruments[n.sound](at + n.at, n.midi, n.seconds, n.velocity, this.cues);
-    if (duck) {
-      const g = this.musicDuck.gain;
-      g.cancelScheduledValues(at);
-      g.setTargetAtTime(0.3, at, 0.03);
-      g.setTargetAtTime(1, at + duck, 0.25);
-    }
+  private play(at: number, { notes, duck }: Stinger, out = this.cues): void {
+    for (const n of notes) this.instruments[n.sound](at + n.at, n.midi, n.seconds, n.velocity, out);
+    if (duck) this.duck(at, duck);
+  }
+
+  /** The music steps back for so many seconds. */
+  duck(at: number, seconds: number): void {
+    const g = this.musicDuck.gain;
+    g.cancelScheduledValues(at);
+    g.setTargetAtTime(0.3, at, 0.03);
+    g.setTargetAtTime(1, at + seconds, 0.25);
   }
 
   /** `speed` is how fast the car met the wall, m/s. */

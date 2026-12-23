@@ -1,7 +1,7 @@
 import { EventBus, type GameEvents } from '../core/events';
 import { Game } from '../core/game';
 import { STEP } from '../core/loop';
-import type { Transmission } from '../core/transmission';
+import type { Transmission } from '../core/options';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
 import { Bot, type BotProfile } from './bot';

@@ -63,6 +63,8 @@ export class LiveryPicker {
       paintSwatch(this.swatches[i], colors);
       this.swatches[i].classList.toggle('rr-picked', id === livery);
       this.swatches[i].classList.toggle('rr-locked', !unlocked[i]);
+      this.swatches[i].ariaPressed = String(id === livery);
+      this.swatches[i].ariaLabel = `Livery: ${name}${unlocked[i] ? '' : ', locked'}`;
       if (id === livery) this.name.set(name.toUpperCase());
     });
     this.root.classList.toggle('rr-locked', !game.isUnlocked(livery));

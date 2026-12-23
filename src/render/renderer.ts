@@ -3,6 +3,7 @@ import type { BonusStage } from '../bonus';
 import { PEDAL_ON } from '../car/physics';
 import type { CarInput, CarState } from '../car/types';
 import type { EventBus, GamePhase } from '../core/events';
+import type { Options } from '../core/options';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
 import type { Hazard } from '../race/tricks';
@@ -27,6 +28,8 @@ import { World } from './world';
 const INTERNAL_HEIGHT = 270;
 /** Seconds the venue screen's highlight has to rest on a venue before it is put up, so that going past one costs nothing. */
 const PREVIEW_DELAY = 0.25;
+/** How fast the flights over a venue go for somebody who would rather have less of them. */
+const GENTLE_FLIGHT = 0.3;
 
 // Palette hex in, same hex out: no linear-light round trip anywhere.
 THREE.ColorManagement.enabled = false;
@@ -83,7 +86,7 @@ export class Renderer {
     private canvas: HTMLCanvasElement,
     track: Track,
     bus: EventBus,
-    private options: { readonly reducedFlashing: boolean } = { reducedFlashing: false },
+    private options: Pick<Options, 'reducedFlashing' | 'reducedMotion' | 'camera'> = { reducedFlashing: false, reducedMotion: false, camera: 'standard' },
   ) {
     this.place = track;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -123,6 +126,8 @@ export class Renderer {
       const [player] = this.drawn.values();
       if (player && result !== 'miss') this.fx.gateStars(player, result === 'perfect');
     });
+    // At once, or behind the pause screen there would be nothing to see of it.
+    bus.on('optionsChanged', ({ changed }) => changed.includes('camera') && this.chase.snap());
     bus.on('wallHit', ({ speed }) => this.onWallHit(speed));
     bus.on('contact', ({ a, b, speed }) => this.onContact(a, b, speed));
 
@@ -214,7 +219,7 @@ export class Renderer {
     const { fleet, tags } = this.build(field);
 
     const calm = this.options.reducedFlashing;
-    if (car.showtime > 0 && !this.boosting && !(stage && calm)) this.overlay.burst();
+    if (car.showtime > 0 && !this.boosting && !calm) this.overlay.burst();
     this.boosting = car.showtime > 0;
     this.shake *= Math.exp(-7 * dt);
     if (this.debug?.fx === 'hit' && this.shake < 0.01) this.onWallHit(12);
@@ -232,7 +237,7 @@ export class Renderer {
       const braking = i === 0 ? Math.max(brake, input?.brake ?? 0) > 0.05 : brake >= PEDAL_ON;
       this.views[i].update(racer.car, world.track, braking, this.camera.position, dt);
       if (i === 0 && showcase.group.visible) showcase.update(this.views[0].pose, racer.driver.band, dt);
-      fleet.place(racer.id, this.views[i].pose, this.time, i > 0);
+      fleet.place(racer.id, this.views[i].pose, this.time, i > 0, calm);
     });
     fleet.end();
     const { showtime } = this.views[0].pose;
@@ -243,14 +248,14 @@ export class Renderer {
       this.hemi.intensity = showcase.brightness.hemi;
     }
     this.placeCamera(player, rivals, showtime, dt, stage);
-    this.fx.emit([...this.drawn.values()], dt);
+    this.fx.emit([...this.drawn.values()], dt, calm);
 
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
     this.particles.update(dt, focal);
     if (this.debug?.trick) hazards = [this.tools!.fakeHazard(this.debug, player, world.track, this.time)];
     this.tricks?.update(hazards, { track: world.track, racers: new Map(field.map((r) => [r.id, r])), time: this.time, calm }, this.camera, focal);
     world.scenery.update({ time: this.time, camera: this.camera, excitement: showtime, sunHeight: showcase.group.visible ? showcase.sunHeight : null, stage, calm });
-    for (const g of world.gates) g.update(this.time, dt);
+    for (const g of world.gates) g.update(this.time, dt, calm);
     const racing = this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'paused';
     const tagged = rivals.map(({ driver, position }, i) => ({ driver, position, root: this.views[i + 1].pose.root }));
     tags.update(tagged, racing && !this.debug?.lineup, this.camera, this.renderer.getSize(this.size), this.time, dt);
@@ -260,7 +265,7 @@ export class Renderer {
     this.dazzle += ((blinded ? (calm ? 0.35 : 1) : 0) - this.dazzle) * (1 - Math.exp(-(calm ? 2 : blinded ? 9 : 4) * dt));
     if (this.dazzle < 0.002) this.dazzle = 0;
     const rush = Math.max(0, (car.speed / player.spec.maxSpeed - 0.8) / 0.2);
-    this.overlay.update(this.time, dt, stage && calm ? showtime * 0.3 : showtime, Math.min(1, rush), this.camera.aspect, this.dazzle);
+    this.overlay.update(this.time, dt, stage && calm ? showtime * 0.3 : showtime, Math.min(1, rush), this.camera.aspect, this.dazzle, calm);
 
     this.renderer.info.reset();
     this.renderer.clear();
@@ -275,7 +280,7 @@ export class Renderer {
     const { dissolve } = this;
     const entering = bonus !== null && bonus.track !== this.world.track;
     if (!bonus) dissolve.clear();
-    dissolve.update(dt, entering, this.options.reducedFlashing);
+    dissolve.update(dt, entering, this.options.reducedFlashing, this.options.reducedMotion);
     if (entering) {
       this.moving = null;
       if (dissolve.complete && themeNow(bonus.track.def.theme)) this.moveTo(bonus.track);
@@ -323,7 +328,7 @@ export class Renderer {
     if (this.phase === 'countdown' && this.gridTime !== null) this.gridTime += dt;
     const p = stage ? stagePose(stage) : this.cameraPose(player, rivals, showtime, dt);
     const t = this.time * 60;
-    const shake = this.shake + showtime * 0.025;
+    const shake = this.options.reducedMotion ? 0 : this.shake + showtime * 0.025;
     this.camera.position.set(
       p.x + Math.sin(t * 1.7) * shake * 0.5,
       p.y + Math.sin(t * 2.3 + 1) * shake * 0.6,
@@ -340,15 +345,18 @@ export class Renderer {
 
   private cameraPose({ car, spec }: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): CameraPose {
     const { track, flights } = this.world;
+    const gentle = this.options.reducedMotion;
+    const flown = this.phaseTime * (gentle ? GENTLE_FLIGHT : 1);
     if (this.debug?.lineup) return this.tools!.lineupPose(this.debug, track);
     const parked = this.debug?.at != null;
-    if (this.phase === 'title' && !parked) return attractPose(track, flights, this.phaseTime, car.s);
-    if ((this.phase === 'venue' || this.phase === 'tour') && !parked) return previewPose(track, flights, this.phaseTime);
+    if (this.phase === 'title' && !parked) return attractPose(track, flights, flown, car.s);
+    if ((this.phase === 'venue' || this.phase === 'tour') && !parked) return previewPose(track, flights, flown);
     if (this.world.showcase.group.visible) return this.world.showcase.view(this.camera.aspect);
     // A pause during the countdown must not end the grid view.
     const onGrid = this.phase === 'countdown' || this.pausedOnGrid;
+    Object.assign(this.chase, { view: this.options.camera, gentle });
     const chase = this.chase.update(car, spec.maxSpeed, showtime, dt, rivals.map((r) => r.car), onGrid && !parked);
-    return onGrid && !parked ? gridPan(track, this.gridTime ?? 0, car.s, chase) : chase;
+    return onGrid && !parked && !gentle ? gridPan(track, this.gridTime ?? 0, car.s, chase) : chase;
   }
 
   private onWallHit(speed: number): void {
