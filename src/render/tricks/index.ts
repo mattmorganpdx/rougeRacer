@@ -1,37 +1,53 @@
 import * as THREE from 'three';
-import type { Hazard, TrickId } from '../../race/tricks';
-import { surfaceY } from '../../track/query';
-import type { Track } from '../../track/types';
+import { type Hazard, type TrickId, TRICKS } from '../../race/tricks';
 import { disposeTree } from '../world';
 import { coneSpill } from './cone-spill';
-import type { TrickLook } from './types';
+import { feedback } from './feedback';
+import { inquiry } from './inquiry';
+import { stand } from './kit';
+import { loophole } from './loophole';
+import { WarningSign } from './sign';
+import { slick } from './slick';
+import { spotlight } from './spotlight';
+import { synthiaEncore } from './synthia-encore';
+import type { TrickLook, TrickScene } from './types';
 
-const LOOKS: Readonly<Record<TrickId, () => TrickLook>> = {
+const LOOKS: Readonly<Record<TrickId, (hazard: Readonly<Hazard>, scene: TrickScene) => TrickLook>> = {
   'cone-spill': coneSpill,
+  spotlight,
+  loophole: (hazard, { track }) => loophole(hazard, track, TRICKS.loophole.duration),
+  slick,
+  feedback,
+  inquiry,
+  'synthia-encore': ({ by }, { racers }) => synthiaEncore(racers.get(by), TRICKS['synthia-encore'].duration),
 };
 
-/** Draws the dirty tricks that are on the road. */
+/** Draws the dirty tricks that are on the road, and a sign over whoever is about to do one. */
 export class TrickLooks {
   readonly group = new THREE.Group();
-  private up = new Map<string, TrickLook>();
+  private up = new Map<string, { look: TrickLook; sign: WarningSign }>();
 
-  update(hazards: readonly Readonly<Hazard>[], track: Track, time: number): void {
-    for (const [id, look] of this.up) {
+  /** `pixels` is how many the picture has to a metre at a distance of one. */
+  update(hazards: readonly Readonly<Hazard>[], scene: TrickScene, camera: THREE.PerspectiveCamera, pixels: number): void {
+    for (const [id, { look, sign }] of this.up) {
       if (hazards.some((h) => h.id === id)) continue;
       disposeTree(look.root);
+      disposeTree(sign.root);
       this.up.delete(id);
     }
     for (const hazard of hazards) {
-      let look = this.up.get(hazard.id);
-      if (!look) {
-        look = LOOKS[hazard.kind]();
-        this.up.set(hazard.id, look);
-        this.group.add(look.root);
+      let drawn = this.up.get(hazard.id);
+      if (!drawn) {
+        drawn = { look: LOOKS[hazard.kind](hazard, scene), sign: new WarningSign() };
+        this.up.set(hazard.id, drawn);
+        this.group.add(drawn.look.root, drawn.sign.root);
       }
-      const c = track.sampleAt(hazard.s);
-      look.root.position.set(c.pos.x + c.right.x * hazard.lateral, surfaceY(c, hazard.lateral), c.pos.z + c.right.z * hazard.lateral);
-      look.root.rotation.y = Math.atan2(c.tangent.x, c.tangent.z);
-      look.update(hazard, time);
+      const { look, sign } = drawn;
+      if (!look.free) stand(look.root, scene.track.sampleAt(hazard.s), hazard.lateral);
+      look.update(hazard, scene);
+      const culprit = scene.racers.get(hazard.by);
+      if (hazard.phase === 'warn' && culprit && !culprit.isPlayer) sign.update(culprit.car.x, culprit.car.y, culprit.car.z, camera, pixels, scene.time, scene.calm);
+      else sign.root.visible = false;
     }
   }
 }

@@ -98,11 +98,15 @@ export interface GameEvents {
 
   /**
    * One of the dirty tricks: `warn` gives it away, it can do something from `active` on, and it is over at `end`. `by` and
-   * `target` are racer ids, the target null if it is for nobody in particular. `at` is metres round the lap. Where
+   * `target` are racer ids, the target null if it is for nobody in particular; `by` can also be the management (`TrickDef.owner`),
+   * or the player. An answer to a trick (`TrickDef.answers`) has no `warn`. `at` is metres round the lap. Where
    * it is from step to step is in `GameView.hazards`.
    */
   trick: { id: TrickId; by: string; target: string | null; phase: TrickPhase; at: number };
-  /** What came of it for this racer: anybody at all can be hit, once per trick, and its target can dodge it. */
+  /**
+   * What came of it for this racer: anybody at all can be hit, once per trick, and its target can dodge it, as can somebody
+   * who goes through it unharmed. `dodged` can also mean that it has gone for a hologram of them.
+   */
   trickResult: { id: TrickId; by: string; who: string; result: 'hit' | 'dodged' };
 
   /** A Music Video is about to be played, from the top: after the `phase`. `again` if it has been seen to its end before. */

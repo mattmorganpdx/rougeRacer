@@ -53,6 +53,8 @@ export interface RaceResult {
 export class Race {
   readonly state: RaceState;
   result: RaceResult | null = null;
+  /** Seconds that the next checkpoint awards less. A dirty trick can set it. */
+  fine = 0;
   private lapRecord = false;
   private low = false;
   /** Lap fractions that must be crossed in order; the last is the start/finish line. */
@@ -158,7 +160,8 @@ export class Race {
     this.crossed++;
     if (index === this.gates.length - 1) this.completeLap();
     if (this.state.finished) return;
-    const bonus = this.track.def.checkpointBonus;
+    const bonus = this.track.def.checkpointBonus - this.fine;
+    this.fine = 0;
     this.state.clock += bonus;
     this.bus.emit('checkpoint', { index, bonus });
   }

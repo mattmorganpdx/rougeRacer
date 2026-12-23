@@ -382,4 +382,50 @@ describe('dirty tricks', () => {
     expect(setup({ store }).game.tricksOn).toBe(true);
     expect(game.hazards).toEqual([]);
   });
+
+  /** One stop, which is also the last, with as many tricks as there are. */
+  const finale: TourDef = { ...short, legs: [{ ...first, stops: [{ ...first.stops[0], tricks: 3, bonus: undefined }] }] };
+
+  it('gives the player a gadget in a race with tricks, and none in one without', () => {
+    const { game, until } = setup({ tour: finale });
+    expect(game.gadget).toBeNull();
+    game.startTour('razz', 'headliner');
+    game.nextStop();
+    until('racing');
+    expect(game.gadget).toMatchObject({ id: 'spotlight', ready: false });
+    const without = setup();
+    without.game.startTour('razz', 'headliner');
+    without.game.nextStop();
+    without.until('racing');
+    expect(without.game.gadget).toBeNull();
+  });
+
+  it('sets it off for the button, on whoever is there', () => {
+    // Everybody stays on the grid, so from the back there is always somebody just ahead.
+    const { game, bus, run, until } = setup({ tour: finale, step: (car) => void (car.speed = 30) });
+    const by: string[] = [];
+    bus.on('trick', (e) => e.phase === 'warn' && by.push(`${e.id} ${e.by}`));
+    game.startTour('razz', 'headliner');
+    game.nextStop();
+    until('racing');
+    run(20, { ...idle, trick: true });
+    expect(by).not.toContain('spotlight razz');
+    run(10, { ...idle, trick: true });
+    expect(by.filter((b) => b === 'spotlight razz')).toHaveLength(1);
+  });
+
+  it('can have the last race of a tour fine the leader, and only at the next checkpoint', () => {
+    const { game, bus, until } = setup({ tour: finale });
+    const bonuses: number[] = [];
+    const inquiries: string[] = [];
+    bus.on('checkpoint', ({ bonus }) => bonuses.push(bonus));
+    bus.on('trick', ({ id, phase }) => id === 'inquiry' && inquiries.push(phase));
+    game.startTour('kit', 'headliner');
+    game.nextStop();
+    until('racing');
+    until('results', { ...idle, throttle: 0.13 });
+    const usual = game.track.def.checkpointBonus;
+    expect(inquiries).toEqual(['warn', 'active', 'end']);
+    expect(bonuses.filter((b) => b !== usual)).toEqual([usual - 5]);
+  });
 });

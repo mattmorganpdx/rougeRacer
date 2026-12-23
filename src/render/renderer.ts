@@ -6,6 +6,7 @@ import type { EventBus, GamePhase } from '../core/events';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
 import type { Hazard } from '../race/tricks';
+import { isIn } from '../race/tricks/road';
 import type { Track } from '../track/types';
 import { attractPose, previewPose } from './attract-camera';
 import { CarFx, type FxCar } from './car-fx';
@@ -68,6 +69,8 @@ export class Renderer {
   private gridTime: number | null = null;
   private pausedOnGrid = false;
   private boosting = false;
+  /** 0..1, how much of a searchlight the player has in their eyes. */
+  private dazzle = 0;
   private shake = 0;
   private internalHeight = INTERNAL_HEIGHT;
   private size = new THREE.Vector2();
@@ -164,6 +167,7 @@ export class Renderer {
     this.tags?.reset();
     this.boosting = false;
     this.shake = 0;
+    this.dazzle = 0;
     this.gridTime = null;
     for (const view of this.views) view.reset();
   }
@@ -219,7 +223,6 @@ export class Renderer {
       fleet.place(racer.id, this.views[i].pose, this.time, i > 0);
     });
     fleet.end();
-    this.tricks.update(this.debug?.trick ? [fakeHazard(this.debug, car, world.track, this.time)] : hazards, world.track, this.time);
     const { showtime } = this.views[0].pose;
     this.lightCars(car, dt);
     this.key.position.set(...(showcase.group.visible ? showcase.light : world.scenery.light.from));
@@ -232,14 +235,20 @@ export class Renderer {
 
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
     this.particles.update(dt, focal);
+    if (this.debug?.trick) hazards = [fakeHazard(this.debug, player, world.track, this.time)];
+    this.tricks.update(hazards, { track: world.track, racers: new Map(field.map((r) => [r.id, r])), time: this.time, calm }, this.camera, focal);
     world.scenery.update({ time: this.time, camera: this.camera, excitement: showtime, sunHeight: showcase.group.visible ? showcase.sunHeight : null, stage, calm });
     for (const g of world.gates) g.update(this.time, dt);
     const racing = this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'paused';
     const tagged = rivals.map(({ driver, position }, i) => ({ driver, position, root: this.views[i + 1].pose.root }));
     tags.update(tagged, racing && !this.debug?.lineup, this.camera, this.renderer.getSize(this.size), this.time, dt);
 
+    const blinded = hazards.some((h) => h.kind === 'spotlight' && h.phase === 'active' && !h.decoyed && h.by !== player.id && isIn(car, player.spec, h, world.track.length));
+    // Eyes take longer to get used to the dark again. Going easy on them, both are slow and there is less of it.
+    this.dazzle += ((blinded ? (calm ? 0.35 : 1) : 0) - this.dazzle) * (1 - Math.exp(-(calm ? 2 : blinded ? 9 : 4) * dt));
+    if (this.dazzle < 0.002) this.dazzle = 0;
     const rush = Math.max(0, (car.speed / player.spec.maxSpeed - 0.8) / 0.2);
-    this.overlay.update(this.time, dt, stage && calm ? showtime * 0.3 : showtime, Math.min(1, rush), this.camera.aspect);
+    this.overlay.update(this.time, dt, stage && calm ? showtime * 0.3 : showtime, Math.min(1, rush), this.camera.aspect, this.dazzle);
 
     this.renderer.info.reset();
     this.renderer.clear();

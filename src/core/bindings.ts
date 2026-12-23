@@ -1,5 +1,5 @@
-/** For the car. Read continuously, but for the gear changes, which fire once per press. */
-export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime' | 'shiftUp' | 'shiftDown';
+/** For the car. Read continuously, but for the gear changes and the dirty trick, which fire once per press. */
+export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime' | 'shiftUp' | 'shiftDown' | 'trick';
 /** Fire once per press. */
 export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry' | 'up' | 'down' | 'transmission' | 'next';
 export type Action = DriveAction | MenuAction;
@@ -59,6 +59,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Not Shift and Ctrl: Ctrl+W closes the tab, and tapping Shift brings up Sticky Keys.
   shiftUp: { keys: ['KeyE'], pad: [PAD.RB] },
   shiftDown: { keys: ['KeyQ'], pad: [PAD.LB] },
+  // Shares Y with Retry and the gearbox, which do nothing in a race.
+  trick: { keys: ['KeyF'], pad: [PAD.Y] },
   confirm: { keys: ['Enter', 'Space'], pad: [PAD.A] },
   pause: { keys: ['Escape', 'KeyP'], pad: [PAD.START] },
   // Not B: that is Showtime, and a late boost would throw away the results screen.

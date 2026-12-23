@@ -1,5 +1,6 @@
 import type { EventBus, GamePhase } from '../core/events';
 import { findDriver } from '../race/roster';
+import { type TrickDef, TRICKS as ALL_TRICKS } from '../race/tricks';
 import { fillLine, linesFor, type McPlace, weightOf } from './lines';
 import { PlaceFight, type PlaceNews } from './place-fight';
 import type { McBeat, McCaption, McCard, McCategory, McFacts, McLine, McSlot, McSpeaker } from './types';
@@ -74,6 +75,8 @@ export const RULES: Record<McCategory, CueRule> = {
   trickWarn: { priority: 72, ttl: 0.5, cooldown: 0, field: true },
   trickHit: { priority: 66, ttl: 1.5, cooldown: 0, field: true, supersedes: ['trickWarn'] },
   trickDodged: { priority: 41, ttl: 2, cooldown: 0, field: true, supersedes: ['trickWarn'] },
+  // About as urgent as a hit: whoever pressed the button knows already. It is why there is a dodge, if there is one.
+  trickOwn: { priority: 65, ttl: 1.5, cooldown: 0, field: true, supersedes: ['trickWarn', 'trickDodged'] },
   // Welcome to the hub. The venue is introduced after it.
   tourHub: { priority: 2, ttl: 1, cooldown: 0 },
   rivalNamed: { priority: 2, ttl: 1, cooldown: 0 },
@@ -81,6 +84,8 @@ export const RULES: Record<McCategory, CueRule> = {
   venueIntro: { priority: 1, ttl: 1, cooldown: 0 },
   titleIdle: { priority: 0, ttl: 1, cooldown: 0 },
 };
+
+const TRICKS: Readonly<Record<string, TrickDef>> = ALL_TRICKS;
 
 const CHARS_PER_SECOND = 48;
 
@@ -282,7 +287,10 @@ export class Commentary {
       else this.cue('tourLost', cut ? 'cut' : undefined, { place });
     });
     bus.on('trick', ({ id, by, target, phase }) => {
-      if (phase === 'warn' && target === this.player) this.cueRace('trickWarn', id, { rival: by });
+      if (by === this.player) {
+        // An answer has no warning.
+        if (phase === (TRICKS[id].answers ? 'active' : 'warn')) this.cueRace('trickOwn', id);
+      } else if (phase === 'warn' && target === this.player) this.cueRace('trickWarn', id, { rival: by });
     });
     bus.on('trickResult', ({ id, by, who, result }) => {
       if (who === this.player) this.cueRace(result === 'hit' ? 'trickHit' : 'trickDodged', id, { rival: by });

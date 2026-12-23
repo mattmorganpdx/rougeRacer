@@ -55,7 +55,7 @@ export class GameUi {
     const start = () => game.start();
     const retry = () => game.retry();
     const quit = () => game.quit();
-    this.hud = new Hud(bus, ui, game, this.timing);
+    this.hud = new Hud(bus, ui, game, this.timing, options);
     const openSelect = () => game.openSelect();
     this.title = new TitleScreen(bus, ui, { resume: () => game.resumeTour(), freeRace: openSelect, newTour: () => game.openSelect('tour'), video: (stage) => game.playVideo(stage) });
     const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), next: () => game.confirm(), back: quit, harder: () => game.cycleDifficulty() };
@@ -100,12 +100,12 @@ export class GameUi {
     if (game.phase === 'paused' && game.bonus) this.options.adjustTiming(step * TIMING_STEP);
   }
 
-  /** The key of the options was pressed: the gearbox on the select screen, tricks on the venue screen, flashing where a bonus stage is paused. */
+  /** The key of the options was pressed: the gearbox on the select screen, tricks on the venue screen, flashing on the pause screen. */
   toggleOption(): void {
     const { game } = this;
     game.toggleTransmission();
     game.toggleTricks();
-    if (game.phase === 'paused' && game.bonus) this.options.toggleFlashing();
+    if (game.phase === 'paused') this.options.toggleFlashing();
   }
 
   /** Up (-1) or down (1) was pressed: along the menu, or through the driver's liveries or the variants of the venue. */
@@ -134,6 +134,7 @@ export class GameUi {
     if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
     this.pause.update(this.game, this.sound.muted, this.options);
     this.video.update(this.game);
+    dataset.flashing = this.options.reducedFlashing ? 'reduced' : 'full';
     this.title.update(this.game);
     this.select.update(this.game);
     this.venue.update(this.game);

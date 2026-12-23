@@ -87,6 +87,11 @@ function measureSlide(car: CarState): void {
   car.driftAngle = car.speed > 1 ? Math.atan2(car.vx * fz - car.vz * fx, car.speed) : 0;
 }
 
+/** Glam for something other than driving. None during Showtime, which is what the meter is counting down then. */
+export function awardGlam(car: CarState, amount: number, bus?: EventBus): void {
+  if (car.showtime === 0) addGlam(car, amount, bus);
+}
+
 function addGlam(car: CarState, amount: number, bus?: EventBus): void {
   const before = car.glam;
   car.glam = clamp(before + amount, 0, 1);
@@ -111,13 +116,7 @@ function updateDrift(car: CarState, input: CarInput, spec: CarSpec, dt: number, 
 
   if (!car.drifting) {
     const steering = Math.abs(input.steer) > DRIFT_STEER && car.steer * input.steer > 0;
-    if (!lifted && car.driftReady > 0 && steering && car.speed > spec.driftMinSpeed) {
-      car.drifting = true;
-      car.driftSide = Math.sign(input.steer);
-      car.driftTime = 0;
-      car.driftReady = 0;
-      bus?.emit('driftStart', {});
-    }
+    if (!lifted && car.driftReady > 0 && steering && car.speed > spec.driftMinSpeed) startDrift(car, Math.sign(input.steer), bus);
     return;
   }
 
@@ -125,6 +124,15 @@ function updateDrift(car: CarState, input: CarInput, spec: CarSpec, dt: number, 
   const tooSlow = groundSpeed(car) < spec.driftExitSpeed;
   const outOfAngle = car.driftTime > DRIFT_ENTRY_TIME && car.driftAngle * car.driftSide < spec.driftEndAngle;
   if (tooSlow || outOfAngle) endDrift(car, spec, !tooSlow && !lifted, bus);
+}
+
+/** The rear steps out, to the right with `side` 1 and to the left with -1. */
+export function startDrift(car: CarState, side: number, bus?: EventBus): void {
+  car.drifting = true;
+  car.driftSide = side;
+  car.driftTime = 0;
+  car.driftReady = 0;
+  bus?.emit('driftStart', {});
 }
 
 function endDrift(car: CarState, spec: CarSpec, clean: boolean, bus?: EventBus): void {

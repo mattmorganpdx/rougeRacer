@@ -3,6 +3,7 @@ import type { Racer } from '../race/racers';
 import { gapAlong } from '../race/tricks/road';
 import type { Hazard } from '../race/tricks/types';
 import type { Track } from '../track/types';
+import { chance } from './chance';
 import type { RacingLine } from './line';
 import type { AiProfile } from './types';
 
@@ -53,9 +54,14 @@ const LOYALTY = 2.5;
 /** Metres behind a car it follows at, and m/s of closing speed it allows itself per metre more than that. */
 const FOLLOW_GAP = 1.5;
 const FOLLOW_CLOSING = 0.9;
-/** Seconds ahead that a hazard on the road is steered round, and the metres left beside it. */
-const HAZARD_TIME = 1.6;
-const HAZARD_ROOM = 0.6;
+/** Seconds ahead that a hazard on the road is steered round, by a driver who has seen it coming and by one who has not, and the metres left beside it. */
+const HAZARD_TIME = { seen: 2.2, late: 0.55 };
+const HAZARD_ROOM = 1.4;
+/** Chance of seeing one coming, for the steadiest of drivers and for the most erratic. */
+const HEED = [0.95, 0.45] as const;
+/** Drivers more aggressive than this follow somebody else into a way through that is not theirs, from this many seconds off. */
+const CHEEK = 0.55;
+const LANE_TIME = 1.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -121,9 +127,16 @@ export class Traffic {
     let speed = Infinity;
     let want = line;
 
-    for (const { id, by, s, lateral, halfLength, halfWidth } of hazards) {
+    for (const { id, by, target, s, lateral, halfLength, halfWidth, advice, decoyed } of hazards) {
       const gap = gapAlong(car.s, s, this.track.length);
-      if (by === self.id || gap < -halfLength - this.spec.halfLength || gap > SIGHT + v * HAZARD_TIME) continue;
+      const mine = by === self.id;
+      if (advice === 'none' || gap < -halfLength - this.spec.halfLength) continue;
+      if (advice === 'take') {
+        if ((mine || this.profile.aggression > CHEEK) && gap - halfLength < v * LANE_TIME) want = clamp(lateral, road.lo, road.hi);
+        continue;
+      }
+      if (mine || (decoyed && target === self.id)) continue;
+      if (gap - halfLength > SIGHT + v * (this.heeds(id) ? HAZARD_TIME.seen : HAZARD_TIME.late)) continue;
       const berth = this.spec.halfWidth + halfWidth + HAZARD_ROOM;
       const side = passingSide(lateral, berth, road, want, this.sides.get(id));
       if (side === null) continue;
@@ -173,6 +186,13 @@ export class Traffic {
     this.shift += clamp(pace - this.shift, -SHIFT_RATE * dt, SHIFT_RATE * dt);
     this.offset += this.shift * dt;
     return { offset: this.offset, shift: this.shift, lateral: this.line.lateral[at(car.s)] + this.offset, speed };
+  }
+
+  /** Whether they see this one coming: the same answer every time for the same hazard. */
+  private heeds(id: string): boolean {
+    const { erratic, seed } = this.profile;
+    const number = [...id].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0), 7);
+    return chance(seed, number, 1) < HEED[0] + (HEED[1] - HEED[0]) * erratic;
   }
 
   /** Those close enough to matter, nearest first. */

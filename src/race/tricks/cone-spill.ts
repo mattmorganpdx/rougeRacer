@@ -8,7 +8,7 @@ const REACH = [22, 60] as const;
 /** Slower than this and there is time to walk round them, m/s. */
 const LEAST_SPEED = 30;
 /** Of the speed of whoever runs into them. */
-const KEPT = 0.85;
+const KEPT = 0.5;
 
 const behind = ({ self, track }: TrickContext): TrickSpot => ({ s: track.sampleAt(self.car.s - DROP).s, lateral: self.car.lateral });
 

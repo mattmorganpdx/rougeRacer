@@ -101,6 +101,7 @@ describe('default bindings', () => {
     ...(frame.car.showtime ? (['showtime'] as const) : []),
     ...(frame.car.shift === 1 ? (['shiftUp'] as const) : []),
     ...(frame.car.shift === -1 ? (['shiftDown'] as const) : []),
+    ...(frame.car.trick ? (['trick'] as const) : []),
     ...(['confirm', 'pause', 'back', 'retry', 'up', 'down', 'transmission', 'next'] as const).filter((action) => frame.pressed[action]),
   ];
 
@@ -129,7 +130,7 @@ describe('default bindings', () => {
     ['LB', { buttons: { 4: 1 } }, ['shiftDown']],
     ['Start', { buttons: { 9: 1 } }, ['pause']],
     ['View', { buttons: { 8: 1 } }, ['back']],
-    ['Y', { buttons: { 3: 1 } }, ['retry', 'transmission']],
+    ['Y', { buttons: { 3: 1 } }, ['trick', 'retry', 'transmission']],
   ])('pad %s', (_name, state, actions) => {
     const t = setup();
     t.slots[0] = pad(state);
@@ -212,7 +213,7 @@ describe('pads coming and going', () => {
     t.slots[0] = pad({ x: 1, buttons: { 0: 1 }, mapping: '' });
     t.slots[1] = { mapping: 'standard', axes: [], buttons: [] };
     const frame = t.read();
-    expect(frame.car).toEqual({ steer: 0, throttle: 0, brake: 0, showtime: false, shift: 0 });
+    expect(frame.car).toEqual({ steer: 0, throttle: 0, brake: 0, showtime: false, shift: 0, trick: false });
     expect(frame.pressed.confirm).toBe(false);
   });
 

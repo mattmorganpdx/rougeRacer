@@ -12,11 +12,10 @@ import { loadSettings, saveSettings } from './settings';
 import { songFor } from './songs';
 import { bandFor, hasTune } from './stage-cues';
 import { type StingerName, finishStinger } from './stingers';
+import { TRICK_CUES } from './trick-cues';
 
 const PUMP_MS = 30;
 const WALL_HIT_GAP = 0.12;
-/** A trick that lands on the player sounds like a wall hit at this speed, m/s. */
-const TRICK_THUMP = 7;
 /** Seconds between knocks: the player's own, and those overheard from the pack. */
 const CONTACT_GAP = { own: 0.12, others: 0.3 };
 /** A combo this long is missed when it is lost, and that sounds like a wall hit at this speed, m/s. */
@@ -114,11 +113,16 @@ export class GameAudio {
       this.lastContact[whose] = now;
       this.rig?.contact(now, hit);
     });
-    bus.on('trick', ({ target, phase }) => {
-      if (phase === 'warn' && target === this.racers[0]?.id) this.sting('trickWarn');
+    bus.on('trick', ({ id, by, target, phase }) => {
+      const player = this.racers[0]?.id;
+      const own = by === player && (phase === 'warn' || (phase === 'active' && id === 'synthia-encore'));
+      if (own || (phase === 'warn' && target === player)) this.sting(TRICK_CUES[id].cue);
     });
-    bus.on('trickResult', ({ who, result }) => {
-      if (this.listening && result === 'hit' && who === this.racers[0]?.id) this.rig?.wallHit(this.now(), TRICK_THUMP);
+    bus.on('trickResult', ({ id, who, result }) => {
+      if (!this.listening || who !== this.racers[0]?.id) return;
+      const { thump } = TRICK_CUES[id];
+      if (result === 'dodged') this.sting('trickDodged');
+      else if (thump) this.rig?.wallHit(this.now(), thump);
     });
     bus.on('bonusGate', ({ result, lane }) => {
       if (this.listening && result !== 'miss') this.rig?.gate(this.now(), lane, result);

@@ -93,7 +93,7 @@ describe('traffic', () => {
   });
 
   const cones = (gap: number, lateral: number, by = 'razz'): Hazard => ({
-    id: 'cones', kind: 'cone-spill', by, target: null, phase: 'active', time: 0, s: START + gap, lateral, halfLength: 2, halfWidth: 1.7,
+    id: 'cones', kind: 'cone-spill', by, target: null, phase: 'active', time: 0, s: START + gap, lateral, halfLength: 2, halfWidth: 1.7, advice: 'avoid', decoyed: false,
   });
 
   it('steers round a hazard, from the side it is on, without slowing for it', () => {
@@ -104,6 +104,32 @@ describe('traffic', () => {
 
   it('takes no notice of one far off, behind, well to the side, or of its own doing', () => {
     for (const hazard of [cones(200, 0), cones(-20, 0), cones(40, 6), cones(40, 0, 'glim')]) expect(plan([], {}, [hazard]).offset).toBe(0);
+  });
+});
+
+describe('dirty tricks', () => {
+  const hazard = (rest: Partial<Hazard>): Hazard => ({
+    id: 'h', kind: 'cone-spill', by: 'razz', target: null, phase: 'active', time: 0, s: START + 40, lateral: 0.5, halfLength: 2, halfWidth: 1.7, advice: 'avoid', decoyed: false, ...rest,
+  });
+
+  it('has no quarrel with one that is not on the road, or has gone for a hologram of them', () => {
+    expect(plan([], {}, [hazard({ advice: 'none' })]).offset).toBe(0);
+    expect(plan([], {}, [hazard({ target: 'glim', decoyed: true })]).offset).toBe(0);
+    expect(plan([], {}, [hazard({ target: 'kit', decoyed: true })]).offset).not.toBe(0);
+  });
+
+  it('gets into a way through that is theirs, and into somebody else’s only if they have the cheek', () => {
+    const lane = { advice: 'take', kind: 'loophole', s: START + 60, lateral: 5, halfLength: 50, halfWidth: 1.6 } as const;
+    expect(plan([], { aggression: 0.1 }, [hazard({ ...lane, by: 'glim' })]).offset).toBeGreaterThan(3);
+    expect(plan([], { aggression: 0.1 }, [hazard(lane)]).offset).toBe(0);
+    expect(plan([], { aggression: 0.9 }, [hazard(lane)]).offset).toBeGreaterThan(3);
+  });
+
+  it('is seen from far off by nearly everybody steady, and by fewer of the erratic', () => {
+    const far = (erratic: number) => Array.from({ length: 60 }, (_, i) => plan([], { erratic }, [hazard({ id: `h ${i}`, s: START + 80 })]).offset !== 0).filter(Boolean).length;
+    expect(far(0)).toBeGreaterThan(50);
+    expect(far(1)).toBeLessThan(40);
+    expect(far(1)).toBeGreaterThan(15);
   });
 });
 

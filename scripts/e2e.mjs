@@ -75,8 +75,9 @@ async function openGame({ soundNeedsKey = false } = {}) {
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !EXPECTED.test(m.text()) && problems.push(`console: ${m.text()}`));
 
   await page.addInitScript(() => {
-    const CODES = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
-    const BUTTONS = [14, 15, 7, 6, 1];
+    // In the order of `KEYS` in src/dev/bot-keys.ts.
+    const CODES = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyE', 'KeyQ', 'KeyF'];
+    const BUTTONS = [14, 15, 7, 6, 1, 5, 4, 3];
     const phase = () => document.getElementById('ui')?.dataset.phase;
     const e2e = (window.__e2e = {
       /** Keys to hold on each step of the race, and how. */
@@ -550,7 +551,7 @@ async function goOnTour() {
   await KEYS.confirm();
   await reach('racing');
   // Each of them during the warning and on the road, wherever the player is by then.
-  const tricks = firstStop.events.filter((e) => e.type === 'trick' && e.payload.phase !== 'end').map(({ t, payload: { phase } }, i) => [`${Math.floor(i / 2) + 1}-${phase}`, Math.round((t + (phase === 'warn' ? 0.7 : 1.2)) * 60)]);
+  const tricks = firstStop.events.filter((e) => e.type === 'trick' && e.payload.phase !== 'end').map(({ t, payload: { id, phase } }, i) => [`${i + 1}-${id}-${phase}`, Math.round((t + (phase === 'warn' ? 0.7 : 1.2)) * 60)]);
   expect('tricks in the race', tricks.length, (n) => n > 0);
   for (const [name, step] of tricks) {
     await atStep(step);

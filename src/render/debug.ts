@@ -1,7 +1,7 @@
 import type { CarState } from '../car/types';
 import type { Racer } from '../race/racers';
 import { type CarColors, ROSTER } from '../race/roster';
-import type { Hazard, TrickId } from '../race/tricks';
+import { type Hazard, type TrickDef, type TrickId, TRICKS } from '../race/tricks';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
 import type { CameraPose } from './chase-camera';
@@ -17,7 +17,8 @@ import type { CameraPose } from './chase-camera';
  *   ?lineup=rear|quarter|side|front  the whole field parked three by three in roster order, seen from there through a
  *                       long lens; with `view`, at that fraction of the lap
  *   ?paint=plain|tour|encore  everyone in the same grey, to judge the cars by shape alone, or in that livery
- *   ?trick=cone-spill&phase=warn|active  that dirty trick 14 m ahead of the player, by default active
+ *   ?trick=<id>&phase=warn|active  with `view`: that dirty trick going on in front of the player or being done to them, by
+ *                       default active, with whoever does it where they would be
  * They only change what is drawn; the simulation never sees them.
  */
 export interface DebugView {
@@ -49,6 +50,21 @@ const TURNS: Record<string, number> = { rear: 0, quarter: 2.5, side: Math.PI / 2
 /** Metres between the cars of a line-up, across and along the road. */
 const SPREAD = { across: 4.6, along: 12 };
 
+/** For each `?trick`, where the middle of it is and where the culprit is, during the warning and after it. */
+const STAGED: Record<TrickId, Record<Hazard['phase'], { at: Place; culprit: Place }>> = {
+  'cone-spill': { warn: { at: [13, 0], culprit: [17, 0] }, active: { at: [14, 0], culprit: [34, 1] } },
+  slick: { warn: { at: [12, 0], culprit: [17, 0] }, active: { at: [14, 0], culprit: [36, 1] } },
+  spotlight: { warn: { at: [0, 3.2], culprit: [-18, 0] }, active: { at: [0, 0], culprit: [-18, 0] } },
+  loophole: { warn: { at: [62, 5.6], culprit: [9, 3] }, active: { at: [54, 5.6], culprit: [19, 5.4] } },
+  feedback: { warn: { at: [-4, 0], culprit: [17, 0] }, active: { at: [2, 0], culprit: [23, 0] } },
+  inquiry: { warn: { at: [0, 0], culprit: [-25, 0] }, active: { at: [0, 0], culprit: [-25, 0] } },
+  'synthia-encore': { warn: { at: [0, 0], culprit: [0, 0] }, active: { at: [0, 0], culprit: [0, 0] } },
+};
+
+const stagedTrick = ({ trick, phase }: DebugView) => (trick && trick in TRICKS ? { id: trick as TrickId, def: TRICKS[trick as TrickId] as TrickDef, phase: phase === 'warn' ? ('warn' as const) : ('active' as const) } : null);
+/** Whoever is there to do it, or failing that the player. */
+const culpritOf = ({ owner }: TrickDef): string => ('driver' in owner ? owner.driver : 'band' in owner && owner.band === 'misfires' ? 'razz' : '');
+
 const PLAIN: CarColors = { body: 0xb0a8c8, accent: 0x8078a0 };
 /** The whole roster by id in each `?paint`, kept because a new definition means a new model. */
 const PAINTED = new Map(
@@ -75,8 +91,9 @@ export function applyDebugView(debug: DebugView, racers: readonly Readonly<Racer
     const car = { ...racer.car };
     const input = { ...racer.input };
     if (debug.at !== null && i === 0) park(car, track, debug.at * track.length, 0);
-    const place = i > 0 && formation?.[i - 1];
-    if (place) park(car, track, debug.at! * track.length + place[0], place[1]);
+    const staged = stagedTrick(debug);
+    const place = i > 0 && staged && racer.id === culpritOf(staged.def) ? STAGED[staged.id][staged.phase].culprit : i > 0 && formation?.[i - 1];
+    if (place && debug.at !== null) park(car, track, debug.at * track.length + place[0], place[1]);
     const fx = i === 0 ? debug.fx : i % 2 ? debug.rivalFx : null;
     if (fx === 'drift') slide(car, i % 4 === 3 ? -0.55 : 0.55);
     if (fx === 'showtime') car.showtime = 2;
@@ -85,9 +102,14 @@ export function applyDebugView(debug: DebugView, racers: readonly Readonly<Racer
   });
 }
 
-export const fakeHazard = ({ trick, phase }: DebugView, car: Readonly<CarState>, track: Track, time: number): Hazard => ({
-  id: 'debug', kind: trick as TrickId, by: '', target: null, phase: phase === 'warn' ? 'warn' : 'active', time, s: track.sampleAt(car.s + 14).s, lateral: 0, halfLength: 2, halfWidth: 2,
-});
+export function fakeHazard(debug: DebugView, player: Readonly<Racer>, track: Track, time: number): Hazard {
+  const { id, def, phase } = stagedTrick(debug) ?? { id: 'cone-spill' as const, def: TRICKS['cone-spill'] as TrickDef, phase: 'active' as const };
+  const [ahead, lateral] = STAGED[id][phase].at;
+  return {
+    id: 'debug', kind: id, by: culpritOf(def) || player.id, target: player.id, phase, time: phase === 'warn' ? 0.8 : 1 + (time % 0.5), s: track.sampleAt(player.car.s + ahead).s, lateral, ...def.size,
+    advice: def.advice ?? 'avoid', decoyed: false,
+  };
+}
 
 /** On the beach straight, unless told otherwise. */
 const lineupAt = (debug: DebugView, track: Track) => (debug.at ?? 0.02) * track.length;

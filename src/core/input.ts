@@ -6,7 +6,7 @@ import { rampSteer, stickCurve, triggerCurve } from './input-curves';
 export type Pad = Pick<Gamepad, 'mapping' | 'axes'> & { readonly buttons: readonly Pick<GamepadButton, 'pressed' | 'value'>[] };
 
 export interface InputFrame {
-  /** For the physics: held controls, and a gear change on the step it is pressed. */
+  /** For the physics: held controls, and a gear change or a trick on the step it is pressed. */
   car: CarInput;
   /** Pressed since the previous read, or before it if the same key was pressed twice. Directions fire once per push however long they are held, and drive the car as well. */
   pressed: Readonly<Record<PressAction, boolean>>;
@@ -97,6 +97,7 @@ export class Input {
         brake: Math.max(this.key('brake'), this.button(pads, 'brake'), this.axis(pads, 'brake')),
         showtime: this.key('showtime') > 0 || this.padDown(pads, 'showtime'),
         shift: this.shift(pads),
+        trick: this.press(pads, 'trick'),
       },
       pressed: {
         confirm: this.press(pads, 'confirm'),

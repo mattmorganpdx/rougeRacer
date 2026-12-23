@@ -129,7 +129,7 @@ export class Particles {
   }
 }
 
-/** Full-screen pass of light: speed streaks near top speed, and the hologram star show during Showtime. */
+/** Full-screen pass of light: speed streaks near top speed, and the hologram star show during Showtime, and a searchlight in the eyes. */
 export class Overlay {
   private scene = new THREE.Scene();
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -139,6 +139,7 @@ export class Overlay {
     burst: { value: 0 },
     rush: { value: 0 },
     glare: { value: 0 },
+    dazzle: { value: 0 },
     aspect: { value: 16 / 9 },
     cA: { value: new THREE.Color(PAL.hotPink) },
     cB: { value: new THREE.Color(PAL.cyan) },
@@ -159,7 +160,7 @@ export class Overlay {
           void main() { vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         fragmentShader: `
           varying vec2 vP;
-          uniform float time, show, burst, rush, aspect, glare;
+          uniform float time, show, burst, rush, aspect, glare, dazzle;
           uniform vec3 cA, cB, cC;
           ${STAR_GLSL}
           float hash(float n) { return fract(sin(n * 91.345) * 47453.5453); }
@@ -200,6 +201,11 @@ export class Overlay {
               float ring = step(0.0, starShape(p, R)) - step(0.0, starShape(p, R * 0.8));
               c += mix(cC, vec3(1.0), burst) * ring * min(1.0, burst * 2.0) + vec3(1.0, 0.8, 0.95) * burst * burst * 0.6 * (1.0 - 0.75 * glare);
             }
+            // In a searchlight: everything but the edges goes pale, with rays coming in from the top.
+            if (dazzle > 0.001) {
+              float rays = 0.8 + 0.2 * sin(atan(vP.x * aspect - 0.4, 1.6 - vP.y) * 34.0);
+              c += vec3(1.0, 0.94, 0.7) * dazzle * rays * mix(0.62, 0.2, smoothstep(0.1, 1.5, length(vec2(p.x, p.y - 0.3))));
+            }
             gl_FragColor = vec4(c, glare * 0.9 * min(1.0, max(c.r, max(c.g, c.b))));
           }`,
       }),
@@ -221,8 +227,10 @@ export class Overlay {
     this.uniforms.burst.value = 0;
   }
 
-  update(time: number, dt: number, show: number, rush: number, aspect: number): void {
+  /** `dazzle` is how blinded the player is, 0..1. */
+  update(time: number, dt: number, show: number, rush: number, aspect: number, dazzle = 0): void {
     const u = this.uniforms;
+    u.dazzle.value = dazzle;
     u.time.value = time;
     u.show.value = show;
     u.rush.value = rush;
@@ -232,7 +240,7 @@ export class Overlay {
 
   render(renderer: THREE.WebGLRenderer): void {
     const u = this.uniforms;
-    if (u.show.value < 0.001 && u.rush.value < 0.001 && u.burst.value <= 0) return;
+    if (u.show.value < 0.001 && u.rush.value < 0.001 && u.dazzle.value < 0.001 && u.burst.value <= 0) return;
     renderer.render(this.scene, this.camera);
   }
 }

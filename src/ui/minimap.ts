@@ -1,6 +1,7 @@
 import type { GameView } from '../core/game';
 import type { Track } from '../track/types';
 import { cssColor } from './field';
+import { lost } from './jam';
 
 /** Side of the square the map is drawn in, and the margin left round it for the dots, in SVG units. */
 const SIZE = 100;
@@ -112,6 +113,15 @@ export class MiniMap extends TrackMap {
       });
       this.dots.set(id, { node, at: '' });
     }
+  }
+
+  /** Everybody somewhere they are not, until the next `update`. */
+  scramble(tick: number): void {
+    [...this.dots.values()].forEach((dot, i) => {
+      const { x, y } = lost(i, tick);
+      dot.at = '';
+      dot.node.setAttribute('transform', `translate(${(x * this.fit.width).toFixed(1)} ${(y * this.fit.height).toFixed(1)})`);
+    });
   }
 
   update(racers: GameView['racers']): void {
