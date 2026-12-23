@@ -521,6 +521,7 @@ describe('Game with a choice of driver', () => {
 });
 
 describe('Game with a choice of venue', () => {
+  const here: VenueDef = { ...neonBoardwalkVenue, extended: undefined };
   const elsewhere: VenueDef = {
     ...neonBoardwalkVenue,
     id: 'elsewhere',
@@ -536,7 +537,7 @@ describe('Game with a choice of venue', () => {
   function setupTour(store: KeyValueStore | null = null, options: { track?: string; venues?: VenueDef[] } = {}) {
     const bus = new EventBus();
     const game: Game = new Game({
-      venues: [neonBoardwalkVenue, elsewhere], roster: ROSTER, bus, store, step: (car, input) => void (car === game.car && fakeStep(car, input)), ...options,
+      venues: [here, elsewhere], roster: ROSTER, bus, store, step: (car, input) => void (car === game.car && fakeStep(car, input)), ...options,
     });
     const log: string[] = [];
     bus.on('gridReset', () => log.push(`gridReset ${game.track.def.id}`));
@@ -560,7 +561,7 @@ describe('Game with a choice of venue', () => {
 
   it('moves the field to the venue picked, then announces it', () => {
     const { game, log, openVenue } = setupTour();
-    expect(game).toMatchObject({ venue: neonBoardwalkVenue, variant: 'standard' });
+    expect(game).toMatchObject({ venue: here, variant: 'standard' });
     openVenue();
     const before = game.racers;
     game.selectVenue('elsewhere');
@@ -594,7 +595,7 @@ describe('Game with a choice of venue', () => {
     run(4.5);
     game.selectVenue('elsewhere');
     expect(game.phase).toBe('racing');
-    expect(game.venue).toBe(neonBoardwalkVenue);
+    expect(game.venue).toBe(here);
     openVenue();
   });
 
@@ -675,7 +676,7 @@ describe('Game with a choice of venue', () => {
   });
 
   it('goes back to the only stop there is', () => {
-    const { game, log, race } = setupTour(null, { venues: [neonBoardwalkVenue] });
+    const { game, log, race } = setupTour(null, { venues: [here] });
     race();
     log.length = 0;
     game.openNextVenue();
@@ -723,8 +724,8 @@ describe('Game with a choice of venue', () => {
     openVenue();
     game.selectVenue('elsewhere', 'reverse');
     expect(setupTour(store, { track: 'neon-boardwalk:night' }).game).toMatchObject({ venue: elsewhere, variant: 'reverse' });
-    expect(setupTour(store, { venues: [neonBoardwalkVenue] }).game).toMatchObject({ venue: neonBoardwalkVenue, variant: 'standard' });
-    expect(setupTour(null, { track: 'neon-boardwalk:night' }).game).toMatchObject({ venue: neonBoardwalkVenue, variant: 'night' });
+    expect(setupTour(store, { venues: [here] }).game).toMatchObject({ venue: here, variant: 'standard' });
+    expect(setupTour(null, { track: 'neon-boardwalk:night' }).game).toMatchObject({ venue: here, variant: 'night' });
     expect(() => setupTour(null, { track: 'nowhere' })).toThrow(/nowhere/);
   });
 
@@ -736,6 +737,32 @@ describe('Game with a choice of venue', () => {
     openVenue();
     game.selectVenue('elsewhere');
     expect(game.venue).toBe(elsewhere);
+  });
+});
+
+describe('Game at a venue that is still on its way', () => {
+  it('stays on the venue screen until it is there, and lets the player go elsewhere', () => {
+    const there = new Set(['neon-boardwalk']);
+    const game = new Game({ roster: [GLIM], bus: new EventBus(), isReady: ({ def }) => there.has(def.id) });
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds / DT); i++) game.update(DT, idle);
+    };
+    game.openSelect();
+    game.openVenue();
+    expect(game.ready).toBe(true);
+    game.selectVenue('galleria-loop');
+    expect(game.ready).toBe(false);
+    game.confirm();
+    game.start();
+    run(1);
+    expect(game.phase).toBe('venue');
+    game.selectVenue('neon-boardwalk');
+    game.selectVenue('galleria-loop');
+    there.add('galleria-loop');
+    expect(game.ready).toBe(true);
+    game.confirm();
+    expect(game.phase).toBe('countdown');
+    expect(game.track.def.id).toBe('galleria-loop');
   });
 });
 

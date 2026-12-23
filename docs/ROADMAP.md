@@ -65,7 +65,7 @@ ratings, the nine specs (`car/specs.ts`), the model registry
 | #15 Transmission and liveries | `car/`, `core/` | Manual gearbox option; unlockable liveries |
 | #43 M3 playtest pass | all | Balance of the nine cars, field balance for each |
 
-## M4 — More road
+## M4 — More road ✅
 
 Three more circuits, reverse/night/extended variants, a venue screen and a song
 for each venue.
@@ -83,7 +83,7 @@ lines (`mc/venues/`), the `venue` phase and `Game.selectVenue`, and the
 | #51 Laser Peak | the same | The mountain |
 | #52 Backlot Boulevard | the same | The studio lot |
 | #53 Venue screen | `ui/` | The tour poster; tour progress |
-| #54 M4 playtest pass | all | Four venues as a tour, extended Neon Boardwalk |
+| #54 M4 playtest pass | all | Four venues as a tour: balance of every car everywhere, extended Neon Boardwalk, venues loaded one by one |
 
 ## M5 — Tour mode
 

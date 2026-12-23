@@ -16,6 +16,9 @@ const DRIFT_BEND = 1 / 115;
 const DRIFT_TURN = 0.5;
 /** Corners that grip alone takes at this fraction of top speed gain nothing from a drift. */
 const FLAT_OUT = 0.92;
+/** The gentlest bend and the least turn of a corner to slide for show. */
+const SHOW_BEND = 1 / 150;
+const SHOW_TURN = 0.4;
 /** Slide angle the plan counts on, as a fraction of the car's limit. The rest is for corrections. */
 const SLIDE_USE = 0.78;
 /** Fraction of the brakes the plan counts on. */
@@ -39,22 +42,28 @@ export function cornerSpeed(spec: CarSpec, bend: number, sliding: boolean): numb
   return sliding ? Math.max(lo, Math.min(CEILING, slideYaw(spec) / k)) : lo;
 }
 
+/** Every corner a player would slide, tightest first, whether or not it is any quicker. */
+export const showZones = (line: RacingLine, spec: CarSpec): DriftZone[] => zonesOf(line, spec, SHOW_BEND, SHOW_TURN, Infinity);
+
 /** The corners worth drifting in this car, tightest first. */
-export function driftZones(line: RacingLine, spec: CarSpec): DriftZone[] {
+export const driftZones = (line: RacingLine, spec: CarSpec): DriftZone[] => zonesOf(line, spec, DRIFT_BEND, DRIFT_TURN, FLAT_OUT);
+
+/** Corners with bends of at least `gentlest` all the way, that turn more than `least`, and are slower than `flat` of top speed on grip alone. */
+function zonesOf(line: RacingLine, spec: CarSpec, gentlest: number, least: number, flat: number): DriftZone[] {
   const { curvature, step } = line;
   const n = curvature.length;
   const at = (i: number) => curvature[i % n];
   const found: (DriftZone & { bend: number })[] = [];
   // Start on a straight, so that no corner is cut in two by the start line.
-  const start = curvature.findIndex((k) => Math.abs(k) < DRIFT_BEND);
+  const start = curvature.findIndex((k) => Math.abs(k) < gentlest);
   for (let i = start; i < start + n; ) {
     const side = Math.sign(at(i));
     let [j, turn, bend] = [i, 0, 0];
-    for (; j < start + n && at(j) * side > DRIFT_BEND; j++) {
+    for (; j < start + n && at(j) * side > gentlest; j++) {
       turn += Math.abs(at(j)) * step[j % n];
       bend = Math.max(bend, Math.abs(at(j)));
     }
-    if (turn > DRIFT_TURN && cornerSpeed(spec, bend, false) < spec.maxSpeed * FLAT_OUT) found.push({ from: i % n, to: (i % n) + j - i, side, bend });
+    if (turn > least && cornerSpeed(spec, bend, false) < spec.maxSpeed * flat) found.push({ from: i % n, to: (i % n) + j - i, side, bend });
     i = Math.max(j, i + 1);
   }
   return found.sort((a, b) => b.bend - a.bend).map(({ from, to, side }) => ({ from, to, side }));

@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { trackDefs } from '../../track/tracks';
 import { disposeTree } from '../world';
-import { THEMES } from './index';
+import { loadTheme, themeNow } from './index';
 
-describe.each(trackDefs.map((def) => [def.id, def] as const))('the theme of %s', (_, def) => {
-  const theme = THEMES[def.theme];
+describe.each(trackDefs.map((def) => [def.id, def] as const))('the theme of %s', async (_, def) => {
+  const theme = await loadTheme(def.theme);
 
   it('exists, and dresses every kind of zone on the track', () => {
-    expect(theme, def.theme).toBeDefined();
+    expect(themeNow(def.theme)).toBe(theme);
     for (const { kind } of def.zones ?? []) expect(theme.zones).toContain(kind);
   });
 

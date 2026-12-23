@@ -3,11 +3,20 @@
 *Big hair. Bigger slides.*
 
 A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Nine drivers to
-pick from, eight rivals, one venue so far, by day, at night and in reverse, three laps, and a clock that only checkpoints can feed.
+pick from, eight rivals, four venues, each also in reverse, at night and the long way round, and a clock that only checkpoints can feed.
 
 ![Razz off the back of the grid on Neon Boardwalk, with Kit alongside and the pack ahead](docs/screens/field.png)
 
 ![Tonight's line-up: Cortina and the Duchess on the turntable, in the Crown Jewels livery](docs/screens/select.png)
+
+## The tour
+
+| | |
+|---|---|
+| ![Neon Boardwalk](docs/screens/boardwalk.png) **Neon Boardwalk**: seaside sweepers, a pier with a road through it, and a hill to fall off | ![Galleria Loop](docs/screens/galleria-atrium.png) **Galleria Loop**: in one door of the mall, round the fountain, and over the roof of the car park |
+| ![Laser Peak](docs/screens/laser-peak.png) **Laser Peak**: up through the pines, over the top under the lasers, and down to the ice | ![Backlot Boulevard](docs/screens/backlot.png) **Backlot Boulevard**: a studio lot at dawn, with a road through four sets |
+
+![The tour poster](docs/screens/venue.png)
 
 ## Play
 
@@ -48,10 +57,11 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest cars` | The good bot in each of the nine cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
 | `pnpm playtest gears` | Automatic against manual in each car, and against never changing gear. Takes `--seeds N`. The two above take `--manual`. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse. Takes about nine minutes and saves screenshots. |
+| `pnpm balance` | How often the good bot wins in each of the nine cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues. Takes about twenty minutes and saves screenshots; `--venue` for just one venue takes nine. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
-| `pnpm worlds` | Builds every venue in one renderer: time to build, draw calls and triangles at the heaviest view, and a check that switching leaks nothing. |
+| `pnpm worlds` | Builds every venue in one renderer: time to build, draw calls and triangles at the heaviest view, and a check that switching leaks nothing. `GPU=1` draws on the real graphics card and times a frame. |
 | `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels. Give it a folder to get WAVs to listen to, and `--song id` to play everything over another song. |
 
 `playtest`, `map`, `shot` and `e2e` take `--venue <id>` and `--variant standard|reverse|night|extended`; without them they are at Neon

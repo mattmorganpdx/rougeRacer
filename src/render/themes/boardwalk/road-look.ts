@@ -11,6 +11,8 @@ function wall(zone: ZoneKind | null, panel: number, side: 1 | -1): [body: number
       return [panel ? PAL.white : scaleHex(PAL.pink, 0.95), PAL.white];
     case 'hill':
       return [panel ? PAL.steel : scaleHex(PAL.steel, 0.85), panel ? PAL.yellow : PAL.ink];
+    case 'relay':
+      return [panel ? PAL.steel : scaleHex(PAL.steel, 0.85), panel ? PAL.cyan : PAL.ink];
     case 'stage':
       return [panel ? PAL.indigo : scaleHex(PAL.violet, 0.7), PAL.yellow];
     default:
@@ -23,6 +25,7 @@ function ground(zone: ZoneKind | null, band: number): [top: number, bank: number
     case 'beach':
       return [band ? SEASIDE.boards : SEASIDE.boardsAlt, SEASIDE.sand];
     case 'hill':
+    case 'relay':
       return [band ? SEASIDE.grass : scaleHex(SEASIDE.grass, 0.94), SEASIDE.rock];
     default:
       return [band ? PAL.plaza : scaleHex(PAL.plaza, 1.12), PAL.indigo];

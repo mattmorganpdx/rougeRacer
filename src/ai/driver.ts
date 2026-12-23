@@ -2,8 +2,8 @@ import { DRIFT_STEER, gripYaw, PEDAL_ON } from '../car/physics';
 import type { CarInput, CarSpec, CarState } from '../car/types';
 import type { Track } from '../track/types';
 import { type RacingLine, racingLine } from './line';
-import { bandScale } from './pace';
-import { type DriftZone, driftZones, flyingLap, speedLimits } from './speed';
+import { bandScale, PUSH } from './pace';
+import { type DriftZone, driftZones, flyingLap, showZones, speedLimits } from './speed';
 import { Traffic, type TrafficPlan } from './traffic';
 import type { AiProfile, CreateDriver, Driver, DriverContext } from './types';
 
@@ -97,6 +97,8 @@ class RacingDriver implements Driver {
   /** How far beyond `limits` there is anything left, as a multiplier. */
   private reserve: number;
   private zones: DriftZone[];
+  /** Those to slide when far enough behind, and the band's multiplier from which that is. */
+  private show: { zones: DriftZone[]; from: number };
   /** Per sample, whether Showtime would be put to use from here. */
   private open: boolean[];
   private traffic: Traffic;
@@ -119,6 +121,8 @@ class RacingDriver implements Driver {
     this.line = racingLine(track, CLEARANCE, profile.line);
     const suited = driftZones(this.line, spec);
     this.zones = suited.slice(0, Math.round(suited.length * profile.drift));
+    const { slideFrom } = track.def.rivals ?? {};
+    this.show = slideFrom === undefined ? { zones: this.zones, from: Infinity } : { zones: showZones(this.line, spec), from: 1 + PUSH * slideFrom };
     const cornering = CORNERING[0] + (CORNERING[1] - CORNERING[0]) * profile.pace;
     this.limits = speedLimits(this.line, spec, this.zones, cornering);
     this.reserve = NERVE / cornering;
@@ -147,7 +151,7 @@ class RacingDriver implements Driver {
     if (recovery) return recovery;
 
     this.stationShift += clamp(this.form * STATION_FORM - this.stationShift, -STATION_DRIFT * dt, STATION_DRIFT * dt);
-    const scale = bandScale(self, racers, this.profile.station + this.stationShift);
+    const scale = bandScale(self, racers, this.profile.station + this.stationShift, this.track.def.rivals);
     const i = this.index(car.s);
     const need = this.bendNeeded(car, v, plan);
     const limit = Math.min(this.limits[i] * Math.min(scale * this.mood(car, racers), this.reserve), plan.speed);
@@ -160,7 +164,7 @@ class RacingDriver implements Driver {
     let steer = clamp(this.wheel(car, v, need, throttle), -1, 1);
 
     this.lift = Math.max(0, this.lift - dt);
-    const zone = car.drifting ? undefined : this.zoneFor(car, v);
+    const zone = car.drifting ? undefined : this.zoneFor(car, v, scale > this.show.from ? this.show.zones : this.zones);
     if (zone && v > this.spec.driftMinSpeed + 1 && v < limit + THROW_EXCESS) {
       brake = 0;
       if (car.driftReady === 0 && this.lift === 0) this.lift = LIFT_TIME;
@@ -197,12 +201,12 @@ class RacingDriver implements Driver {
     return this.luck;
   }
 
-  /** The zone to be starting a drift for, if any. */
-  private zoneFor(car: Readonly<CarState>, v: number): DriftZone | undefined {
+  /** The one of these zones to be starting a drift for, if any. */
+  private zoneFor(car: Readonly<CarState>, v: number, zones: readonly DriftZone[]): DriftZone | undefined {
     const n = this.limits.length;
     const at = this.index(car.s);
     const ahead = at + (v * TURN_IN) / this.track.sampleSpacing;
-    return this.zones.find(({ from, to }) => [0, n].some((lap) => ahead + lap >= from && at + lap < from + (to - from) * LATE));
+    return zones.find(({ from, to }) => [0, n].some((lap) => ahead + lap >= from && at + lap < from + (to - from) * LATE));
   }
 
   private pedals(excess: number, over: number): { throttle: number; brake: number } {
