@@ -18,7 +18,8 @@ const wavDir = args[0];
 const SONG_SPREAD = 2;
 const server = await createServer({ server: { port: 0, watch: null }, logLevel: 'error' });
 await server.listen();
-const browser = await chromium.launch({ channel: 'chrome' });
+// There is nothing to be seen.
+const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-gpu'] });
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
