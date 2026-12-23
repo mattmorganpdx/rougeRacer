@@ -38,17 +38,17 @@ export class CarFx {
     this.particles.clear();
   }
 
-  /** Player first. */
-  emit(cars: readonly FxCar[], dt: number): void {
+  /** Player first. If `calm` there are few stars round the player, and none that fly in the face of whoever is looking. */
+  emit(cars: readonly FxCar[], dt: number, calm = false): void {
     const [player, ...rivals] = cars;
     const slide = Math.min(1, Math.abs(slipAngle(player.car)) / 0.6);
     const rates = shareFx(rivals.map(({ car, view }) => ({ drifting: car.drifting, showtime: car.showtime > 0, distance: view.pose.distance })));
-    rates.unshift({ smoke: player.car.drifting ? 80 + 90 * slide : 0, stars: player.car.showtime > 0 ? 70 : 0 });
+    rates.unshift({ smoke: player.car.drifting ? 80 + 90 * slide : 0, stars: player.car.showtime > 0 ? (calm ? 14 : 70) : 0 });
     rates.forEach((rate, i) => {
       const debt = (this.debts[i] ??= { smoke: 0, stars: 0 });
       const share = i === 0 ? 'player' : 'rivals';
       for (debt.smoke += rate.smoke * dt; debt.smoke > 1; debt.smoke--) this.smoke(share, cars[i]);
-      for (debt.stars += rate.stars * dt; debt.stars > 1; debt.stars--) this.star(share, cars[i]);
+      for (debt.stars += rate.stars * dt; debt.stars > 1; debt.stars--) this.star(share, cars[i], calm);
     });
   }
 
@@ -61,10 +61,13 @@ export class CarFx {
     this.particles.spawn(share, 'smoke', at, v, size, SMOKE_LIFE * (0.5 + Math.random() * 0.5), tone);
   }
 
-  private star(share: ParticleShare, { car, view }: FxCar): void {
+  private star(share: ParticleShare, { car, view }: FxCar, calm = false): void {
     const player = share === 'player';
-    const at = player ? view.at(rnd(9), 0.3 + Math.random() * 3, 2 + rnd(10)) : view.at(rnd(4), 0.3 + Math.random() * 2, -1 + rnd(4));
-    const v = new THREE.Vector3(car.vx * 0.55 + rnd(5), 1 + Math.random() * 4, car.vz * 0.55 + rnd(5));
+    const around = player && !calm;
+    const at = around ? view.at(rnd(9), 0.3 + Math.random() * 3, 2 + rnd(10)) : view.at(rnd(4), 0.3 + Math.random() * 2, (player ? 2 : -1) + rnd(4));
+    // Left behind, they go past the camera, and one of those can fill the picture.
+    const along = player && calm ? 1 : 0.55;
+    const v = new THREE.Vector3(car.vx * along + rnd(5), 1 + Math.random() * 4, car.vz * along + rnd(5));
     const size = (0.3 + Math.random() * 0.5) * (player ? 1 : 1 + view.pose.distance / 60);
     this.particles.spawn(share, 'star', at, v, size, STAR_LIFE * (0.6 + Math.random() * 0.4), pick(STARS));
   }

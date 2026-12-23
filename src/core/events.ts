@@ -3,6 +3,7 @@ import type { LiveryId } from '../race/roster';
 import type { TourDifficulty } from '../race/tour';
 import type { TrickId, TrickPhase } from '../race/tricks';
 import type { Track, VariantId } from '../track/types';
+import type { OptionName } from './options';
 
 /** Free Race is one race anywhere; the tour is a string of them, in an order of its own. */
 export type GameMode = 'free' | 'tour';
@@ -136,6 +137,12 @@ export interface GameEvents {
    * when it was about as much one as the other.
    */
   contact: { a: string; b: string; speed: number; by: string | null };
+  /**
+   * The player has changed these of their options, in any phase: `Options` has them already. Not from the simulation, which never
+   * hears of it: `transmission` is for the next grid, and the rest is for whoever shows, plays or steers something.
+   */
+  optionsChanged: { changed: readonly OptionName[] };
+
   /**
    * Anyone took the flag, the player included (just before their final `lap`). `time` is seconds from GO.
    * Nothing is announced for rivals who finish behind the results screen.

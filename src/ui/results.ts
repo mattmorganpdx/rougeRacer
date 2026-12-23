@@ -1,9 +1,10 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
+import type { Options } from '../core/options';
 import { unlockMoment } from '../core/unlock-timing';
 import type { Livery } from '../race/roster';
 import { FieldBoard } from './board';
-import { CAPS, el, prompt, Readout } from './dom';
+import { CAPS, el, mark, prompt, Readout } from './dom';
 import { holder } from './field';
 import { formatTime, placeName } from './format';
 import { paintSwatch } from './livery';
@@ -59,12 +60,13 @@ export class ResultsScreen {
   private lapList: HTMLElement;
   private laps: { row: HTMLElement; time: Readout }[] = [];
 
-  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private timing: RaceTiming, { retry, venue, drivers, title, onward }: ResultsActions) {
-    this.screen = el('rr-screen rr-results', root);
+  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private timing: RaceTiming, private options: Pick<Options, 'reducedMotion'>, { retry, venue, drivers, title, onward }: ResultsActions) {
+    this.screen = mark(el('rr-screen rr-results', root), 'region', 'Results');
     const head = el('rr-results-head', this.screen);
     this.face = el('rr-results-face', head);
     const words = el('rr-results-words', head);
     this.headline = new Readout('rr-headline', words);
+    mark(this.headline.el, 'heading');
     this.tagline = new Readout('rr-tagline', words);
 
     const boards = (this.boards = el('rr-boards', this.screen));
@@ -110,7 +112,7 @@ export class ResultsScreen {
     const { tour, roster, mode } = this.game;
     if (mode !== 'tour' || !tour || !this.tally.root.hidden) return false;
     this.turn(true);
-    this.tally.start(tour, roster);
+    this.tally.start(tour, roster, this.options.reducedMotion);
     return true;
   }
 
@@ -128,7 +130,7 @@ export class ResultsScreen {
   update(): void {
     const { mode, canRetry, ready } = this.game;
     if (mode === 'tour') this.prompts.tour.set(this.tally.root.hidden ? 'STANDINGS' : canRetry ? 'TAKE THE ZERO' : ready ? 'CONTINUE' : 'LOADING...');
-    this.tally.update();
+    this.tally.update(this.options.reducedMotion);
   }
 
   private listLaps(count: number): void {

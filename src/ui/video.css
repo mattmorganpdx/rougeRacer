@@ -66,6 +66,4 @@
   .rr-video-result { gap: 1em; }
   .rr-video-letter { font-size: 9em; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .rr-ui .rr-video-verdict.rr-pop { animation: rr-hold 0.55s both !important; }
-}
+[data-motion='reduced'] .rr-ui .rr-video-verdict.rr-pop { animation: rr-hold 0.55s both !important; }

@@ -1,0 +1,74 @@
+/* The controls for fingers, in CSS pixels: thumbs do not grow with the window. Nothing in here is asked of anybody with keys or a pad. */
+
+.rr-touch { --gap: 10px; --pad: clamp(64px, 19vmin, 84px); --low: 52px; position: absolute; inset: 0; z-index: 2; pointer-events: auto; touch-action: none; -webkit-touch-callout: none; font-size: 14px; }
+.rr-touch-wheel { position: absolute; left: 0; bottom: 0; width: 50%; height: 72%; }
+.rr-touch-side { position: absolute; bottom: calc(var(--gap) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; gap: var(--gap); align-items: end; }
+.rr-touch-left { left: calc(var(--gap) + env(safe-area-inset-left)); }
+.rr-touch-right { right: calc(var(--gap) + env(safe-area-inset-right)); }
+
+.rr-touch-pad { box-sizing: border-box; display: grid; place-items: center; place-content: center; width: var(--pad); height: var(--pad); color: #fff; background: #1a083380; border: 2px solid #ffffffb0; border-radius: 18px; text-shadow: 1px 1px 0 var(--ink); line-height: 1; }
+.rr-touch-left .rr-touch-pad, .rr-touch-shiftUp, .rr-touch-shiftDown { font-size: 26px; }
+.rr-touch-throttle { height: calc(var(--pad) * 1.2); background: #ff2e9380; }
+.rr-touch-showtime, .rr-touch-trick, .rr-touch-shiftUp, .rr-touch-shiftDown { height: var(--low); }
+.rr-touch-showtime, .rr-touch-trick { font-size: calc(var(--pad) * 0.132); }
+.rr-touch-showtime { grid-column: 2; }
+.rr-touch-trick { grid-column: 1; grid-row: 1; }
+.rr-touch-pad.rr-lit { color: var(--ink); background: var(--yellow); border-color: #fff; text-shadow: none; }
+.rr-touch-pad.rr-on { color: var(--ink); background: #ffffffd0; text-shadow: none; }
+
+.rr-touch:not([data-manual='true']) :is(.rr-touch-shiftUp, .rr-touch-shiftDown), .rr-touch:not([data-gadget='true']) .rr-touch-trick { display: none; }
+.rr-touch:not([data-layout='wheel']) .rr-touch-wheel, .rr-touch[data-layout='wheel'] :is(.rr-touch-left .rr-touch-pad:not(.rr-touch-shiftUp, .rr-touch-shiftDown), .rr-touch-throttle) { display: none; }
+/* The gas looks after itself, so the brake gets the good place. */
+.rr-touch[data-layout='wheel'] .rr-touch-brake { grid-column: 2; height: calc(var(--pad) * 1.2); }
+.rr-touch[data-layout='lanes'] .rr-touch-right .rr-touch-pad { display: none; }
+.rr-touch[data-layout='lanes'] .rr-touch-left { right: calc(var(--gap) + env(safe-area-inset-right)); display: flex; justify-content: space-between; pointer-events: none; }
+.rr-touch[data-layout='lanes'] .rr-touch-left .rr-touch-pad { width: min(30vw, 180px); height: 104px; font-size: 36px; }
+
+.rr-touch-pause { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; top: calc(8px + env(safe-area-inset-top)); left: calc(var(--gap) + env(safe-area-inset-left)); font-size: 18px; letter-spacing: 1px; background: #1a083399; border: 2px solid #ffffffb0; border-radius: 12px; }
+.rr-touch-hint { position: absolute; left: 50%; bottom: 236px; display: none; padding: 0.4em 1em; white-space: nowrap; font-size: 13px; color: var(--ink); background: var(--cyan); transform: translateX(-50%) skewX(-9deg); }
+@media (max-aspect-ratio: 1/1) {
+  .rr-touch-hint:not([hidden]) { display: block; }
+}
+
+[data-contrast='high'] .rr-touch-pad:not(.rr-on, .rr-lit), [data-contrast='high'] .rr-touch-pause { background: #000; border-color: #fff; }
+
+/*
+ * The HUD makes room. The thumbs have the bottom corners, so Rex and SYNTHIA talk at the top, side by side under the clock, and what flashes
+ * up comes below them. The button for the trick says what its plate does.
+ */
+[data-device='touch'] .rr-hud .rr-gadget { display: none; }
+[data-device='touch'] .rr-video > .rr-video-song { left: 64px; }
+[data-device='touch'] .rr-video-beats { bottom: 130px; }
+
+/* As in ui.css: the cards are measured against the HUD, which is sized by this. */
+#ui[data-device='touch'] { --em: min(1.6667vw, 2.963vh, 40px); }
+[data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { top: calc(5.2 * var(--em) + 14px); bottom: auto; align-items: flex-start; }
+[data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-face { width: clamp(40px, 5vw, 80px); border-width: 2px; }
+[data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-panel { min-height: 40px; padding: 0.8em 0.5em 0.35em; font-size: calc(clamp(12px, 1.4vw, 20px) * var(--caption-scale, 1)); border-width: 2px; }
+
+@media (min-aspect-ratio: 1/1) {
+  [data-device='touch'] .rr-side-left { left: 64px; }
+  [data-device='touch'] .rr-badge { display: none; }
+  [data-device='touch'] .rr-side { top: 0.8em; gap: 0.5em; }
+  [data-device='touch'] .rr-side .rr-map { width: calc(var(--wide) * 7.6em); height: calc(var(--high) * 7.6em); }
+  [data-device='touch'] .rr-lap .rr-row-best { display: none; }
+  [data-device='touch'] .rr-count { top: 14em; font-size: 0.8em; }
+  [data-device='touch'] .rr-banner { top: 8.4em; }
+  [data-device='touch'] .rr-alert { top: 11.4em; }
+  @media (max-width: 720px) {
+    #ui[data-device='touch'] { --from: calc(68px + 13.6 * var(--em)) !important; }
+  }
+  /* Between the running order and the speed. */
+  #ui[data-device='touch'] { --from: calc(68px + 11.6 * var(--em)); --to: calc(12.6 * var(--em)); }
+  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { width: calc((100% - var(--from) - var(--to) - 8px) / 2); }
+  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-rex { left: var(--from); }
+  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-synthia { right: var(--to); }
+}
+@media (max-aspect-ratio: 1/1) {
+  #ui[data-device='touch'] { --em: min(2.6vw, 1.9vh, 40px); }
+  [data-device='touch'] .rr-count { top: 17.5em; font-size: 0.95em; }
+  [data-device='touch'] .rr-side-left { top: 60px; }
+  [data-device='touch'] .rr-alert { top: 17em; }
+  [data-device='touch'] .rr-banner { top: 21em; justify-content: flex-start; left: 1em; right: 12em; flex-wrap: wrap; row-gap: 0; }
+  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { top: calc(29.3 * var(--em)); }
+}

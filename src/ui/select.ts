@@ -3,7 +3,7 @@ import type { GameView } from '../core/game';
 import type { DriverDef, LiveryId } from '../race/roster';
 import { featFor } from '../race/unlocks';
 import { CAST } from './cast';
-import { button, CAPS, type Caps, el, keyCaps, prompt, Readout, replay } from './dom';
+import { button, CAPS, type Caps, el, keyCaps, mark, prompt, Readout, replay } from './dom';
 import { BANDS, cssColor } from './field';
 import { FEATS, LiveryPicker, LockNotice, PADLOCK } from './livery';
 import { portrait } from './portraits';
@@ -78,10 +78,10 @@ export class SelectScreen {
 
   constructor(root: HTMLElement, game: GameView, { select, dress, next, back, harder }: SelectActions, options: readonly SelectOption[] = []) {
     const { roster } = game;
-    const screen = (this.screen = el('rr-screen rr-select', root));
+    const screen = (this.screen = mark(el('rr-screen rr-select', root), 'region', 'Drivers'));
     const bill = el('rr-bill', screen);
     el('rr-live', bill, 'LIVE');
-    el('rr-headline', bill, "TONIGHT'S LINE-UP");
+    mark(el('rr-headline', bill, "TONIGHT'S LINE-UP"), 'heading');
     this.event = new Readout('rr-venue', bill);
 
     const lineup = el('rr-cast', screen);
@@ -90,7 +90,7 @@ export class SelectScreen {
       .filter(({ members }) => members.length > 0);
     bands.forEach(({ band, title, members }, i) => {
       if (i > 0) el('rr-versus', lineup, 'VS');
-      const row = el('rr-cast-row', lineup);
+      const row = mark(el('rr-cast-row', lineup), 'group', title.toLowerCase());
       row.dataset.band = band;
       el('rr-cast-band', row, title);
       for (const { id, name, colors } of members) {
@@ -140,7 +140,7 @@ export class SelectScreen {
     this.go = prompt(el('rr-prompt-main', foot), CAPS.confirm, '', next);
     const prompts = el('rr-prompts', foot);
     this.difficulty = prompt(prompts, CAPS.next, '', harder);
-    const choose = el('rr-prompt', prompts);
+    const choose = el('rr-prompt rr-for-hands', prompts);
     keyCaps(choose, CAPS.steer);
     el('rr-prompt-label', choose, 'CHOOSE');
     prompt(prompts, CAPS.back, 'TITLE', back);
@@ -156,13 +156,18 @@ export class SelectScreen {
     this.difficulty.el.parentElement!.hidden = !onTour;
     this.difficulty.set(DIFFICULTIES[game.difficulty]);
     // Nobody but a silhouette until they can be picked.
-    for (const [id, card] of this.cards) card.classList.toggle('rr-locked', !game.isDriverUnlocked(id));
+    for (const [id, card] of this.cards) {
+      const locked = !game.isDriverUnlocked(id);
+      if (card.classList.contains('rr-locked') === locked) continue;
+      card.classList.toggle('rr-locked', locked);
+      card.ariaDisabled = String(locked);
+    }
     const { driver } = game;
     if (driver.id === this.shown) return;
     this.shown = driver.id;
     const name = driver.name.toUpperCase();
     const notes = CAST[driver.id];
-    for (const [id, card] of this.cards) card.classList.toggle('rr-picked', id === driver.id);
+    for (const [id, card] of this.cards) card.ariaPressed = String(card.classList.toggle('rr-picked', id === driver.id));
     this.screen.dataset.band = driver.band;
     this.face.innerHTML = portrait(driver.id);
     this.name.set(name);

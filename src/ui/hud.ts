@@ -3,7 +3,7 @@ import type { GameView } from '../core/game';
 import type { Options } from '../core/options';
 import { LOW_TIME } from '../race/race';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
-import { clockParts, formatTime, ordinalSuffix, speedKmh } from './format';
+import { clockParts, formatTime, ordinalSuffix, SPEED, speedIn } from './format';
 import { GearReadout } from './gear';
 import { garble, Jam } from './jam';
 import { MiniMap } from './minimap';
@@ -50,6 +50,7 @@ export class Hud {
 
   private speedPlate: HTMLElement;
   private speed: Readout;
+  private units: Readout;
   private gear: GearReadout;
   private gadget: GadgetReadout;
   private jam: Jam;
@@ -69,9 +70,11 @@ export class Hud {
     root: HTMLElement,
     game: GameView,
     private timing: RaceTiming,
-    private options: Pick<Options, 'reducedFlashing'>,
+    private options: Pick<Options, 'reducedFlashing' | 'units'>,
   ) {
     const hud = (this.root = el('rr-hud', root));
+    // The race itself is told by Rex and SYNTHIA.
+    hud.setAttribute('aria-hidden', 'true');
     const left = el('rr-side rr-side-left', hud);
     const right = el('rr-side rr-side-right', hud);
 
@@ -86,7 +89,7 @@ export class Hud {
 
     this.speedPlate = el('rr-plate rr-speed', right);
     this.speed = new Readout('rr-speed-value', this.speedPlate);
-    el('rr-label', this.speedPlate, 'KM/H');
+    this.units = new Readout('rr-label', this.speedPlate);
     this.gear = new GearReadout(right);
     this.gadget = new GadgetReadout(right);
     this.jam = new Jam(bus, game);
@@ -162,7 +165,9 @@ export class Hud {
     this.clock.classList.toggle('rr-low', race.clock < LOW_TIME);
     this.fine.set(game.fine > 0 ? `FINE −${game.fine}` : '');
 
-    this.speed.set(String(speedKmh(car)));
+    const { units } = this.options;
+    this.speed.set(String(speedIn(units, car)));
+    this.units.set(SPEED[units].label);
     this.gear.update(game);
     this.gadget.update(game);
     this.updateGlam(glamMode(car), car.glam);

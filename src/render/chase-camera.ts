@@ -1,5 +1,6 @@
 import type { CarState } from '../car/types';
 import { surfaceY } from '../track/query';
+import type { CameraView } from '../core/options';
 import type { Track } from '../track/types';
 import { HEADROOM } from './road';
 
@@ -14,8 +15,15 @@ export interface CameraPose {
   fov: number;
 }
 
-const DISTANCE = 6.2;
-const HEIGHT = 2.5;
+/** Metres behind the car and above the road. */
+const VIEWS: Readonly<Record<CameraView, { back: number; up: number }>> = {
+  standard: { back: 6.2, up: 2.5 },
+  close: { back: 5, up: 1.95 },
+  far: { back: 8.6, up: 3.5 },
+};
+/** Degrees that the view opens up by at top speed and in Showtime, and what is left of it for somebody who would rather it did not. */
+const OPENING = 14;
+const GENTLE = 0.3;
 const WALL_MARGIN = 0.7;
 const TELEPORT = 25;
 /** How far the camera swings from the car's heading towards its direction of travel. */
@@ -48,11 +56,16 @@ export function crowding(behind: number, aside: number): number {
 export class ChaseCamera {
   private angle = 0;
   private fov = 62;
-  private back = DISTANCE;
+  private back = VIEWS.standard.back;
   private crowd = 0;
   private wide = 0;
   private last: { x: number; z: number } | null = null;
   readonly pose: CameraPose = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 1, fov: 62 };
+
+  /** Take effect at once after a `snap`, and otherwise as the car goes along. */
+  view: CameraView = 'standard';
+  /** Hardly changes the angle of view with the speed. */
+  gentle = false;
 
   constructor(private track: Track) {}
 
@@ -67,8 +80,10 @@ export class ChaseCamera {
     const jumped = !this.last || Math.hypot(car.x - this.last.x, car.z - this.last.z) > TELEPORT;
     this.last = { x: car.x, z: car.z };
     const pace = Math.min(1, Math.max(0, car.speed) / topSpeed);
-    const fov = 60 + pace * 14 + showtime * 14;
-    const back = DISTANCE - pace * 0.5 + showtime * 0.5;
+    const opening = this.gentle ? OPENING * GENTLE : OPENING;
+    const { back: distance, up: height } = VIEWS[this.view];
+    const fov = 60 + pace * opening + showtime * opening;
+    const back = distance - pace * 0.5 + showtime * 0.5;
     if (jumped) {
       this.angle = target;
       this.fov = fov;
@@ -88,7 +103,7 @@ export class ChaseCamera {
       return Math.max(most, crowding(dx * fx + dz * fz, dx * fz - dz * fx));
     }, 0);
     this.crowd = jumped ? crowd : this.crowd + (crowd - this.crowd) * (1 - Math.exp(-7 * dt));
-    const up = HEIGHT + this.crowd * CROWDED.up + this.wide * GRID.up;
+    const up = height + this.crowd * CROWDED.up + this.wide * GRID.up;
     const reach = this.back - this.crowd * CROWDED.in + this.wide * GRID.back;
     const p = this.pose;
     p.x = car.x - fx * reach;

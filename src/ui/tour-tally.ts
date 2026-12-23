@@ -22,7 +22,7 @@ export class TourTally {
     this.root = el('rr-boards rr-tally', parent);
   }
 
-  start(tour: TourView, roster: readonly DriverDef[]): void {
+  start(tour: TourView, roster: readonly DriverDef[], still: boolean): void {
     const { drivers, bands } = tallyOf(tour, roster);
     this.root.classList.toggle('rr-first', !hasMoved(tour));
     this.root.replaceChildren();
@@ -40,7 +40,7 @@ export class TourTally {
     ];
     this.startedAt = performance.now();
     this.done = false;
-    this.update();
+    this.update(still);
   }
 
   private list<Key extends string>(title: string, data: readonly TallyRow<Key>[], dress: (row: HTMLElement, key: Key) => string): Row[] {
@@ -62,10 +62,9 @@ export class TourTally {
     });
   }
 
-  /** Call once per rendered frame. */
-  update(): void {
+  /** Call once per rendered frame. `still` goes straight to the end of it. */
+  update(still: boolean): void {
     if (this.done) return;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const t = still ? TALLY_END : (performance.now() - this.startedAt) / 1000;
     this.done = t >= TALLY_END;
     this.root.classList.toggle('rr-done', this.done);

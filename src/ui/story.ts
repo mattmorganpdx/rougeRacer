@@ -3,7 +3,7 @@ import type { GameView } from '../core/game';
 import type { Options } from '../core/options';
 import { storyFor, type StoryLine } from '../mc/story';
 import { rexPortrait, synthiaPortrait } from '../mc/portraits';
-import { CAPS, el, prompt, Readout } from './dom';
+import { CAPS, el, mark, prompt, Readout } from './dom';
 import { portrait } from './portraits';
 import { Reel } from './reel';
 import { StorySeen } from './story-seen';
@@ -36,7 +36,7 @@ export class StoryScreen {
   private seen = new StorySeen();
 
   constructor(bus: EventBus, root: HTMLElement, private game: GameView, private options: Options, private onOpen: () => void) {
-    const screen = (this.screen = el('rr-screen rr-story', root));
+    const screen = (this.screen = mark(el('rr-screen rr-story', root), 'region', 'Backstage'));
     screen.hidden = true;
     const head = el('rr-tour-head', screen);
     el('rr-headline', head, 'BACKSTAGE');

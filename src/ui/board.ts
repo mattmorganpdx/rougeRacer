@@ -1,6 +1,6 @@
 import type { GameView } from '../core/game';
 import type { Standing } from '../race/racers';
-import { el, Readout } from './dom';
+import { el, mark, Readout } from './dom';
 import { BANDS, classification } from './field';
 import type { RaceTiming } from './timing';
 
@@ -10,13 +10,15 @@ export class FieldBoard {
 
   constructor(parent: HTMLElement, total: number, timeHeading: string) {
     const columns = ['POS', 'DRIVER', 'BAND', timeHeading, 'BEST LAP'];
-    const board = el('rr-plate rr-field', parent);
+    const board = mark(el('rr-plate rr-field', parent), 'table', 'Classification');
     board.hidden = total < 2;
-    const head = el('rr-field-row rr-field-head', board);
-    for (const name of columns) el('', head, name);
+    const head = mark(el('rr-field-row rr-field-head', board), 'row');
+    for (const name of columns) mark(el('', head, name), 'columnheader');
     this.rows = Array.from({ length: total }, () => {
-      const root = el('rr-field-row', board);
-      return { root, cells: columns.map(() => new Readout('', root)) };
+      const root = mark(el('rr-field-row', board), 'row');
+      const cells = columns.map(() => new Readout('', root));
+      for (const cell of cells) mark(cell.el, 'cell');
+      return { root, cells };
     });
   }
 

@@ -969,8 +969,3 @@
   .rr-pause .rr-prompts { font-size: 1em; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rr-ui *, .rr-ui *::before { animation: none !important; transition: none !important; }
-  /* The flashes are information, so they still appear; they just don't move. */
-  .rr-ui .rr-flash { animation: rr-hold 2.2s both !important; }
-}

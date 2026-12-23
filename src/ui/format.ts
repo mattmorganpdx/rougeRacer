@@ -1,3 +1,4 @@
+import type { SpeedUnits } from '../core/options';
 import type { VariantId } from '../track/types';
 
 export const NO_TIME = '--';
@@ -41,7 +42,10 @@ export function clockParts(seconds: number): { whole: string; tenth: string } {
   return { whole: String(Math.floor(tenths / 10)), tenth: `.${tenths % 10}` };
 }
 
+/** What a metre a second is, and what to call it. */
+export const SPEED: Readonly<Record<SpeedUnits, { per: number; label: string }>> = { kmh: { per: 3.6, label: 'KM/H' }, mph: { per: 2.236936, label: 'MPH' } };
+
 /** Ground speed for display: the speed along the heading dips in a drift, this does not. */
-export function speedKmh(car: { vx: number; vz: number }): number {
-  return Math.round(Math.hypot(car.vx, car.vz) * 3.6);
+export function speedIn(units: SpeedUnits, car: { vx: number; vz: number }): number {
+  return Math.round(Math.hypot(car.vx, car.vz) * SPEED[units].per);
 }

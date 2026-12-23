@@ -16,7 +16,7 @@ export class TourScreens {
 
   constructor(bus: EventBus, root: HTMLElement, private game: Game, private sound: SoundControl, options: Options, confirm: () => void, won: readonly Prize[]) {
     const title = () => game.quit();
-    this.hub = new TourHub(bus, root, { race: () => game.nextStop(), abandon: () => game.abandonTour(), title, changeStory: () => options.cycleStory() }, options);
+    this.hub = new TourHub(bus, root, { race: () => game.nextStop(), abandon: () => game.abandonTour(), title, changeStory: () => options.cycle('story') }, options);
     this.story = new StoryScreen(bus, root, game, options, () => sound.cue('bulletin'));
     this.video = new VideoScreen(bus, root, game, { onward: () => game.confirm(), again: () => game.retry(), title });
     this.end = new TourEnd(bus, root, game, { title, onward: confirm, rolling: (on) => sound.setCredits(on) }, won);

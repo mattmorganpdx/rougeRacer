@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, PAD } from '../core/bindings';
 import type { RaceResult } from '../race/race';
 import { CAPS } from './dom';
-import { clockParts, formatGap, formatGapShort, formatTime, NO_TIME, ordinal, speedKmh } from './format';
+import { clockParts, formatGap, formatGapShort, formatTime, NO_TIME, ordinal, speedIn } from './format';
+import { capsFor, spokenControl } from './keys';
 import { glamMode, resultsView } from './view';
 
 describe('formatTime', () => {
@@ -42,9 +43,10 @@ describe('clockParts', () => {
   });
 });
 
-describe('speedKmh', () => {
+describe('speedIn', () => {
   it('uses ground speed in any direction', () => {
-    expect(speedKmh({ vx: -30, vz: 40 })).toBe(180);
+    expect(speedIn('kmh', { vx: -30, vz: 40 })).toBe(180);
+    expect(speedIn('mph', { vx: -30, vz: 40 })).toBe(112);
   });
 });
 
@@ -121,17 +123,25 @@ describe('resultsView', () => {
 });
 
 describe('key caps', () => {
-  const KEY: Record<string, string> = { '↑': 'ArrowUp', '↓': 'ArrowDown', SPACE: 'Space', ENTER: 'Enter', ESC: 'Escape', BKSP: 'Backspace', R: 'KeyR', T: 'KeyT', E: 'KeyE', Q: 'KeyQ', N: 'KeyN' };
+  const caps = (name: keyof typeof CAPS, bindings = DEFAULT_BINDINGS) => capsFor(bindings, CAPS[name]);
 
-  it.each(['throttle', 'brake', 'showtime', 'confirm', 'pause', 'back', 'retry', 'next', 'transmission', 'shiftUp', 'shiftDown'] as const)('%s is labelled as it is bound', (action) => {
-    const { keys, pad } = CAPS[action];
-    for (const key of keys) expect(DEFAULT_BINDINGS[action].keys).toContain(KEY[key]);
-    for (const button of pad) expect(DEFAULT_BINDINGS[action].pad).toContain(PAD[button as keyof typeof PAD]);
+  it('are those of the keys and buttons things are on', () => {
+    expect(caps('steer')).toEqual({ keys: ['←', '→'], pad: ['STICK'] });
+    expect(caps('livery')).toEqual({ keys: ['↑', '↓'], pad: ['↑', '↓'] });
+    expect(caps('throttle')).toEqual({ keys: ['↑'], pad: ['RT'] });
+    expect(caps('confirm')).toEqual({ keys: ['ENTER'], pad: ['A'] });
+    expect(caps('back')).toEqual({ keys: ['BKSP'], pad: ['VIEW'] });
+    expect(caps('pause')).toEqual({ keys: ['ESC'], pad: ['START'] });
+    expect(caps('mute')).toEqual({ keys: ['M'], pad: [] });
   });
 
-  it('livery is up and down, on the pad as well', () => {
-    expect(CAPS.livery.keys.map((key) => KEY[key])).toEqual([DEFAULT_BINDINGS.up.keys[0], DEFAULT_BINDINGS.down.keys[0]]);
-    expect(DEFAULT_BINDINGS.up.pad).toContain(PAD.DPAD_UP);
-    expect(DEFAULT_BINDINGS.down.pad).toContain(PAD.DPAD_DOWN);
+  it('change with them', () => {
+    const moved = { ...DEFAULT_BINDINGS, left: { keys: ['KeyJ'], pad: [PAD.LB] }, confirm: { keys: ['NumpadEnter', 'Enter'], pad: [PAD.R3] } };
+    expect(caps('steer', moved)).toEqual({ keys: ['J', '→'], pad: ['LB', 'L→'] });
+    expect(caps('confirm', moved)).toEqual({ keys: ['NUM ENTER'], pad: ['R3'] });
+  });
+
+  it('can be read out', () => {
+    expect(['ArrowUp', 'KeyF', 'Space', PAD.DPAD_LEFT, PAD.STICK_RIGHT, PAD.B].map(spokenControl)).toEqual(['up arrow', 'f', 'space', 'd-pad left', 'left stick right', 'B button']);
   });
 });

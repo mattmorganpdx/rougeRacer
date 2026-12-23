@@ -131,7 +131,9 @@ if (!tourOnly && !selectOnly) {
   await page.waitForTimeout(9000);
   const parts = ['.rr-logo', '.rr-start', '.rr-controls', '.rr-tip', '.rr-title-best'];
   await check(page, 'title', parts);
-  // The last on the menu.
+  // The last on the menu but the options.
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(300);
   await page.keyboard.press('ArrowLeft');
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
@@ -175,14 +177,18 @@ const told = '.rr-story:not([hidden])';
 if (!titleOnly && !selectOnly) {
   // The longest name of a stop and the longest exchange there are, with lines as long as they come.
   const { page, stop } = await onTour(10, 'glim', [{ driver: 'glim', difficulty: 'headliner', place: 1 }, { driver: 'cortina', difficulty: 'legend', place: 12 }]);
-  await page.keyboard.press('ArrowLeft');
-  await page.waitForTimeout(500);
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(500);
+  }
   await page.keyboard.press('Enter');
   await check(page, 'history', ['.rr-history-board', '.rr-history .rr-prompt'], false);
   await page.keyboard.press('Enter');
   await page.waitForSelector('.rr-history', { state: 'hidden' });
-  await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(500);
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(500);
+  }
   await resume(page);
   await page.waitForSelector(told);
   await page.keyboard.press('Enter');

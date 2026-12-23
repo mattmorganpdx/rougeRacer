@@ -1,7 +1,7 @@
 import { STAGES } from '../bonus';
 import type { GameView } from '../core/game';
 import type { EventBus } from '../core/events';
-import { button, CAPS, type Caps, el, keyCaps, Readout } from './dom';
+import { button, CAPS, type Caps, el, keyCaps, mark, Menu, Readout } from './dom';
 import { holder } from './field';
 import { formatTime, placeName } from './format';
 import { logo } from './logo';
@@ -21,6 +21,7 @@ export interface TitleActions {
   resume(): void;
   freeRace(): void;
   newTour(): void;
+  options(): void;
   /** Play this Music Video again. */
   video(stage: string): void;
 }
@@ -34,6 +35,7 @@ export const titleMenu = (onTour: boolean, videos = false, toured = false): { ac
   { action: 'newTour', label: onTour ? 'NEW TOUR' : 'GO ON TOUR' },
   ...(toured ? [{ action: 'history' as const, label: 'TOUR HISTORY' }] : []),
   ...(videos ? [{ action: 'videos' as const, label: 'VIDEOS' }] : []),
+  { action: 'options', label: 'OPTIONS' },
 ];
 
 /** The Music Videos that have been seen, with their best grades: SOFT FOCUS · A */
@@ -41,10 +43,8 @@ export const videoMenu = (videos: GameView['videos']): { stage: string; label: s
   Object.keys(STAGES).filter((stage) => videos[stage]).map((stage) => ({ stage, label: `${STAGES[stage].title.toUpperCase()} · ${videos[stage]}` }));
 
 export class TitleScreen {
-  private menu: HTMLElement;
-  private items: { act(): void; node: HTMLElement }[] = [];
-  /** Index of the highlighted item. */
-  private at = 0;
+  private list: HTMLElement;
+  private menu = new Menu();
   /** What the menu was last drawn for. */
   private onTour: boolean | null = null;
   private videos: GameView['videos'] = {};
@@ -62,13 +62,13 @@ export class TitleScreen {
   private totalDriver: Readout;
 
   constructor(bus: EventBus, root: HTMLElement, private game: GameView, private actions: TitleActions) {
-    const screen = el('rr-screen rr-title', root);
+    const screen = mark(el('rr-screen rr-title', root), 'region', 'Rouge Racer, title');
     screen.appendChild(logo());
     el('rr-tagline', screen, 'BIG HAIR. BIGGER SLIDES.');
     const start = el('rr-start', screen);
-    this.menu = el('rr-menu', start);
+    this.list = mark(el('rr-menu', start), 'group', 'Menu');
     keyCaps(start, CAPS.confirm);
-    bus.on('phase', ({ phase }) => phase === 'title' && this.list(false));
+    bus.on('phase', ({ phase }) => phase === 'title' && this.fill(false));
 
     const controls = el('rr-controls', screen);
     for (const [caps, label] of CONTROLS) {
@@ -76,7 +76,8 @@ export class TitleScreen {
       keyCaps(item, caps);
       el('', item, label);
     }
-    el('rr-tip', screen, 'TO DRIFT: LIFT OFF, STEER, FLOOR IT');
+    el('rr-tip rr-for-hands', screen, 'TO DRIFT: LIFT OFF, STEER, FLOOR IT');
+    el('rr-tip rr-for-fingers', screen, 'TO DRIFT: TAP THE BRAKE, STEER, FLOOR IT');
 
     el('rr-unlock', screen, 'CLICK OR PRESS A KEY FOR SOUND');
 
@@ -98,14 +99,13 @@ export class TitleScreen {
 
   /** Moves the highlight along the menu, round the end. */
   move(step: number): void {
-    if (this.history.open) return;
-    this.highlight((this.at + step + this.items.length) % this.items.length);
+    if (!this.history.open) this.menu.move(step);
   }
 
   /** Does what is highlighted. */
   confirm(): void {
     if (this.history.open) this.history.close();
-    else this.items[this.at].act();
+    else this.menu.confirm();
   }
 
   /** Whether the tours gone by are over the title. */
@@ -118,33 +118,34 @@ export class TitleScreen {
     const { open } = this.history;
     this.history.close();
     if (open || !this.showing) return open;
-    this.list(false);
+    this.fill(false);
     return true;
   }
 
   private act(action: TitleChoice): void {
     const { game } = this;
     if (action === 'history') this.history.show(game.tourHistory, game.roster.filter((d) => game.isDriverUnlocked(d.id)));
-    else if (action === 'videos') this.list(true);
+    else if (action === 'videos') this.fill(true);
     else this.actions[action]();
   }
 
-  private highlight(at: number): void {
-    this.at = at;
-    this.items.forEach(({ node }, i) => node.classList.toggle('rr-picked', i === at));
+  /** What is highlighted, for whoever cannot see it. */
+  get picked(): string {
+    return this.menu.picked?.textContent ?? '';
   }
 
-  private list(showing: boolean): void {
+  private fill(showing: boolean): void {
     this.showing = showing;
     const main = titleMenu(this.onTour ?? false, Object.keys(this.videos).length > 0, this.toured).map(({ action, label }) => ({ label, act: () => this.act(action) }));
     const videos = videoMenu(this.videos).map(({ stage, label }) => ({ label, act: () => this.actions.video(stage) }));
-    this.menu.replaceChildren();
-    this.items = (showing ? [...videos, { label: 'BACK', act: () => this.list(false) }] : main).map(({ label, act }) => {
-      const node = button('rr-menu-item', this.menu, act);
-      node.append(label);
-      return { act, node };
-    });
-    this.highlight(0);
+    this.list.replaceChildren();
+    this.menu.set(
+      (showing ? [...videos, { label: 'BACK', act: () => this.fill(false) }] : main).map(({ label, act }) => {
+        const node = button('rr-menu-item', this.list, act);
+        node.append(label);
+        return node;
+      }),
+    );
   }
 
   /** The records are those of the venue last picked, and the last line is about all of them. */
@@ -154,7 +155,7 @@ export class TitleScreen {
     const toured = tourHistory.length > 0;
     if (onTour !== this.onTour || toured !== this.toured || videos !== this.videos) {
       [this.onTour, this.toured, this.videos] = [onTour, toured, videos];
-      this.list(this.showing);
+      this.fill(this.showing);
     }
     this.place.set(placeName(venue, variant));
     if (venueLog !== this.log) {

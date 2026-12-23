@@ -233,8 +233,8 @@ export class Fleet {
     this.flareCount = this.auraCount = 0;
   }
 
-  /** `aura` lets Showtime put a star round the car, which would be in the way on the car the camera follows. */
-  place(id: string, pose: CarPose, time: number, aura: boolean): void {
+  /** `aura` lets Showtime put a star round the car, which would be in the way on the car the camera follows. If `calm` its light is steady. */
+  place(id: string, pose: CarPose, time: number, aura: boolean, calm = false): void {
     const i = this.seats.get(id);
     if (i === undefined) return;
     const { chassis, body, part, turn, euler, color } = this;
@@ -254,9 +254,9 @@ export class Fleet {
     part.makeScale(model.halfWidth / SHADOW.halfWidth, 1, model.halfLength / SHADOW.halfLength);
     this.shadows.setMatrixAt(i, part.premultiply(chassis));
 
-    const flash = pose.showtime > 0.1 && Math.floor(time * 10) % 2 === 1;
+    const flash = !calm && pose.showtime > 0.1 && Math.floor(time * 10) % 2 === 1;
     const hue = flash ? this.cast[i].colors.accent : this.glows[i];
-    const level = 0.7 + pose.showtime * (0.25 + 0.2 * Math.sin(time * 30));
+    const level = 0.7 + pose.showtime * (0.25 + (calm ? 0 : 0.2 * Math.sin(time * 30)));
     const spread = 1 + (aura ? pose.showtime * 0.6 : 0);
     this.pools.setMatrixAt(i, part.makeScale(spread, 1, spread).premultiply(chassis));
     this.pools.setColorAt(i, color.setHex(hue).multiplyScalar(level));
@@ -271,7 +271,7 @@ export class Fleet {
       }
     }
     if (aura && pose.showtime > 0.02) {
-      const beat = pose.showtime * (0.94 + 0.06 * Math.sin(time * 24));
+      const beat = pose.showtime * (calm ? 1 : 0.94 + 0.06 * Math.sin(time * 24));
       this.auras.setMatrixAt(this.auraCount, part.makeScale(beat, beat, pose.showtime).premultiply(chassis));
       this.auras.setColorAt(this.auraCount++, color.setHex(mixHex(hue, PAL.white, flash ? 0.5 : 0.1)));
     }

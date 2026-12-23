@@ -140,6 +140,7 @@ export class Overlay {
     rush: { value: 0 },
     glare: { value: 0 },
     dazzle: { value: 0 },
+    calm: { value: 0 },
     aspect: { value: 16 / 9 },
     cA: { value: new THREE.Color(PAL.hotPink) },
     cB: { value: new THREE.Color(PAL.cyan) },
@@ -160,7 +161,7 @@ export class Overlay {
           void main() { vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         fragmentShader: `
           varying vec2 vP;
-          uniform float time, show, burst, rush, aspect, glare, dazzle;
+          uniform float time, show, burst, rush, aspect, glare, dazzle, calm;
           uniform vec3 cA, cB, cC;
           ${STAR_GLSL}
           float hash(float n) { return fract(sin(n * 91.345) * 47453.5453); }
@@ -169,6 +170,13 @@ export class Overlay {
             // Centred on the vanishing point, a little above the middle of the screen.
             vec2 p = vec2(vP.x * aspect, vP.y - 0.12);
             float r = length(p);
+            // Nothing that comes and goes: a steady light round the edge for Showtime, and no streaks.
+            if (calm > 0.5) {
+              vec3 glow = mix(cA, cB, 0.5 + 0.5 * vP.x) * smoothstep(0.7, 1.9, r) * 0.42 * show;
+              glow += vec3(1.0, 0.94, 0.7) * dazzle * mix(0.62, 0.2, smoothstep(0.1, 1.5, length(vec2(p.x, p.y - 0.3))));
+              gl_FragColor = vec4(glow, glare * 0.9 * min(1.0, max(glow.r, max(glow.g, glow.b))));
+              return;
+            }
             float ang = atan(p.y, p.x) / 6.2831853 + 0.5;
             vec3 c = vec3(0.0);
 
@@ -227,9 +235,10 @@ export class Overlay {
     this.uniforms.burst.value = 0;
   }
 
-  /** `dazzle` is how blinded the player is, 0..1. */
-  update(time: number, dt: number, show: number, rush: number, aspect: number, dazzle = 0): void {
+  /** `dazzle` is how blinded the player is, 0..1. `calm` as in `Options.reducedFlashing`. */
+  update(time: number, dt: number, show: number, rush: number, aspect: number, dazzle = 0, calm = false): void {
     const u = this.uniforms;
+    u.calm.value = calm ? 1 : 0;
     u.dazzle.value = dazzle;
     u.time.value = time;
     u.show.value = show;

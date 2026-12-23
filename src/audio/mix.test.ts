@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CREDITS, isIndoors, mixFor } from './mix';
-import { parseSettings } from './settings';
 
 describe('mixFor', () => {
   it('plays the title quieter than the race and drops out for the countdown', () => {
@@ -54,18 +53,5 @@ describe('isIndoors', () => {
     ] as const;
     expect([0.02, 0.2, 0.45, 0.5, 0.7, 0.97].map((f) => isIndoors(zones, f))).toEqual([true, false, true, false, false, true]);
     expect(isIndoors(undefined, 0.5)).toBe(false);
-  });
-});
-
-describe('parseSettings', () => {
-  const defaults = parseSettings(null);
-
-  it('round-trips and clamps', () => {
-    expect(parseSettings(JSON.stringify({ volume: 0.3, muted: true }))).toEqual({ volume: 0.3, muted: true });
-    expect(parseSettings('{"volume":7}').volume).toBe(1);
-  });
-
-  it('falls back to defaults on junk', () => {
-    for (const junk of ['', 'null', '{oops', '{"volume":"loud","muted":1}']) expect(parseSettings(junk)).toEqual(defaults);
   });
 });

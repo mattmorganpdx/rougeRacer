@@ -58,9 +58,9 @@
   box-sizing: border-box;
   min-height: clamp(62px, 7.6vw, 108px);
   padding: 0.85em 0.8em 0.55em;
-  font-size: clamp(13px, 1.5vw, 21px);
+  font-size: calc(clamp(13px, 1.5vw, 21px) * var(--caption-scale, 1));
   color: #fff;
-  background: #1a0833e0;
+  background: rgb(26 8 51 / var(--caption-ground, 0.9));
   border: 3px solid var(--mc-pink);
   box-shadow: 4px 4px 0 var(--mc-ink);
 }
@@ -69,7 +69,7 @@
   border-right: 0;
   border-color: var(--mc-cyan);
   color: #d9fbff;
-  background: linear-gradient(100deg, #0b2a5ed0, #2a0f6ed0);
+  background: linear-gradient(100deg, rgb(11 42 94 / var(--caption-ground, 0.9)), rgb(42 15 110 / var(--caption-ground, 0.9)));
 }
 
 .mc-name {
@@ -136,7 +136,7 @@
 
 /* Small windows: three lines at most, so the results keep clear of the cards. */
 @media (max-width: 720px) {
-  .mc-panel { font-size: 12px; }
+  .mc-panel { font-size: calc(12px * var(--caption-scale, 1)); }
 }
 
 /* Too narrow for two cards of the usual width, so they split it. */
@@ -148,6 +148,5 @@
   .mc-panel { min-height: 46px; padding: 0.85em 0.5em 0.4em; border-width: 2px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mc-stage *, .mc-stage *::before, .mc-stage *::after { animation: none !important; transition: none !important; }
-}
+[data-motion='reduced'] .mc-stage *, [data-motion='reduced'] .mc-stage *::before, [data-motion='reduced'] .mc-stage *::after { animation: none !important; transition: none !important; }
+[data-flashing='reduced'] .mc-synthia.mc-up .mc-face, [data-flashing='reduced'] .mc-synthia.mc-up .mc-panel { animation: none; }

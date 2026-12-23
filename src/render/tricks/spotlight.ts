@@ -32,7 +32,8 @@ export function spotlight({ halfLength, halfWidth }: { halfLength: number; halfW
     root,
     update({ phase, decoyed }, { time, calm }) {
       const found = phase === 'active' && !decoyed;
-      const flicker = calm ? 1 : 0.92 + 0.08 * Math.sin(time * 17);
+      // Going easy on the eyes there is less of it, so that it can come and go without a jolt.
+      const flicker = calm ? 0.3 : 0.92 + 0.08 * Math.sin(time * 17);
       glow.opacity = (found ? 0.5 : 0.28) * flicker;
       beam.opacity = (found ? 0.2 : 0.1) * flicker;
       const pulse = found || calm ? 1 : 1 + 0.06 * Math.sin(time * 14);

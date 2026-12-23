@@ -2,7 +2,7 @@ import type { GameView } from '../core/game';
 import { nextVenue } from '../race/venue-pick';
 import type { VariantId, VenueDef } from '../track/types';
 import { variantsOf } from '../track/variants';
-import { button, CAPS, el, keyCaps, prompt, Readout, replay } from './dom';
+import { button, CAPS, el, keyCaps, mark, prompt, Readout, replay } from './dom';
 import { holder } from './field';
 import { formatTime } from './format';
 import { TrackMap } from './minimap';
@@ -84,9 +84,9 @@ export class VenueScreen {
 
   constructor(root: HTMLElement, { venues, variant, track }: GameView, private actions: VenueActions) {
     this.variant = variant;
-    const screen = el('rr-screen rr-venues', root);
+    const screen = mark(el('rr-screen rr-venues', root), 'region', 'Venues');
     const head = el('rr-tour-head', screen);
-    el('rr-headline', head, 'THE GLAMOUR PRIX');
+    mark(el('rr-headline', head, 'THE GLAMOUR PRIX'), 'heading');
     el('rr-tour-year', head, 'FREE RACE');
 
     const dates = el('rr-stops', screen);
@@ -134,7 +134,7 @@ export class VenueScreen {
 
     for (const v of venues) {
       const { stop, pips } = this.stops.get(v.id)!;
-      stop.classList.toggle('rr-picked', v === venue);
+      stop.ariaPressed = String(stop.classList.toggle('rr-picked', v === venue));
       pips.replaceChildren();
       for (const ticket of ticketsFor(v, venueLog)) {
         if (!ticket.onSale) continue;
@@ -147,7 +147,7 @@ export class VenueScreen {
     this.tickets.replaceChildren();
     for (const { variant: v, onSale, mark } of ticketsFor(venue, venueLog)) {
       const ticket = button('rr-variant', this.tickets, () => this.actions.select(venue.id, v));
-      ticket.classList.toggle('rr-picked', v === variant);
+      ticket.ariaPressed = String(ticket.classList.toggle('rr-picked', v === variant));
       ticket.disabled = !onSale;
       el('rr-variant-name', ticket, v.toUpperCase());
       const stub = el('rr-variant-stub', ticket);

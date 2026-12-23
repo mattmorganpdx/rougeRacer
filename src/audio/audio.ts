@@ -1,5 +1,6 @@
 import { type BonusStage, RESYNC } from '../bonus';
 import type { EventBus, GamePhase } from '../core/events';
+import type { Options } from '../core/options';
 import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
 import type { Racer } from '../race/racers';
 import { TRICKS } from '../race/tricks';
@@ -9,7 +10,6 @@ import { contactHit } from './contact-hit';
 import { CREDITS, isIndoors, mixFor } from './mix';
 import { PlaceCues } from './place-cues';
 import { AudioRig } from './rig';
-import { loadSettings, saveSettings } from './settings';
 import { songFor } from './songs';
 import { bandFor, hasTune } from './stage-cues';
 import { type StingerName, finishStinger } from './stingers';
@@ -28,11 +28,16 @@ const LATENCY_EASE = 0.02;
 /** How long a browser may take to start the sound after a gesture. */
 const WAKE_MS = 300;
 
+/** Of the whole mix. */
+const MASTER = 0.8;
+
+/** What of `Options` there is to hear. */
+export type SoundOptions = Pick<Options, 'timing' | 'muted' | 'musicVolume' | 'effectsVolume' | 'voiceVolume'>;
+
 /** Connects the game to the sound graph: browser gestures, events in, and the per-frame car state. */
 export class GameAudio {
   private ctx: AudioContext | null = null;
   private rig: AudioRig | null = null;
-  private settings = loadSettings();
   /** null until the first `phase` event; then the car moving is what tells racing from the title screen. */
   private phase: GamePhase | null = null;
   private hasMoved = false;
@@ -58,23 +63,21 @@ export class GameAudio {
   private latency: number | null = null;
   private hasRun = false;
 
-  /** Takes its song from the track, and follows the player to other venues. `options.timing` as in `Options`. */
+  /** Takes its song from the track, and follows the player to other venues. */
   constructor(
     bus: EventBus,
     private track: Track,
-    private options: { readonly timing: number } = { timing: 0 },
+    private options: SoundOptions,
   ) {
     // Browsers only allow sound after a gesture, and may take it away again, so keep listening.
     for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, () => this.wake(true), true);
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.setMuted(!this.settings.muted);
-    });
     // Hidden tabs get no frames and throttled timers: silence beats a stuck engine note.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.ctx?.suspend();
       else void this.ctx?.resume();
     });
 
+    bus.on('optionsChanged', () => this.applyVolumes());
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
     bus.on('countdown', ({ n }) => this.sting(n > 0 ? 'countdown' : 'go'));
     for (const moved of ['driverSelected', 'liverySelected'] as const) bus.on(moved, () => this.sting('move'));
@@ -156,15 +159,6 @@ export class GameAudio {
     this.throttle = throttle;
   }
 
-  get muted(): boolean {
-    return this.settings.muted;
-  }
-
-  setMuted(muted: boolean): void {
-    this.settings.muted = muted;
-    this.applySettings();
-  }
-
   /** Something a screen has done by itself. */
   cue(name: StingerName): void {
     this.sting(name);
@@ -172,16 +166,6 @@ export class GameAudio {
 
   setCredits(on: boolean): void {
     this.credits = on;
-  }
-
-  get volume(): number {
-    return this.settings.volume;
-  }
-
-  /** 0..1, persisted. */
-  setVolume(volume: number): void {
-    this.settings.volume = Math.min(1, Math.max(0, volume));
-    this.applySettings();
   }
 
   /** How far into its song what is heard of a bonus stage is right now, in seconds; null while there is nothing to go by. */
@@ -280,7 +264,7 @@ export class GameAudio {
       const ctx = (this.ctx = new AudioContext());
       ctx.addEventListener('statechange', () => (this.hasRun ||= ctx.state === 'running'));
       this.rig = new AudioRig(ctx, songFor(this.track.def));
-      this.rig.setMaster(0, this.masterLevel());
+      this.applyVolumes();
       if (this.phase !== 'countdown') this.rig.startMusic(0.1);
       setInterval(() => this.rig?.pump(this.now()), PUMP_MS);
     }
@@ -310,12 +294,9 @@ export class GameAudio {
     if (this.listening) this.rig?.sting(this.now(), name);
   }
 
-  private masterLevel(): number {
-    return this.settings.muted ? 0 : this.settings.volume;
-  }
-
-  private applySettings(): void {
-    saveSettings(this.settings);
-    this.rig?.setMaster(this.now(), this.masterLevel());
+  private applyVolumes(): void {
+    const { muted, musicVolume, effectsVolume, voiceVolume } = this.options;
+    this.rig?.setMaster(this.now(), muted ? 0 : MASTER);
+    this.rig?.setVolumes(this.now(), { music: musicVolume, effects: effectsVolume, voice: voiceVolume });
   }
 }

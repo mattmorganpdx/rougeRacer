@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CarInput, CarState } from '../car/types';
 import { GRID_OFFSET } from '../race/racers';
-import type { KeyValueStore } from '../race/records';
+import { type KeyValueStore, RecordBook } from '../race/records';
 import { findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { buildTrack } from '../track/build';
+import { venueTrack } from '../track/tracks';
 import { neonBoardwalk, neonBoardwalkVenue } from '../track/tracks/neon-boardwalk';
 import type { VenueDef } from '../track/types';
 import { EventBus, type GameEvents } from './events';
@@ -949,7 +950,7 @@ describe('the transmission', () => {
     game.toggleTransmission();
     expect(setupBox(store).game.transmission).toBe('manual');
     expect(setupBox(store, 'automatic').game.transmission).toBe('manual');
-    store.setItem('rouge-racer:transmission', 'sequential');
+    store.setItem('rouge-racer:options', '{"version":2,"transmission":"sequential"}');
     expect(setupBox(store).game.transmission).toBe('automatic');
   });
 
@@ -967,4 +968,18 @@ describe('the transmission', () => {
     game.toggleTransmission();
     expect(game.transmission).toBe('manual');
   });
+});
+
+it('forgets the records everywhere, and nothing else', () => {
+  const saved: Record<string, string> = {};
+  const store: KeyValueStore = { getItem: (key) => saved[key] ?? null, setItem: (key, value) => void (saved[key] = value) };
+  const [here, there] = [venueTrack('neon-boardwalk', 'standard'), venueTrack('laser-peak', 'night')];
+  for (const track of [here, there]) new RecordBook(track, store).submitLap(60, 'glim');
+  store.setItem('rouge-racer:driver', 'razz');
+  const game = new Game({ roster: ROSTER, bus: new EventBus(), store });
+  expect(game.records.bestLap).toBe(60);
+  game.forgetRecords();
+  expect(game.records.bestLap).toBeNull();
+  expect([here, there].map((track) => new RecordBook(track, store).current.bestLap)).toEqual([null, null]);
+  expect(saved['rouge-racer:driver']).toBe('razz');
 });
