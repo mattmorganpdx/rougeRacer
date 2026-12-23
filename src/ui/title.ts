@@ -20,6 +20,7 @@ export interface TitleActions {
   /** Go on with the tour under way. */
   resume(): void;
   freeRace(): void;
+  timeAttack(): void;
   newTour(): void;
   options(): void;
   /** Play this Music Video again. */
@@ -32,6 +33,7 @@ type TitleChoice = Exclude<keyof TitleActions, 'video'> | 'history' | 'videos';
 export const titleMenu = (onTour: boolean, videos = false, toured = false): { action: TitleChoice; label: string }[] => [
   ...(onTour ? [{ action: 'resume' as const, label: 'CONTINUE TOUR' }] : []),
   { action: 'freeRace', label: 'FREE RACE' },
+  { action: 'timeAttack', label: 'TIME ATTACK' },
   { action: 'newTour', label: onTour ? 'NEW TOUR' : 'GO ON TOUR' },
   ...(toured ? [{ action: 'history' as const, label: 'TOUR HISTORY' }] : []),
   ...(videos ? [{ action: 'videos' as const, label: 'VIDEOS' }] : []),
@@ -164,8 +166,8 @@ export class TitleScreen {
       this.progress.set(`VENUES: ${finished}/${of} PLAYED · ${won} WON`);
     }
     this.bestLap.set(formatTime(records.bestLap));
-    this.lapDriver.set(holder(roster, records.bestLapDriver, records.bestLapManual));
+    this.lapDriver.set(holder(roster, records.bestLapDriver, records.bestLapManual, records.bestLapHelped));
     this.bestTotal.set(formatTime(records.bestTotal));
-    this.totalDriver.set(holder(roster, records.bestTotalDriver, records.bestTotalManual));
+    this.totalDriver.set(holder(roster, records.bestTotalDriver, records.bestTotalManual, records.bestTotalHelped));
   }
 }

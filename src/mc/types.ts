@@ -45,8 +45,12 @@ export type McCategory =
   | 'standings'
   | 'tourWon'
   | 'tourLost'
+  | GhostCategory
   | VideoCategory
   | TrickCategory;
+
+/** At the end of a race against a ghost. */
+export type GhostCategory = 'ghostBeaten' | 'ghostAhead' | 'ghostNew';
 
 /** In a bonus stage. */
 export type VideoCategory = 'videoIntro' | 'videoCombo' | 'videoDrop' | 'videoMiss' | 'videoGrade';
@@ -68,6 +72,7 @@ export type McSlot =
   | 'countdown.grid'
   | 'countdown.retry'
   | 'countdown.encore'
+  | 'countdown.ghost'
   | 'raceStart.field'
   | `overtake.${Misfire | Lumigram | Zinger}`
   | `overtaken.${Misfire | Lumigram | Zinger}`

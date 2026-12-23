@@ -59,7 +59,11 @@ export const RULES: Record<McCategory, CueRule> = {
   contact: { priority: 36, ttl: 1.5, cooldown: 12, gap: CHATTER_GAP, field: true },
   wallHit: { priority: 35, ttl: 0.8, cooldown: 9, group: 'wall', gap: CHATTER_GAP, supersedes: ['firstDrift', 'longDrift'] },
   longDrift: { priority: 20, ttl: 0.8, cooldown: 12, gap: CHATTER_GAP },
-  // Follows whatever ending the race had.
+  // These follow whatever ending the race had, the second after the first.
+  ghostBeaten: { priority: 100, ttl: 20, cooldown: 0 },
+  ghostAhead: { priority: 100, ttl: 20, cooldown: 0 },
+  ghostNew: { priority: 99, ttl: 20, cooldown: 0 },
+  // Follows that.
   unlock: { priority: 100, ttl: 20, cooldown: 0 },
   // Follows that in turn.
   standings: { priority: 99, ttl: 20, cooldown: 0 },
@@ -115,6 +119,8 @@ const INTRO_AFTER = 1;
 
 /** Where there is no race to talk about yet. */
 const MENUS: readonly (GamePhase | null)[] = ['title', 'select', 'venue', 'tour'];
+/** Where the race is over. In a replay all of it has been said before. */
+const AFTER: readonly (GamePhase | null)[] = ['results', 'replay'];
 
 /** Seconds a line has the floor: typing it out, then time to finish reading. */
 export function lineDuration(line: McLine, last: boolean): number {
@@ -126,7 +132,7 @@ export interface CommentaryOptions extends Partial<McPlace> {
   random?: () => number;
   /** Laps in the race, so the final lap can be called as it begins. Defaults to the GDD's 3. Like the place, only until another venue is selected. */
   laps?: number;
-  /** Cars in the race. Default 1: a solo race, called as a time trial. */
+  /** Cars in the race, until a grid says who is on it. Default 1: a solo race, called as a time trial. */
   total?: number;
   /** Instead of the line bank, whoever the player is and wherever they are. */
   lines?: Record<McSlot, McBeat[]>;
@@ -157,7 +163,7 @@ interface Playing {
 export class Commentary {
   private readonly random: () => number;
   private laps: number;
-  private readonly total: number;
+  private total: number;
   private readonly fixed: Record<McSlot, McBeat[]> | undefined;
   private where: McPlace | undefined;
   /** What there is to say with this player in this place. */
@@ -194,6 +200,8 @@ export class Commentary {
   private retry = false;
   /** This go at the race was paid for with an encore. */
   private encore = false;
+  /** There is one on the grid. */
+  private ghost = false;
   private readonly fight = new PlaceFight();
   /** The player's, as last announced. */
   private place: number;
@@ -204,7 +212,6 @@ export class Commentary {
     this.random = options.random ?? Math.random;
     this.laps = options.laps ?? 3;
     this.total = options.total ?? 1;
-    const field = this.total > 1;
     this.fixed = options.lines;
     if (options.venue !== undefined) this.where = { venue: options.venue, variant: options.variant ?? 'standard' };
     this.lines = this.gather();
@@ -215,6 +222,8 @@ export class Commentary {
       const other = player !== this.player || rivals?.join() !== this.rivals?.join();
       this.player = player;
       this.rivals = rivals;
+      if (rivals) this.total = rivals.length + 1;
+      this.ghost = false;
       if (other) this.lines = this.gather();
       this.resetRace();
     });
@@ -226,19 +235,20 @@ export class Commentary {
     });
     // Moving along the line-up, the liveries or the tour cuts the chatter off each time, so let it settle before starting again.
     for (const moved of ['driverSelected', 'liverySelected', 'venueSelected'] as const) bus.on(moved, () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
+    bus.on('ghostReady', () => (this.ghost = true));
     bus.on('countdown', ({ n }) => {
       if (n !== 3) return;
-      const known = field ? (this.retry ? 'retry' : 'grid') : undefined;
-      this.cueRace('countdown', this.encore ? 'encore' : this.player === this.raced ? known : 'pick');
+      const known = this.field ? (this.retry ? 'retry' : 'grid') : undefined;
+      this.cueRace('countdown', this.encore ? 'encore' : this.ghost ? 'ghost' : this.player === this.raced ? known : 'pick');
       this.encore = false;
       this.raced = this.player;
     });
-    bus.on('raceStart', () => this.cueRace('raceStart', field && !this.retry ? 'field' : undefined));
+    bus.on('raceStart', () => this.cueRace('raceStart', this.field && !this.retry ? 'field' : undefined));
     bus.on('checkpoint', () => this.cueRace('checkpoint'));
     bus.on('lap', ({ lap, best, fastest, final }) => {
       // The last lap is raceFinish's moment.
       if (final) return;
-      if (best) this.cueRace('bestLap', field && fastest ? 'fastest' : undefined);
+      if (best) this.cueRace('bestLap', this.field && fastest ? 'fastest' : undefined);
       if (lap === this.laps - 1) this.cueRace('finalLap');
       else if (!best) this.cueRace('lapComplete');
     });
@@ -260,7 +270,7 @@ export class Commentary {
     bus.on('showtimeEnd', () => this.dropQueued(['showtime']));
     bus.on('lowTime', () => this.cueRace('lowTime'));
     bus.on('timeUp', () => {
-      if (!field) return this.cueEnding('timeUp');
+      if (!this.field) return this.cueEnding('timeUp');
       const rank = this.classify(this.place, this.total);
       this.cueEnding('timeUp', rank === 'win' ? 'podium' : rank, { place: this.place });
     });
@@ -268,6 +278,11 @@ export class Commentary {
       if (total === 1) return this.cueEnding(record ? 'newRecord' : 'finish');
       this.cueEnding('finish', this.classify(place, total), { place });
       if (record) this.cue('newRecord', place > 1 ? 'beaten' : undefined, { place });
+    });
+
+    bus.on('ghostResult', ({ seconds, unlocked }) => {
+      this.cue(seconds < 0 ? 'ghostBeaten' : 'ghostAhead');
+      if (unlocked) this.cue('ghostNew');
     });
 
     bus.on('unlock', ({ driver, livery }) => {
@@ -397,6 +412,10 @@ export class Commentary {
     return this.fixed ?? linesFor(this.player, this.total > 1, this.where, this.rivals);
   }
 
+  private get field(): boolean {
+    return this.total > 1;
+  }
+
   private inMenus(): boolean {
     return this.phase === null || MENUS.includes(this.phase);
   }
@@ -453,7 +472,7 @@ export class Commentary {
   }
 
   private cueRace(category: McCategory, variant?: Variant, facts?: McFacts): void {
-    if (MENUS.includes(this.phase) || this.phase === 'results') return;
+    if (MENUS.includes(this.phase) || AFTER.includes(this.phase)) return;
     this.phase ??= 'racing';
     this.cue(category, variant, facts);
   }

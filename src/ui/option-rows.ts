@@ -32,6 +32,7 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
       { kind: 'level', name: 'musicVolume', label: 'MUSIC', help: 'The songs.' },
       { kind: 'level', name: 'effectsVolume', label: 'EFFECTS', cue: 'checkpoint', help: 'Engines, tyres, knocks and signals.' },
       { kind: 'level', name: 'voiceVolume', label: 'REX & SYNTHIA', cue: 'bulletin', help: 'What is heard when the two of them have something to say.' },
+      { kind: 'switch', name: 'voices', label: 'THEY TALK', help: 'Rex and SYNTHIA out loud. They say what the captions say, more or less.' },
       { kind: 'timing', label: 'TIMING', help: 'For the Music Videos. If you hear the beat after you see it, with wireless headphones say, turn it up.' },
     ],
   },
@@ -41,6 +42,7 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
       { kind: 'switch', name: 'reducedFlashing', label: 'REDUCED FLASHING', help: 'Nothing flashes or blinks, and Showtime is a steady glow.' },
       { kind: 'switch', name: 'reducedMotion', label: 'REDUCED MOTION', help: 'The camera does not shake, tilt or lunge, and screens fade instead of sliding.' },
       choice('camera', 'CAMERA', { standard: 'STANDARD', close: 'CLOSE', far: 'FAR' }, 'How far behind the car it is. There is a key for it in a race.'),
+      choice('replayCamera', 'REPLAYS', { tv: 'TV CAMERAS', chase: 'FROM BEHIND' }, 'What you watch a race again from. The camera key changes it there.'),
       { kind: 'fullscreen', label: 'FULL SCREEN', help: 'Takes the browser out of the picture.' },
     ],
   },
@@ -67,7 +69,7 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
     title: 'GAME',
     rows: [
       choice('story', 'STORY', { new: 'NEW ONLY', all: 'ALL OF IT', off: 'NONE' }, 'What is told backstage before a stop of the tour: only what you have not heard, everything, or nothing.'),
-      { kind: 'forget', label: 'RESET RECORDS', help: 'Forgets every best lap and best race. What you have won and unlocked stays.' },
+      { kind: 'forget', label: 'RESET RECORDS', help: 'Forgets every best lap and best race, and the ghosts of them. What you have won and unlocked stays.' },
     ],
   },
 ];

@@ -1,3 +1,4 @@
+import { GHOST_LINES } from './lines-ghost';
 import { TOUR_LINES } from './lines-tour';
 import { VIDEO_LINES } from './lines-video';
 import { TRICK_LINES } from './tricks';
@@ -13,4 +14,4 @@ export { PRESENCE_LINES } from './lines-presence';
 export { ANYWHERE, VENUE_LINES } from './venues';
 
 /** Whole categories, which `LINES` is without until then. */
-export const LATER = { ...TOUR_LINES, ...VIDEO_LINES, ...TRICK_LINES };
+export const LATER = { ...TOUR_LINES, ...VIDEO_LINES, ...TRICK_LINES, ...GHOST_LINES };

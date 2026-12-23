@@ -1,16 +1,16 @@
 import type { Racer, Standing } from '../race/racers';
 import type { DriverDef } from '../race/roster';
-import { formatGap, formatTime, NO_TIME } from './format';
+import { formatGap, formatTime, marksOf, NO_TIME } from './format';
 
 export const BANDS: Record<DriverDef['band'], string> = { lumigrams: 'LUMIGRAMS', misfires: 'MISFIRES', zingers: 'ZINGERS' };
 
 /** `0xrrggbb` → `#rrggbb` */
 export const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
-/** Who set a record and, if so, that it was in a manual, for display. Blank if nobody has, or it is not known who. */
-export function holder(roster: readonly Pick<DriverDef, 'id' | 'name'>[], id: string | null, manual = false): string {
+/** Who set a record and, if so, that it was in a manual or with help, for display. Blank if nobody has, or it is not known who. */
+export function holder(roster: readonly Pick<DriverDef, 'id' | 'name'>[], id: string | null, manual = false, helped = false): string {
   const name = roster.find((d) => d.id === id)?.name.toUpperCase();
-  return name === undefined ? '' : `${name}${manual ? ' (M)' : ''}`;
+  return name === undefined ? '' : `${name}${marksOf({ manual, helped })}`;
 }
 
 type Placed = Pick<Racer, 'id' | 'position' | 'isPlayer'>;

@@ -49,12 +49,13 @@ const hit = async (page, selector, hasText) => {
   await (phones.has(page) ? node.tap() : node.click());
   await page.waitForTimeout(350);
 };
-async function toRace(page) {
-  await hit(page, '.rr-menu-item', 'FREE RACE');
+async function toRace(page, how = 'FREE RACE', onTheWay = async () => {}) {
+  await hit(page, '.rr-menu-item', how);
   await reach(page, 'select');
   await hit(page, '.rr-select .rr-prompt-main .rr-prompt');
   await reach(page, 'venue');
   await page.waitForFunction(() => document.querySelector('.rr-venue-foot .rr-prompt-label')?.textContent === 'RACE!');
+  await onTheWay();
   await hit(page, '.rr-venues .rr-prompt-main .rr-prompt');
   await reach(page, 'racing');
 }
@@ -159,7 +160,24 @@ async function touchLayouts() {
     await reach(page, 'results');
     await page.waitForTimeout(1500);
     await see(page, 'results', ['.rr-results-head', '.rr-results .rr-field', '.rr-results .rr-board', '.rr-results .rr-prompt']);
+    await hit(page, '.rr-results .rr-prompt', 'REPLAY');
+    await reach(page, 'replay');
+    await see(page, 'replay', ['.rr-replay-tag', '.rr-replay-time', '.rr-replay-bar', '.rr-replay .rr-prompt']);
     await page.context().close();
+
+    const alone = await open({ size, touch: true, motion: 'reduce' });
+    await toRace(alone, 'TIME ATTACK', async () => {
+      await see(alone, 'time-attack', ['.rr-venues .rr-headline', '.rr-stop', '.rr-poster', '.rr-venues .rr-prompt']);
+      await hit(alone, '.rr-venues .rr-prompt', 'GHOST');
+      await see(alone, 'ghosts', ['.rr-ghosts-head', '.rr-ghosts-list', '.rr-ghosts-share', '.rr-ghosts .rr-prompt']);
+      await hit(alone, '.rr-ghosts .rr-prompt');
+    });
+    await alone.waitForTimeout(1500);
+    await alone.evaluate(() => (document.querySelector('.rr-ghost > .rr-split').textContent = '+12.34'));
+    await cardsUp(alone);
+    report(`race with a ghost at ${at}`, await collisions(alone, [...HUD, '.rr-ghost']));
+    await alone.screenshot({ path: join(dir, `touch-race-ghost-${at}.png`) });
+    await alone.context().close();
 
     const touring = await open({ size, touch: true, store: tour(5, { history: [{ driver: 'glim', difficulty: 'headliner', place: 1 }] }), motion: 'reduce' });
     await see(touring, 'title-tour', TITLE);

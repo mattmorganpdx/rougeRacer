@@ -141,6 +141,8 @@ describe('Race times and records', () => {
       bestLap: 10,
       lapRecord: true,
       totalRecord: true,
+      unaidedRecord: false,
+      helped: false,
       position: 1,
       total: 1,
       standings: [{ id: 'glim', position: 1, finishTime: 33, gap: 0, lapsDown: 0 }],
@@ -160,7 +162,8 @@ describe('Race times and records', () => {
     const faster = setup(new RecordBook(track, store));
     faster.finish(7);
     expect(faster.last.raceFinish?.record).toBe(true);
-    expect(new RecordBook(track, store).current).toEqual({ bestLap: 7, bestTotal: 21, bestLapDriver: 'glim', bestTotalDriver: 'glim', bestLapManual: false, bestTotalManual: false });
+    const best = { bestLap: 7, bestTotal: 21, bestLapDriver: 'glim', bestTotalDriver: 'glim', bestLapManual: false, bestTotalManual: false };
+    expect(new RecordBook(track, store).current).toEqual({ ...best, bestLapHelped: false, bestTotalHelped: false, unaided: best });
   });
 
   it('keeps a lap record from a race that later times out', () => {
@@ -183,6 +186,25 @@ describe('RecordBook', () => {
     const [key] = store.data.keys();
     store.data.set(key, store.data.get(key)!.replace(/,"best(Lap|Total)Manual":false/g, ''));
     expect(new RecordBook(track, store).current).toMatchObject({ bestLap: 8, bestLapManual: false });
+  });
+
+  it('keeps the best without help apart from the best there is', () => {
+    const store = memoryStore();
+    const book = () => new RecordBook(track, store);
+    // From before this was noted: as good as without.
+    book().submitLap(10, 'glim');
+    const [key] = store.data.keys();
+    store.data.set(key, JSON.stringify({ ...JSON.parse(store.data.get(key)!), unaided: undefined, bestLapHelped: undefined }));
+    expect(book().current).toMatchObject({ bestLap: 10, bestLapHelped: false, unaided: { bestLap: 10, bestLapDriver: 'glim' } });
+    expect(book().submitLap(8, 'kit', false, true)).toBe(true);
+    expect(book().current).toMatchObject({ bestLap: 8, bestLapDriver: 'kit', bestLapHelped: true, unaided: { bestLap: 10, bestLapDriver: 'glim' } });
+    // Not the best there is, but the best of its kind.
+    expect(book().submitLap(9, 'rev', true)).toBe(false);
+    expect(book().current).toMatchObject({ bestLap: 8, bestLapHelped: true, unaided: { bestLap: 9, bestLapDriver: 'rev', bestLapManual: true } });
+    expect(book().submitLap(8.5, 'rev', false, true)).toBe(false);
+    expect(book().submitLap(7, 'moxie')).toBe(true);
+    expect(book().current).toMatchObject({ bestLap: 7, bestLapHelped: false, unaided: { bestLap: 7 } });
+    expect(book().current.bestTotal).toBeNull();
   });
 
   it('ignores corrupt data and times from another layout', () => {

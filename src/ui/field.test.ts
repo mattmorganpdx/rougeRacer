@@ -185,6 +185,12 @@ describe('startArrow', () => {
 describe('holder', () => {
   const roster = [{ id: 'kit', name: 'Kit' }];
 
+  it('marks a time that was set with help, and both if there is both', () => {
+    expect(holder(roster, 'kit', false, true)).toBe('KIT (H)');
+    expect(holder(roster, 'kit', true, true)).toBe('KIT (M+H)');
+    expect(holder(roster, null, true, true)).toBe('');
+  });
+
   it('names whoever set a record, and their gearbox if it was a manual', () => {
     expect(holder(roster, 'kit')).toBe('KIT');
     expect(holder(roster, 'kit', true)).toBe('KIT (M)');

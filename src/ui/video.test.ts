@@ -6,7 +6,7 @@ import { rewardText } from './video';
 describe('the Music Videos on the title', () => {
   it('are on the menu once one has been seen', () => {
     expect(titleMenu(true).map((m) => m.action)).not.toContain('videos');
-    expect(titleMenu(true, true).map((m) => m.action)).toEqual(['resume', 'freeRace', 'newTour', 'videos', 'options']);
+    expect(titleMenu(true, true).map((m) => m.action)).toEqual(['resume', 'freeRace', 'timeAttack', 'newTour', 'videos', 'options']);
   });
 
   it('are listed in the order of the tour, with the best grade of each', () => {

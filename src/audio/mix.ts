@@ -30,6 +30,7 @@ const PHASE_MIX: Record<GamePhase, Omit<Mix, 'chorus'>> = {
   countdown: { music: 0, cutoff: OPEN, car: 1, rivals: 0.6, shimmer: 0, contact: 0 },
   racing: { music: 1, cutoff: OPEN, car: 1, rivals: 1, shimmer: 1, contact: 1 },
   paused: { music: 0.4, cutoff: 700, car: 0, rivals: 0, shimmer: 0, contact: 0 },
+  replay: { music: 0.7, cutoff: OPEN, car: 0.7, rivals: 0.8, shimmer: 0.6, contact: 1 },
   results: { music: 0.55, cutoff: OPEN, car: 0.25, rivals: 0.2, shimmer: 0, contact: 0 },
 };
 

@@ -147,7 +147,7 @@ It ends in one of four ways for each band: won, on the podium, somewhere below, 
   adds time. Clock hits zero → *"That's a wrap!"* (game over). Finish the
   final lap → results.
 - Default race: about three minutes, which is 3 laps at Neon Boardwalk; rolling stage-lights start (3‑2‑1‑SHOWTIME).
-- **Any of the twelve can be the player**, Misfires included, the Zingers once a tour has been finished (§3.7). The pick is made on
+- **Any of the twelve can be the player**, Misfires included, the Zingers once a tour has been finished (§3.8). The pick is made on
   the select screen before the race, survives a retry and is remembered on the
   next visit. Whoever is not picked races as a rival, Glim included.
 - **The field** is nine cars: the player and eight others, however many there are in the cast. In Free Race that is the Lumigrams and the
@@ -177,7 +177,7 @@ It ends in one of four ways for each band: won, on the podium, somewhere below, 
   place is part of the result. On a time-up they are classified by progress.
 - Rivals who have finished lift off and roll round slowly; the rest race on
   behind the results screen.
-- **Two ways to play**: Free Race is one race, anywhere, as anybody. The tour (§3.5) strings races into a career.
+- **Three ways to play**: Free Race is one race, anywhere, as anybody. Time Attack (§3.7) is the same against nobody but a ghost. The tour (§3.5) strings races into a career.
 - The simulation still supports a solo race, which is what `pnpm playtest`
   measures handling and clock balance with.
 
@@ -217,7 +217,8 @@ The ratings are worked out from those same numbers. The Comet has a 3 for
 everything and is the one to start with; every other car is worse than that at
 something. The Zingers' three have what no other car does: drift together with speed, with acceleration, or with handling.
 The records of each venue and variant are shared by all twelve and by both gearboxes, and say
-who set them, with an (M) if it was in a manual.
+who set them, with an (M) if it was in a manual and an (H) if there was help with the driving (§3.4). A record with help does not hide
+the best without: that is kept as well, shown below it on the venue screen, and beating it is worth a callout of its own.
 
 **Liveries.** Stage outfits for the cars: four each, the house livery and three to earn.
 
@@ -302,7 +303,7 @@ How they start out. Every key and button can be moved (Options, Controls), and e
   for the angle the bend needs. It never starts a drift, and in the middle half of the road the line is the player's.
 - **Automatic gas** is down whenever the brake is not. With strong steering help it eases off for corners the tyres will not take.
 - Both change the input and nothing else (`core/assist.ts`): the car, the rivals and the clock know nothing of them. With both, somebody who only steers, and badly, sees the flag everywhere, and so does somebody
-  who does nothing at all. A good driver gains one to three seconds a race from either, and three to seven at the Galleria, by not touching walls. Records count either way.
+  who does nothing at all. A good driver gains one to three seconds a race from either, and three to seven at the Galleria, by not touching walls. A time from a race with any of it, on any step, is marked with an (H), and the best without is kept apart (§3.2).
 
 ### 3.5 The Glamour Prix tour
 
@@ -371,7 +372,21 @@ first, as with the Encore, and whoever did it finds the other on their windscree
 **Reduced flashing** (§5.4) softens them. The searchlight is then a slow, soft glow, the noise on the
 HUD stands still and the warning sign does not blink.
 
-### 3.7 Unlocks
+### 3.7 Time Attack, ghosts and replays
+
+- **Time Attack** is a race against the clock and one **ghost**: no rivals, no tricks, the same grid slot as in a full field so that times can be held against each other, and
+  the records are the ones of Free Race. The ghost is a hologram that SYNTHIA projects of a race that has been driven before. It cannot be touched, and the nearer it is the less there is of it to see.
+  The time to it comes up at every checkpoint and stays under its name; a ring on the map is where it is.
+- **Who there is to race against**, at each venue and variant:
+  - the **staff**, by one of the nine open drivers whose car is in the middle there: a little slower than a good player nearly always is. Beat it, and the **staff ace** comes out, a little quicker than a good player hardly ever is;
+  - **my best** race with this driver, from Free Race or Time Attack, those with help apart from those without, and **my best lap**, which starts over every time the line is crossed;
+  - up to three that others have **sent**. `COPY CODE` turns any ghost into some four thousand letters, and `TAKE IN` makes a ghost of such a code, on another machine, after driving it round to see that it does what it says.
+- To begin with it is the staff, and once they are beaten the player's own best.
+- **A replay** of any race that has just ended is on its results: the same race driven again (§6), as television would have it, with a spot by the road wherever enough can be seen from there and
+  otherwise a camera that goes along. The camera key has it from behind instead. Nothing comes of it, and the MCs have said it all before.
+- `RESET RECORDS` forgets the player's ghosts too, but not those that were sent, nor who has been beaten.
+
+### 3.8 Unlocks
 
 What has to be earned is one table, `race/unlocks.ts`: a livery by its own driver, a driver by anybody. What is not in it is there from the start. A driver who
 is still locked is a silhouette on the select screen. The Zingers take finishing a tour, in any place and as anybody. The other nine are open, and so is every variant of every venue.
@@ -470,17 +485,21 @@ beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her el
 - Engine: pitch follows speed, through the gears the player picks in a manual. Tyres squeal in drifts.
 - Music: step-sequenced synth-pop (bass, arp, pads, gated drums), a song for each venue, and one for the Zingers. Showtime
   unmutes the chorus layer. Fanfares and cues are played in the key of the song. Under a roof the music is muffled.
-- MC voice: text captions in MLP; real or synthesized VO later.
+- **The MCs talk** (`audio/voices/`), and the captions remain what counts. Nothing is recorded.
+  - **SYNTHIA** says what is written, through a table of about forty sounds and some rules for spelling: a chord of saws through three resonances, each syllable on a note of the
+    scale of the song that is playing, home at the end of a sentence. It is meant to have character first, and to be understood where it can be.
+  - **Rex** means it: a tube in the mouth. The syllables, the vowels and the stress are those of the caption, up at the end of a question, down off the top of a cheer, high and loud in capitals; the words are not.
+  - A line takes as long as its caption has the floor, or less, and whoever cuts in cuts off. The music steps back by half for it. They have a volume and a switch in the options, and in a browser that has not got what it takes they are only read.
 
 ### 5.3 Screens
 
-Free Race: `Title → Select → Venue → (countdown) Race → Results → Select`, and back to the title from
+Free Race and Time Attack: `Title → Select → Venue → (countdown) Race → Results → Select`, with `Results → Replay → Results` on the side, and back to the title from
 either end. On tour: `Title → Select → (backstage) Hub → (countdown) Race → Results → (backstage) Hub`, a bonus stage before the hub between two legs, and the
 closing screen in its place at the end. A Music Video already seen: `Title → Music Video → Title`. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue, and
 Next venue to the venue screen with the next of them picked.
 
 - **Title**: logo, a menu, the records at the last venue picked, how many of the venues have been played
-  and won, controls hint. The menu is Free Race and Go on tour; with a tour under way it starts with Continue tour. Once a tour has been
+  and won, controls hint. The menu is Free Race, Time Attack and Go on tour; with a tour under way it starts with Continue tour. Once a tour has been
   finished there is Tour history: the best place of every driver at each difficulty. Once a Music Video has been seen there is Videos, which lists them with their best grades. Options come last.
 - **Select**: "Tonight's line-up", a TV card for the three bands. All twelve as
   portraits along the top, Lumigrams v Misfires v Zingers; the highlighted driver's
@@ -501,6 +520,7 @@ Next venue to the venue screen with the next of them picked.
   holds them, and a ticket for each variant, "not on sale" if the venue does not have it. The map and the records follow
   the variant. The camera flies round the venue behind it and the MCs introduce it.
   While a venue's scenery is still on its way the prompt says so, and the race waits for it.
+  In Time Attack there is the ghost to choose instead of the tricks: a list over the poster, with a box to copy a code from and paste one into.
   The last pick is remembered. Confirming cuts to
   a title card for the driver, which is swept away as the countdown starts: the 3 waits for it.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
@@ -517,7 +537,7 @@ Next venue to the venue screen with the next of them picked.
   from before the race count up and change places until they are those of now, and ← → turns back. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show; the Zingers find winning obvious), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
-  them, new-record callout, retry / next venue / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
+  them, new-record callout, retry / next venue / drivers / replay / title. After Time Attack there is no classification, and the headline is about the ghost. Any livery the race earned is stamped on below, with a fanfare of
   its own once the one for the result is over, and the MCs get to it after the result.
 
 ### 5.4 Accessibility
@@ -527,10 +547,10 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 
 | Option | What it does |
 |---|---|
-| Music, effects, Rex & SYNTHIA | A volume each, and mute |
+| Music, effects, Rex & SYNTHIA | A volume each, and mute; the two of them can be told to keep to the captions |
 | Reduced flashing | No burst of light as Showtime starts, and a steady glow at the edges instead of streaks and stars; SYNTHIA's gates fade as they are driven through and the stripe under them is dark; cars do not flicker; tricks are softened (§3.6); nothing on the HUD blinks |
 | Reduced motion | No shake or roll, less than a third of the change in the angle of view with speed, no pan across the grid, slow flights over the venues; screens and cards fade instead of sliding, wiping or dissolving |
-| Camera | Standard, close or far |
+| Camera | Standard, close or far; for replays television or from behind |
 | Captions | Normal, large (1.3 times) or huge (1.6 times), and how solid the card behind them is |
 | High contrast | Everything there is to read in a race in white and yellow on black |
 | Shapes for colours | A star, a triangle or a diamond for each band on the map and in the running order; stripes and exclamation marks on the clock when it is low; arrows for a place gained or lost and for the shift light; a sign for each kind of warning; hatching on what is locked |
@@ -558,11 +578,11 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 | `track/` | The tour: venues, their layouts and variants; spline sampling, projection queries |
 | `car/` | Car specs, car state, arcade physics step, car-to-car contact |
 | `ai/` | Rival drivers: read the sim, return the same inputs a player gives |
-| `race/` | The cast (`drivers/`), the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence; the tour (`tour.ts`, `glamour-prix.ts`), dirty tricks (`tricks/`) and unlocks |
+| `race/` | The cast (`drivers/`), the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence, ghosts (`ghost/`); the tour (`tour.ts`, `glamour-prix.ts`), dirty tricks (`tricks/`) and unlocks |
 | `bonus/` | Bonus stages between the legs of a tour: pure simulation, stepped by `Game` in the `bonus` phase. The chart and the road from the song, the driving, the grade, the best grades |
 | `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue, and loads it; `tricks/` has that of each trick |
 | `ui/` | DOM overlay: title, HUD, results; the options screen, the touch controls and the texts for a screen reader, each fetched while the title is up |
-| `audio/` | WebAudio engine/tyre SFX, music sequencer; `songs/` has the music |
+| `audio/` | WebAudio engine/tyre SFX, music sequencer; `songs/` has the music, `voices/` how the MCs talk |
 | `mc/` | Rex & SYNTHIA line bank, event → caption director; `venues/` has the lines about each venue, `tricks/` about each trick, `story/` what is said between the stops of a tour and at its end |
 
 - **Venues are data.** A venue is a `VenueDef`: a standard `TrackDef`, optional rules for its variants, and an optional
@@ -580,9 +600,13 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 - **Options are one object**, `Options`, with a rule for each in `core/options.ts` and a row for each in `ui/option-rows.ts`. Modules read them as fields and hear of a change by `optionsChanged` on the bus; none has a flag of its own. Only
   what the player has changed is saved, with a version; older saves are migrated.
 - **Between a hand and a car** there are three steps: `Input` merges keys, pads and touch into a frame, `assist` helps, and `Game.update` takes what comes out, which is then `Racer.input` of the player. The simulation knows nothing of the first two, so that frame,
-  once per step, is all it takes to repeat a race.
+  once per step, is all it takes to repeat a race. Keys go through as they are; anything else is rounded to 127 steps to full lock and 63 to a pedal (`race/ghost/tidy.ts`), so that it can be written down.
+- **A race is a `Heat`** (`core/heat.ts`): the cars, drivers, tricks and rules, from a setup that is plain data. `Game` steps one, a replay another, and a ghost a third, out of sight. The same setup and frames make the same race to the last bit.
+- **A ghost is a tape and a trail** (`race/ghost/`): every frame, and where the car was four times a second, packed by an adaptive range coder to between three and five thousand letters a race. It is driven again from the tape and held against the
+  trail, and goes by the trail from the first time the two are apart, or from the start if it is of another `SIM_VERSION`. **Raise that when anything changes how a race goes** (`staff.test.ts` fails when it does) and record the staff again with `pnpm ghosts`.
+  `localStorage` has at most 1.5 million letters of them; the one longest out of use goes first, and every other thing that is saved comes before them.
 - **Installable**: the build draws an icon and writes a web manifest (`scripts/web-app.ts`). There is no picture in the repository, and no service worker: it does not work offline.
-- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which scenes of its story have been told, the last driver and venue, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, and the options.
+- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which scenes of its story have been told, the last driver and venue, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, the ghosts and which of the staff have been beaten, and the options.
 - **The screens of the tour are fetched** with their story while the title is up, like the themes, and so are the Music Videos with their songs (`bonus/play.ts`). They are not part of what has to arrive before the first race;
   if somebody gets to one before it does, Confirm waits for it.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB of JS before the first race, whichever venue it is at, and

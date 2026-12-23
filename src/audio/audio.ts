@@ -2,6 +2,7 @@ import { type BonusStage, RESYNC } from '../bonus';
 import type { EventBus, GamePhase } from '../core/events';
 import type { Options } from '../core/options';
 import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
+import type { McCaption } from '../mc/types';
 import type { Racer } from '../race/racers';
 import { TRICKS } from '../race/tricks';
 import type { Track } from '../track/types';
@@ -14,6 +15,7 @@ import { songFor } from './songs';
 import { bandFor, hasTune } from './stage-cues';
 import { type StingerName, finishStinger } from './stingers';
 import { TRICK_CUES } from './trick-cues';
+import type { Voices } from './voices';
 
 const PUMP_MS = 30;
 const WALL_HIT_GAP = 0.12;
@@ -32,7 +34,7 @@ const WAKE_MS = 300;
 const MASTER = 0.8;
 
 /** What of `Options` there is to hear. */
-export type SoundOptions = Pick<Options, 'timing' | 'muted' | 'musicVolume' | 'effectsVolume' | 'voiceVolume'>;
+export type SoundOptions = Pick<Options, 'timing' | 'muted' | 'musicVolume' | 'effectsVolume' | 'voiceVolume' | 'voices'>;
 
 /** Connects the game to the sound graph: browser gestures, events in, and the per-frame car state. */
 export class GameAudio {
@@ -62,6 +64,9 @@ export class GameAudio {
   /** Seconds from sending a sound to hearing it, evened out: what the browser says goes up and down in steps. Null until it has said. */
   private latency: number | null = null;
   private hasRun = false;
+  /** Fetched while the title is up, and made once there is something to talk with. Null for good if this browser cannot. */
+  private Voices: typeof Voices | null = null;
+  private voices: Voices | null = null;
 
   /** Takes its song from the track, and follows the player to other venues. */
   constructor(
@@ -77,7 +82,10 @@ export class GameAudio {
       else void this.ctx?.resume();
     });
 
-    bus.on('optionsChanged', () => this.applyVolumes());
+    bus.on('optionsChanged', ({ changed }) => {
+      this.applyVolumes();
+      if (changed.includes('voices')) this.voices?.hush(this.now());
+    });
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
     bus.on('countdown', ({ n }) => this.sting(n > 0 ? 'countdown' : 'go'));
     for (const moved of ['driverSelected', 'liverySelected'] as const) bus.on(moved, () => this.sting('move'));
@@ -147,6 +155,28 @@ export class GameAudio {
       this.lastWallHit = now;
       this.rig?.wallHit(now, speed);
     });
+  }
+
+  attachVoices(voices: typeof Voices): void {
+    this.Voices = voices;
+  }
+
+  /** What an MC has just begun to say; null if they have fallen silent, or been cut off. */
+  speak(caption: McCaption | null): void {
+    const { rig, ctx, options } = this;
+    if (!rig || !ctx) return;
+    // Nothing that nobody hears is to push the music aside.
+    const heard = options.voices && !options.muted && options.voiceVolume > 0;
+    if (!caption || !heard || ctx.state !== 'running') return this.voices?.hush(this.now());
+    if (this.Voices && !this.voices) {
+      try {
+        this.voices = new this.Voices(ctx, rig);
+      } catch (e) {
+        console.info('The MCs stay silent here', e);
+      }
+      this.Voices = null;
+    }
+    this.voices?.say(this.now(), caption);
   }
 
   private setTrack(track: Track): void {
@@ -282,6 +312,8 @@ export class GameAudio {
       this.places.reset();
       this.raceOverAt = this.now();
     }
+    // The caption stays where it is until the race goes on, and by then the moment has gone.
+    if (phase === 'paused') this.voices?.hush(this.now());
     if (phase === 'paused') this.sting('pause');
     else if (previous !== 'countdown' && previous !== 'racing') this.sting('confirm');
 

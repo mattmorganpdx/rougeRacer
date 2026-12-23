@@ -1,7 +1,7 @@
-// Renders the audio graph offline in headless Chrome and measures it: `node scripts/audio-check.mjs [wavDir] [--song id]`
+// Renders the audio graph offline in headless Chrome and measures it: `node scripts/audio-check.mjs [wavDir] [--song id] [--only voice]`
 // Everything is played over one song, by default the first, and then every song is checked by itself, by day and at night.
 // Fails if anything is silent, clips, or leans on the soft clipper, or if the rest of the field crowds the player's car
-// or the music; or if a volume lets anything but its own through. With `wavDir`, also writes each scenario as a WAV to listen to.
+// or the music; or if a volume lets anything but its own through; or if an MC cannot be heard over the race, or talks past the end of their caption. With `wavDir`, also writes each scenario as a WAV to listen to.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -10,6 +10,9 @@ import { createServer } from 'vite';
 const args = process.argv.slice(2);
 const songAt = args.indexOf('--song');
 const song = songAt < 0 ? 'boardwalk' : args.splice(songAt, 2)[1];
+const onlyAt = args.indexOf('--only');
+/** Only those that begin like this, and none of the comparisons. */
+const only = onlyAt < 0 ? null : args.splice(onlyAt, 2)[1];
 const wavDir = args[0];
 /** How far any song may be from the first in loudness, dB. */
 const SONG_SPREAD = 2;
@@ -34,6 +37,9 @@ if (!songs.includes(song)) throw new Error(`--song takes one of ${songs.join(', 
 /** `song <id> [night] [chorus]` */
 const ALONE = songs.flatMap((id) => ['', ' night'].flatMap((hour) => ['', ' chorus'].map((layer) => `song ${id}${hour}${layer}`)));
 
+/** The MCs: each of them alone, and both over a race, cutting in on each other; `talk` has the music alone, with and without them. */
+const TALKS = ['voice rex', 'voice synthia', 'talk race', 'talk music', 'talk quiet'];
+
 /** A race with a rival going by, one source at a time and then together: `pass:<source>`. */
 const PASS_SOURCES = ['music', 'player', 'rivals', 'shimmer', 'contact', 'cues'];
 /** A bit of everything with only one of the volumes up, and with none. */
@@ -51,6 +57,8 @@ const render = (name, raw = false) =>
     const { engineStyle } = await import('/src/audio/car-tone.ts');
     const { songFor } = await import('/src/audio/songs/index.ts');
     const { bandFor } = await import('/src/audio/stage-cues.ts');
+    const { Voices } = await import('/src/audio/voices/index.ts');
+    const { lineDuration } = await import('/src/mc/commentary.ts');
     const [, only, ...how] = name.startsWith('song ') ? name.split(' ') : [];
     const playing = songFor({ song: only ?? song, night: how.includes('night') });
     /** Once through. */
@@ -120,6 +128,25 @@ const render = (name, raw = false) =>
       };
     };
 
+    const LINES = {
+      rex: ["Go go go! Sorry. Professional voice. GO!", "That's a LOT of glam for one car!", 'Did everybody see the GATE?', 'I can see the MUSIC! It is mostly TRIANGLES!'],
+      synthia: ['Clean launch. The clock is now your rival.', 'Through. I have stamped your programme.', 'One hundred and nine decibels. Mostly you.', 'Is time supposed to go up? Only here.'],
+    };
+    /** One line after the other, as long as each caption lasts; with `both`, by turns, every third one cut off half way. */
+    const talk = (who, both = false) => {
+      let voices;
+      let time = 0.05;
+      const said = [];
+      for (let i = 0; i < 8; i++) {
+        const speaker = both ? ['rex', 'synthia'][i % 2] : who;
+        const line = { who: speaker, text: LINES[speaker][both ? i >> 1 : i % 4] };
+        const duration = lineDuration(line, true);
+        said.push({ time, play: (rig, t) => (voices ??= new Voices(rig.ctx, rig)).say(t, { ...line, duration }) });
+        time += both && i % 3 === 2 ? duration / 2 : duration;
+      }
+      return { seconds: Math.ceil(time + 0.5), events: said };
+    };
+
     const cue = (kind) => ({ seconds: 3, music: true, mix: solo, at0: (rig) => rig.placeCue(0.05, kind) });
     const scenarios = {
       'place gain': cue('gain'),
@@ -153,6 +180,12 @@ const render = (name, raw = false) =>
           },
         })),
       },
+      'voice rex': { mix: solo, ...talk('rex') },
+      'voice synthia': { mix: solo, ...talk('synthia') },
+      'talk race': { ...pass('all'), ...talk('', true) },
+      // As long as that, so that the one can be held against the other.
+      'talk music': { ...pass('music'), ...talk('', true), voiceless: true },
+      'talk quiet': { ...pass('music'), seconds: talk('', true).seconds },
       everything: {
         seconds: 20,
         music: true,
@@ -183,6 +216,8 @@ const render = (name, raw = false) =>
     rig.setMaster(0, 1);
     rig.setMix(0, sc.mix);
     if (name.startsWith('only ')) rig.setVolumes(0, Object.fromEntries(['music', 'effects', 'voice'].map((v) => [v, name === `only ${v}` ? 1 : 0])));
+    // What is left of the music under them.
+    if (sc.voiceless) rig.setVolumes(0, { music: 1, effects: 1, voice: 0 });
     if (sc.music) rig.startMusic(0.05);
     const tick = (t) => {
       rig.pump(t);
@@ -233,6 +268,7 @@ const render = (name, raw = false) =>
       bentPct: (100 * bent) / l.length,
       gap: longestQuiet / 44100,
       cost,
+      seconds: sc.seconds,
       pcm: btoa(bin),
     };
   }, { name, raw, song });
@@ -258,7 +294,7 @@ if (wavDir) mkdirSync(wavDir, { recursive: true });
 const continuous = [...ALONE, 'music', 'music-chorus', 'tunnel', 'title', ...engines, 'manual', 'drift', 'stage', 'everything'];
 const problems = [];
 const measured = {};
-for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...PASS, ...VOLUMES.map((v) => `only ${v}`)]) {
+for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...TALKS, ...PASS, ...VOLUMES.map((v) => `only ${v}`)].filter((n) => !only || n.startsWith(only))) {
   const m = (measured[name] = await render(name));
   if (name === 'pass:no-field' || name === 'pass:all') m.raw = await render(name, true);
   console.log(
@@ -272,12 +308,30 @@ for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place los
   if (wavDir) writeFileSync(join(wavDir, `${name.replace(/\W/g, '-')}.wav`), wav(Buffer.from(m.pcm, 'base64')));
 }
 
+if (only) {
+  await browser.close();
+  await server.close();
+  if (problems.length + errors.length) console.error([...problems, ...errors].join('\n'));
+  process.exit(problems.length + errors.length ? 1 : 0);
+}
+
 for (const layer of ['', ' chorus']) {
   const level = measured[`song ${songs[0]}${layer}`].rmsDb;
   for (const name of ALONE.filter((n) => n.endsWith(' chorus') === (layer !== ''))) {
     const off = measured[name].rmsDb - level;
     if (Math.abs(off) > SONG_SPREAD) problems.push(`${name} is ${Math.abs(off).toFixed(1)} dB ${off > 0 ? 'louder' : 'quieter'} than ${songs[0]}`);
   }
+}
+
+const levelOf = (name) => measured[name].rmsDb;
+const apart = levelOf('voice rex') - levelOf('voice synthia');
+console.log(`Rex is ${apart.toFixed(1)} dB louder than SYNTHIA; the music steps back by ${(levelOf('talk quiet') - levelOf('talk music')).toFixed(1)} dB for them, over ${measured['talk quiet'].seconds} s of talk`);
+if (Math.abs(apart) > 4) problems.push('one of the MCs is a lot louder than the other');
+if (levelOf('talk quiet') - levelOf('talk music') < 3) problems.push('the music does not make way for the MCs');
+for (const who of ['rex', 'synthia']) {
+  const over = levelOf(`voice ${who}`) - levelOf('talk music');
+  console.log(`${who} is ${over.toFixed(1)} dB over the music under them`);
+  if (over < -1) problems.push(`${who} is lost under the music`);
 }
 
 const nothing = await render('only silence');

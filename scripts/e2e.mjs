@@ -3,13 +3,14 @@
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
 // then the options: every page, what is remembered of them, and a key and a pad button given something else to do and driven with,
 // then a race by touch from the title to the results, on a phone held sideways, and the start of one with real fingers on a phone held upright,
+// then a race of Time Attack against the staff's ghost, watched again, and the ghost of it sent to somebody else as a code,
 // then the first stop of a tour, what is said before it, tricks and all, saved and gone on with after a reload, the second out of time,
 // an encore, and giving up,
 // then the Music Video after the fourth stop, paused half way, its reward on the tour, and once more from the title,
 // then a whole tour, all twelve races and both Music Videos, at several times the speed, with one race left in the middle,
 // then the end of another tour, by way of the credits, the drivers that finishing a tour unlocks, ten times round the tour on the venue
 // screen, looking for leaks, a venue that is slow to arrive, and a race at each of the other venues, going from one to the next.
-// `pnpm e2e [shotDir] [--venue id] [--variant v]`, or `--tour` for the whole tour and nothing else, or `--comfort` for the options and the race by touch; by default at Neon Boardwalk, standard; the second race is always in reverse.
+// `pnpm e2e [shotDir] [--venue id] [--variant v]`, or `--tour` for the whole tour and nothing else, or `--comfort` for the options and the race by touch, or `--ghosts` for Time Attack; by default at Neon Boardwalk, standard; the second race is always in reverse.
 // With --venue it leaves out the leaks and what follows them (about sixteen minutes). The driving is recorded by the bots, faster than real time, and
 // replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
 // Fails on any page error or surprise.
@@ -22,7 +23,7 @@ import { venueArgs } from './venue-args.mjs';
 
 const { args, venue: only, variant, trackFrom } = venueArgs();
 const flag = (name) => args.includes(name) && args.splice(args.indexOf(name), 1).length > 0;
-const [tourOnly, comfortOnly] = [flag('--tour'), flag('--comfort')];
+const [tourOnly, comfortOnly, ghostsOnly] = [flag('--tour'), flag('--comfort'), flag('--ghosts')];
 const shotDir = args[0] ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
@@ -44,7 +45,7 @@ const track = trackFrom(tracks);
 const venue = tracks.venues.find((v) => v.name === track.def.name);
 const REVERSE = tracks.venueTrack(venue.id, 'reverse');
 /** Where the rest of the tour is raced, in its order: every variant comes up somewhere. */
-const TOUR = only || tourOnly || comfortOnly ? [] : tracks.venues.slice(1).map(({ id }, i) => ({ id, variant: ['standard', 'night', 'extended'][i % 3] }));
+const TOUR = only || tourOnly || comfortOnly || ghostsOnly ? [] : tracks.venues.slice(1).map(({ id }, i) => ({ id, variant: ['standard', 'night', 'extended'][i % 3] }));
 const [GLIM, REV] = ['glim', 'rev'].map((id) => ROSTER.find((d) => d.id === id));
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
@@ -68,7 +69,7 @@ async function record() {
   await page.close();
   return reports;
 }
-const [firstStop, clean, sloppy, ...onTour] = tourOnly ? [] : await record();
+const [firstStop, clean, sloppy, ...onTour] = tourOnly || ghostsOnly ? [] : await record();
 
 const problems = [];
 /** Software rendering grumbles. */
@@ -840,6 +841,131 @@ async function byTouch() {
   await reach('title');
 }
 
+/** A race against the staff's ghost, faster than real time: the splits, what comes of it, the replay, and the code of it taken in by another browser. */
+async function timeAttack() {
+  console.log('\nTime Attack');
+  await page.close();
+  page = await openGame();
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const recorder = await browser.newPage();
+  await recorder.goto(vite.resolvedUrls.local[0]);
+  const run = await recorder.evaluate(async ({ venue, variant }) => {
+    const [{ tapedGame }, { STAFF }, { PROFILES }] = await Promise.all(['taped', 'staff-run', 'bot'].map((f) => import(`/src/dev/${f}.ts`)));
+    const taped = tapedGame({ venue, variant, mode: 'timeAttack', staff: STAFF });
+    const splits = taped.heard('split');
+    const { totalTime, lapTimes } = taped.race(PROFILES.clean);
+    return { keys: [...taped.keys], total: totalTime, laps: lapTimes, splits: splits.map((s) => s.seconds), ghost: taped.game.lastGhost };
+  }, { venue: venue.id, variant });
+  await recorder.close();
+  const { formatSplit } = await vite.ssrLoadModule('/src/ui/format.ts');
+  const { ghostVerdict } = await vite.ssrLoadModule('/src/ui/ghost-text.ts');
+
+  await page.keyboard.press('ArrowRight');
+  await KEYS.confirm();
+  await reach('select');
+  expect('what for', (await text('.rr-select .rr-live + *, .rr-select .rr-venue')).join(' '), (s) => s.includes('TIME ATTACK'));
+  await travel(variant, KEYS);
+  await until(() => document.querySelector('.rr-venue-foot .rr-prompts .rr-prompt-label')?.textContent !== 'GHOST: NONE', null, 20);
+  expect('who to beat', (await text('.rr-venue-foot .rr-prompts .rr-prompt-label'))[0], 'GHOST: STAFF');
+  await page.keyboard.press('KeyT');
+  await rest(0.3);
+  await shot('80-ghosts');
+  expect('the ghosts there are', (await text('.rr-ghosts-name')).join(', '), 'STAFF, NOBODY AT ALL');
+  await page.keyboard.press('Escape');
+  await rest(0.3);
+  expect('closed', [await page.isVisible('.rr-ghosts'), await phase()].join(), 'false,venue');
+  await drive(run.keys, 'keyboard');
+  await KEYS.confirm();
+  await reach('racing');
+  await page.evaluate(() => (window.__e2e.speed = 4));
+  expect('nobody else there', [await page.isVisible('.rr-place'), await page.isVisible('.rr-tower'), await page.isVisible('.rr-ghost')].join(), 'false,false,true');
+  await atStep(240);
+  await shot('81-ghost');
+  await until(() => document.querySelector('.rr-ghost > .rr-split').textContent !== '', null);
+  await shot('81-ghost-split');
+  expect('the first split', (await text('.rr-ghost > .rr-split'))[0], (s) => run.splits.map(formatSplit).includes(s));
+  await reach('results', RACE_TIMEOUT);
+  await page.evaluate(() => (window.__e2e.speed = 1));
+  await rest(1.2);
+  await shot('82-time-attack-results');
+  expect('total', (await text('.rr-results .rr-total'))[0], formatTime(run.total));
+  expect('laps', (await text('.rr-results .rr-lap-row .rr-time')).join(' '), run.laps.map(formatTime).join(' '));
+  expect('against the ghost', (await text('.rr-results .rr-tagline'))[0], ghostVerdict(run.ghost, ROSTER));
+  expect('the last split', await page.evaluate(() => document.querySelector('.rr-ghost > .rr-split').textContent), formatSplit(run.splits.at(-1)));
+
+  console.log('\nThe race again');
+  await page.keyboard.press('KeyC');
+  await reach('replay');
+  await rest(6);
+  await shot('83-replay');
+  await page.keyboard.press('KeyC');
+  await rest(1);
+  await shot('83-replay-behind');
+  await page.keyboard.press('KeyC');
+  await page.evaluate(() => (window.__e2e.speed = 6));
+  // It runs on for a moment with the clock stopped.
+  await until((total) => document.querySelector('.rr-replay-time .rr-time').textContent === total || document.getElementById('ui').dataset.phase !== 'replay', formatTime(run.total));
+  expect('its clock at the end', await page.evaluate(() => document.querySelector('.rr-replay-time .rr-time').textContent), formatTime(run.total));
+  await reach('results', RACE_TIMEOUT);
+  await page.evaluate(() => (window.__e2e.speed = 1));
+  expect('the results as they were', (await text('.rr-results .rr-total'))[0], formatTime(run.total));
+
+  console.log('\nA ghost for somebody else');
+  await rest(1.2);
+  await page.keyboard.press('KeyN');
+  await reach('venue');
+  await page.keyboard.press('ArrowLeft');
+  await rest(0.3);
+  await page.keyboard.press('KeyT');
+  await rest(0.3);
+  await page.locator('.rr-ghosts-row', { hasText: 'MY BEST' }).first().click();
+  await page.locator('.rr-ghosts-button', { hasText: 'COPY CODE' }).click();
+  await until(() => document.querySelector('.rr-ghosts-said').textContent.includes('copied'), null, 10);
+  await shot('84-ghosts-copied');
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+  expect('letters in a code', code.length, (n) => code.startsWith('RR1-') && n < 7000);
+  expect('kept in the store', await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('rouge-racer:ghost:')).length), (n) => n > 0);
+  await page.close();
+  page = await openGame();
+  await page.evaluate((at) => localStorage.clear() ?? (localStorage['rouge-racer:venue'] = at), variant === 'standard' ? venue.id : `${venue.id}:${variant}`);
+  await page.reload();
+  await reach('title');
+  await page.keyboard.press('ArrowRight');
+  await KEYS.confirm();
+  await reach('select');
+  await choose('REV', KEYS.right);
+  await KEYS.confirm();
+  await reach('venue');
+  await until(() => document.querySelector('.rr-ghosts'), null, 20);
+  await page.keyboard.press('KeyT');
+  await page.locator('.rr-ghosts-code').click();
+  const take = async (letters) => {
+    const before = (await text('.rr-ghosts-said'))[0];
+    await page.locator('.rr-ghosts-code').fill(letters);
+    await page.locator('.rr-ghosts-button', { hasText: 'TAKE IN' }).click();
+    await until((was) => ![was, 'Driving it round to see...'].includes(document.querySelector('.rr-ghosts-said').textContent), before ?? '', 30);
+    return (await text('.rr-ghosts-said'))[0];
+  };
+  expect('half a code', await take(code.slice(0, 900)), (s) => s.startsWith('That is not a whole ghost'));
+  await page.locator('.rr-ghosts-code').click();
+  await page.keyboard.type('mnt');
+  expect('typing goes in the box and nowhere else', [await page.isVisible('.rr-ghosts'), (await page.inputValue('.rr-ghosts-code')).includes('mnt')].join(), 'true,true');
+  expect('all of it', await take(code), `Glim's ghost, ${placeName(venue, variant)}, ${formatTime(run.total)}. Checked, and out to be beaten.`);
+  await shot('85-ghost-taken-in');
+  await page.keyboard.press('Escape');
+  await rest(0.3);
+  await KEYS.confirm();
+  await reach('racing');
+  await rest(3);
+  await shot('86-ghost-sent');
+  expect('who is ahead', (await text('.rr-ghost > *'))[0], 'FROM GLIM');
+  await page.keyboard.press('Escape');
+  await reach('paused');
+  await rest(0.5);
+  await page.keyboard.press('Backspace');
+  await reach('title');
+}
+
 /** One stop driven to the flag, one out of time, an encore, and giving up, with the page closed in between. */
 async function goOnTour() {
   console.log('\nThe first stop of a tour');
@@ -860,7 +986,9 @@ async function goOnTour() {
     }
     expect('the hub once it is told', [await telling(), await page.isVisible('.rr-hub')].join(), 'false,true');
   };
-  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, OPTIONS');
+  expect('title menu', await menu(), 'FREE RACE, TIME ATTACK, GO ON TOUR, OPTIONS');
+  await page.keyboard.press('ArrowRight');
+  await rest(0.1);
   await page.keyboard.press('ArrowRight');
   await KEYS.confirm();
   await reach('select');
@@ -925,7 +1053,7 @@ async function goOnTour() {
   console.log('\nThe tour on the next visit');
   await page.reload();
   await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
-  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, OPTIONS');
+  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, TIME ATTACK, NEW TOUR, OPTIONS');
   await shot('34-title-tour');
   await KEYS.confirm();
   await reach('tour');
@@ -959,7 +1087,7 @@ async function goOnTour() {
   await page.keyboard.press('KeyR');
   await reach('title');
   await rest(0.3);
-  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, OPTIONS');
+  expect('title menu', await menu(), 'FREE RACE, TIME ATTACK, GO ON TOUR, OPTIONS');
 
   console.log('\nThe end of a tour');
   await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(12)));
@@ -985,7 +1113,7 @@ async function goOnTour() {
   await KEYS.confirm();
   await reach('title');
   await rest(0.3);
-  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, TOUR HISTORY, OPTIONS');
+  expect('title menu', await menu(), 'FREE RACE, TIME ATTACK, GO ON TOUR, TOUR HISTORY, OPTIONS');
   await page.keyboard.press('ArrowLeft');
   await rest(0.2);
   await page.keyboard.press('ArrowLeft');
@@ -1013,7 +1141,7 @@ async function musicVideo() {
   const atBeat = (n) => until((n) => Number(document.querySelector('.rr-video').dataset.beat) >= n || document.querySelector('.rr-video').dataset.state === 'over', n, 120);
   const graded = () => until(() => document.querySelector('.rr-video').dataset.state === 'over', null, 240);
   const saved = () => page.evaluate(() => JSON.parse(localStorage['rouge-racer:career']).current);
-  expect('title menu before it has been seen', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, OPTIONS');
+  expect('title menu before it has been seen', await menu(), 'CONTINUE TOUR, FREE RACE, TIME ATTACK, NEW TOUR, OPTIONS');
   await page.evaluate((chart) => (window.__e2e.chart = chart), videoChart);
   const { encores } = await saved();
   await KEYS.confirm();
@@ -1061,7 +1189,7 @@ async function musicVideo() {
   expect('its grade on the map', (await text('.rr-leg-star'))[0], grade);
   await page.keyboard.press('Backspace');
   await reach('title');
-  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, VIDEOS, OPTIONS');
+  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, TIME ATTACK, NEW TOUR, VIDEOS, OPTIONS');
   await page.keyboard.press('ArrowLeft');
   await rest(0.2);
   await page.keyboard.press('ArrowLeft');
@@ -1104,6 +1232,8 @@ async function wholeTour() {
   const { GLAMOUR_PRIX } = tour;
   const stops = tour.stopsOf(GLAMOUR_PRIX);
   const squall = ROSTER.find((d) => d.id === 'squall');
+  await page.keyboard.press('ArrowRight');
+  await rest(0.1);
   await page.keyboard.press('ArrowRight');
   await KEYS.confirm();
   await reach('select');
@@ -1343,6 +1473,7 @@ async function restOfTour() {
   for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
 }
 if (tourOnly) await wholeTour();
+else if (ghostsOnly) await timeAttack();
 else if (comfortOnly) {
   await comfort();
   await byTouch();
@@ -1351,6 +1482,7 @@ else if (comfortOnly) {
   if (!only) await leaks();
   await comfort();
   await byTouch();
+  await timeAttack();
   await goOnTour();
   await musicVideo();
   await meetTheZingers();

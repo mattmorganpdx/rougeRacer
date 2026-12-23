@@ -3,6 +3,7 @@ import type { BonusStage } from '../bonus';
 import { PEDAL_ON } from '../car/physics';
 import type { CarInput, CarState } from '../car/types';
 import type { EventBus, GamePhase } from '../core/events';
+import type { GhostView } from '../core/ghosts';
 import type { Options } from '../core/options';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
@@ -19,10 +20,12 @@ import { Dissolve } from './dissolve';
 import { Fleet, glowColor } from './fleet';
 import { Overlay, Particles } from './fx';
 import { gridPan } from './grid-pan';
+import type { GhostCar } from './ghost-car';
 import { NameTags } from './name-tags';
 import { stagePose } from './stage-camera';
 import { loadTheme, themeNow } from './themes';
 import type { TrickLooks } from './tricks';
+import type { TvCamera } from './tv-camera';
 import { World } from './world';
 
 const INTERNAL_HEIGHT = 270;
@@ -58,6 +61,10 @@ export class Renderer {
   private dissolve = new Dissolve();
   /** Null until they have been fetched, which is long before anybody does one. */
   private tricks: TrickLooks | null = null;
+  /** Null until they have been fetched, like the tricks. The camera is for the track it was made for. */
+  private ghost: GhostCar | null = null;
+  private tv: TvCamera | null = null;
+  private newTv: ((track: Track) => TvCamera) | null = null;
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
   /** 0..1, how far the light has gone over from the sun to that of the inside of a building. */
@@ -86,7 +93,7 @@ export class Renderer {
     private canvas: HTMLCanvasElement,
     track: Track,
     bus: EventBus,
-    private options: Pick<Options, 'reducedFlashing' | 'reducedMotion' | 'camera'> = { reducedFlashing: false, reducedMotion: false, camera: 'standard' },
+    private options: Pick<Options, 'reducedFlashing' | 'reducedMotion' | 'camera' | 'replayCamera'> = { reducedFlashing: false, reducedMotion: false, camera: 'standard', replayCamera: 'tv' },
   ) {
     this.place = track;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -105,6 +112,13 @@ export class Renderer {
     void import('./tricks').then(({ TrickLooks }) => {
       this.tricks = new TrickLooks();
       this.scene.add(this.tricks.group);
+    });
+    void import('./ghost-car').then(({ GhostCar }) => {
+      this.ghost = new GhostCar();
+      this.scene.add(this.ghost.group);
+    });
+    void import('./tv-camera').then(({ TvCamera }) => {
+      this.newTv = (at) => new TvCamera(at, (s) => this.isIndoors(s));
     });
 
     bus.on('phase', ({ phase, previous }) => {
@@ -127,7 +141,7 @@ export class Renderer {
       if (player && result !== 'miss') this.fx.gateStars(player, result === 'perfect');
     });
     // At once, or behind the pause screen there would be nothing to see of it.
-    bus.on('optionsChanged', ({ changed }) => changed.includes('camera') && this.chase.snap());
+    bus.on('optionsChanged', ({ changed }) => (changed.includes('camera') || changed.includes('replayCamera')) && this.chase.snap());
     bus.on('wallHit', ({ speed }) => this.onWallHit(speed));
     bus.on('contact', ({ a, b, speed }) => this.onContact(a, b, speed));
 
@@ -182,6 +196,7 @@ export class Renderer {
     this.overlay.clear();
     this.world.showcase.restart();
     this.tags?.reset();
+    this.ghost?.reset();
     this.boosting = false;
     this.shake = 0;
     this.dazzle = 0;
@@ -199,9 +214,9 @@ export class Renderer {
   /**
    * Draw one frame. The camera and full-screen effects follow the first racer, the player, whose brake lamps
    * `input.brake` lights; the others' come from `Racer.input`. `hazards` are the dirty tricks on the road. With a `bonus`
-   * stage the venue dissolves into that, and its car is the only one.
+   * stage the venue dissolves into that, and its car is the only one. The `ghost` is that of Time Attack.
    */
-  render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>, hazards: readonly Readonly<Hazard>[] = [], bonus: BonusStage | null = null): void {
+  render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>, hazards: readonly Readonly<Hazard>[] = [], bonus: BonusStage | null = null, ghost: GhostView | null = null): void {
     const dt = this.frameTime();
     this.time += dt;
     this.changePlace(bonus, dt);
@@ -219,7 +234,7 @@ export class Renderer {
     const { fleet, tags } = this.build(field);
 
     const calm = this.options.reducedFlashing;
-    if (car.showtime > 0 && !this.boosting && !calm) this.overlay.burst();
+    if (car.showtime > 0 && !this.boosting && !calm && !this.televised) this.overlay.burst();
     this.boosting = car.showtime > 0;
     this.shake *= Math.exp(-7 * dt);
     if (this.debug?.fx === 'hit' && this.shake < 0.01) this.onWallHit(12);
@@ -240,6 +255,7 @@ export class Renderer {
       fleet.place(racer.id, this.views[i].pose, this.time, i > 0, calm);
     });
     fleet.end();
+    this.ghost?.update(this.moving ? null : ghost, car, world.track, this.camera.position, this.time, dt, calm);
     const { showtime } = this.views[0].pose;
     this.lightCars(car, dt);
     this.key.position.set(...(showcase.group.visible ? showcase.light : world.scenery.light.from));
@@ -265,7 +281,9 @@ export class Renderer {
     this.dazzle += ((blinded ? (calm ? 0.35 : 1) : 0) - this.dazzle) * (1 - Math.exp(-(calm ? 2 : blinded ? 9 : 4) * dt));
     if (this.dazzle < 0.002) this.dazzle = 0;
     const rush = Math.max(0, (car.speed / player.spec.maxSpeed - 0.8) / 0.2);
-    this.overlay.update(this.time, dt, stage && calm ? showtime * 0.3 : showtime, Math.min(1, rush), this.camera.aspect, this.dazzle, calm);
+    // What is in the player's eyes is not in the lens of somebody by the road.
+    const own = this.televised ? 0 : 1;
+    this.overlay.update(this.time, dt, own * (stage && calm ? showtime * 0.3 : showtime), own * Math.min(1, rush), this.camera.aspect, own * this.dazzle, calm);
 
     this.renderer.info.reset();
     this.renderer.clear();
@@ -315,12 +333,22 @@ export class Renderer {
 
   /** A roof swaps the sun for the lights inside as the player's car goes under it. */
   private lightCars(car: CarState, dt: number): void {
-    const { field, track, scenery } = this.world;
-    const { key, hemi, indoors } = scenery.light;
-    const inside = field.indoors[Math.floor(car.s / track.sampleSpacing) % field.indoors.length] ? 1 : 0;
+    const { key, hemi, indoors } = this.world.scenery.light;
+    const inside = this.isIndoors(car.s) ? 1 : 0;
     this.indoors += (inside - this.indoors) * (1 - Math.exp(-8 * dt));
     this.key.intensity = key.intensity * (1 - this.indoors);
     this.hemi.intensity = hemi.intensity * (1 - this.indoors) + this.indoors * indoors(car.s);
+  }
+
+  private isIndoors(s: number): boolean {
+    const { field, track } = this.world;
+    const n = field.indoors.length;
+    return Boolean(field.indoors[((Math.floor(s / track.sampleSpacing) % n) + n) % n]);
+  }
+
+  /** A replay, from beside the road. */
+  private get televised(): boolean {
+    return this.phase === 'replay' && this.options.replayCamera === 'tv' && this.newTv !== null;
   }
 
   private placeCamera(player: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number, stage: BonusStage | null): void {
@@ -328,7 +356,7 @@ export class Renderer {
     if (this.phase === 'countdown' && this.gridTime !== null) this.gridTime += dt;
     const p = stage ? stagePose(stage) : this.cameraPose(player, rivals, showtime, dt);
     const t = this.time * 60;
-    const shake = this.options.reducedMotion ? 0 : this.shake + showtime * 0.025;
+    const shake = this.options.reducedMotion || this.televised ? 0 : this.shake + showtime * 0.025;
     this.camera.position.set(
       p.x + Math.sin(t * 1.7) * shake * 0.5,
       p.y + Math.sin(t * 2.3 + 1) * shake * 0.6,
@@ -337,7 +365,7 @@ export class Renderer {
     this.camera.up.set(Math.sin(t * 1.3) * shake * 0.12, 1, 0);
     this.camera.lookAt(p.tx, p.ty, p.tz);
     // Narrow windows get a taller view so the road edges stay in frame.
-    const taller = this.world.showcase.group.visible ? 1 : Math.max(1, 1.25 / this.camera.aspect);
+    const taller = this.world.showcase.group.visible || this.televised ? 1 : Math.max(1, 1.25 / this.camera.aspect);
     this.camera.fov = Math.min(100, p.fov * taller);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
@@ -352,6 +380,10 @@ export class Renderer {
     if (this.phase === 'title' && !parked) return attractPose(track, flights, flown, car.s);
     if ((this.phase === 'venue' || this.phase === 'tour') && !parked) return previewPose(track, flights, flown);
     if (this.world.showcase.group.visible) return this.world.showcase.view(this.camera.aspect);
+    if (this.televised) {
+      if (this.tv?.track !== track) this.tv = this.newTv!(track);
+      return this.tv.update(car, rivals.map((r) => r.car));
+    }
     // A pause during the countdown must not end the grid view.
     const onGrid = this.phase === 'countdown' || this.pausedOnGrid;
     Object.assign(this.chase, { view: this.options.camera, gentle });

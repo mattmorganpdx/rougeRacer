@@ -16,6 +16,15 @@ export function formatTime(seconds: number | null): string {
   return `${m}'${s}"`;
 }
 
+/** 3.456 → +3.46, and −3.46 for that much ahead */
+export const formatSplit = (seconds: number): string => `${seconds < -0.004 ? '−' : '+'}${Math.abs(seconds).toFixed(2)}`;
+
+/** What a time was set in and with, for display after whoever set it: (M) for a manual, (H) for help with the driving. */
+export function marksOf({ manual = false, helped = false }: { manual?: boolean; helped?: boolean }): string {
+  const marks = [manual && 'M', helped && 'H'].filter(Boolean).join('+');
+  return marks && ` (${marks})`;
+}
+
 /** 3.456 → +3.46, and +1'05.43" from a minute up */
 export function formatGap(seconds: number): string {
   return Math.round(seconds * 100) < 6000 ? `+${seconds.toFixed(2)}` : `+${formatTime(seconds)}`;

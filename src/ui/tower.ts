@@ -86,6 +86,8 @@ export class Tower {
       this.field = racers;
       this.tick = -1;
       this.setField(racers);
+      this.root.hidden = racers.length < 2;
+      this.root.style.setProperty('--rows', String(racers.length));
       for (const { id, isPlayer, driver } of racers) {
         const row = this.rows.get(id);
         if (!row) continue;

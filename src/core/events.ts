@@ -3,16 +3,18 @@ import type { LiveryId } from '../race/roster';
 import type { TourDifficulty } from '../race/tour';
 import type { TrickId, TrickPhase } from '../race/tricks';
 import type { Track, VariantId } from '../track/types';
+import type { GhostKind, GhostOutcome } from './ghosts';
 import type { OptionName } from './options';
 
-/** Free Race is one race anywhere; the tour is a string of them, in an order of its own. */
-export type GameMode = 'free' | 'tour';
+/** Free Race is one race anywhere, and Time Attack one against nobody but a ghost; the tour is a string of them, in an order of its own. */
+export type GameMode = 'free' | 'timeAttack' | 'tour';
 
 /**
  * `select` is the driver select screen, with the field parked on the grid behind it. After it comes `venue` in Free Race and
  * `tour` in a tour: the hub between its stops, and at the end of it the closing screen. `bonus` is the stage between two legs.
+ * `replay` is the race that has just ended once more, from the results and back to them.
  */
-export type GamePhase = 'title' | 'select' | 'venue' | 'tour' | 'bonus' | 'countdown' | 'racing' | 'paused' | 'results';
+export type GamePhase = 'title' | 'select' | 'venue' | 'tour' | 'bonus' | 'countdown' | 'racing' | 'paused' | 'results' | 'replay';
 
 /**
  * Everything the simulation announces. Presentation modules subscribe; they never mutate sim state.
@@ -26,7 +28,7 @@ export interface GameEvents {
   phase: { phase: GamePhase; previous: GamePhase };
   /**
    * New cars and a new race have replaced the old ones: on start, retry, quit, going back to select and going on to the next
-   * venue, just before the `phase` they lead to, and on every change of driver, livery or venue. Drop anything left over
+   * venue, just before the `phase` they lead to, into a replay and back out of it, and on every change of driver, livery or venue. Drop anything left over
    * from the race before. An unfinished drift or Showtime has already been ended. `player` is the id of the player's driver, who may be somebody else than
    * last time. `rivals` are the ids of the others on the grid, from pole; if left out, the usual ones for that player.
    */
@@ -124,6 +126,16 @@ export interface GameEvents {
   bonusDrop: Record<string, never>;
   /** The song is over. The phase stays `bonus` for the grade. `best` if it beats every one before it, which a first one does. */
   bonusGraded: { stage: string; grade: Grade; best: boolean; points: number; encores: number };
+
+  /** There is a ghost on the grid: after the `gridReset`, before the `countdown`. `driver` is an id; `seconds` is what there is to beat, if it has a time. */
+  ghostReady: { kind: GhostKind; driver: string; seconds: number | null };
+  /**
+   * The player has got to a gate of a race against a ghost: just after its `checkpoint` or `lap`. `seconds` are how far behind the ghost they are, negative
+   * for ahead; `gate` as `checkpoint.index`. `final` at the flag.
+   */
+  split: { seconds: number; gate: number; final: boolean };
+  /** The race against it is over, the whole way: after the `phase` to results. `unlocked` if that has brought out a harder one. */
+  ghostResult: GhostOutcome;
 
   /**
    * The player gained or lost places; lower is better. Waits for the new place to hold for a moment, so running side

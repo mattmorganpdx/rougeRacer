@@ -3,6 +3,7 @@
 .rr-menu { display: flex; justify-content: center; gap: 0.5em; font-size: 0.7em; }
 /* Four or more have to fit in the width of the window. */
 .rr-menu:has(> :nth-child(4)) { font-size: 0.54em; }
+.rr-menu:has(> :nth-child(7)) { font-size: 0.46em; }
 .rr-menu-item { padding: 0.2em 0.7em; background: #1a0833b0; border: 0.12em solid #8f86c4; box-shadow: 0.2em 0.2em 0 var(--ink); transform: skewX(-9deg); white-space: nowrap; }
 .rr-menu-item.rr-picked { color: var(--ink); background: var(--yellow); border-color: #fff; text-shadow: none; }
 
@@ -174,6 +175,7 @@
 /* Everything there is to do and the key for it, in the width of the logo. */
 @media (max-aspect-ratio: 1/1), (max-width: 800px) {
   .rr-menu, .rr-menu:has(> :nth-child(4)) { flex-wrap: wrap; gap: 0.35em; max-width: 30em; font-size: 0.52em; }
+  .rr-menu:has(> :nth-child(7)) { max-width: 36em; }
 }
 @media (max-width: 800px) and (min-aspect-ratio: 1/1) {
   .rr-hub { padding-bottom: calc(2.6vh + 84px); }

@@ -6,12 +6,12 @@ import type { RaceTiming } from './timing';
 
 /** The whole field as a table, for the results and the pause screen. */
 export class FieldBoard {
+  private board: HTMLElement;
   private rows: { root: HTMLElement; cells: Readout[] }[];
 
   constructor(parent: HTMLElement, total: number, timeHeading: string) {
     const columns = ['POS', 'DRIVER', 'BAND', timeHeading, 'BEST LAP'];
-    const board = mark(el('rr-plate rr-field', parent), 'table', 'Classification');
-    board.hidden = total < 2;
+    const board = (this.board = mark(el('rr-plate rr-field', parent), 'table', 'Classification'));
     const head = mark(el('rr-field-row rr-field-head', board), 'row');
     for (const name of columns) mark(el('', head, name), 'columnheader');
     this.rows = Array.from({ length: total }, () => {
@@ -22,7 +22,9 @@ export class FieldBoard {
     });
   }
 
+  /** One car alone is no classification: then it is not there. */
   fill(game: GameView, standings: readonly Standing[], timing: RaceTiming): void {
+    this.board.hidden = standings.length < 2;
     // The phase changed on a step after the last frame.
     timing.record(game.racers, game.race.elapsed);
     const byId = new Map(game.racers.map((r) => [r.id, r]));
