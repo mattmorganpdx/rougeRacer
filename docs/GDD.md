@@ -265,7 +265,7 @@ All four are in the game, and each comes in the same four variants:
 - **Extended**: a longer route, which shares most of the lap with the standard one.
 
 The number of laps differs so that a race is always about three minutes, three and a half at the longest. Reverse and night may have a clock and checkpoints of their own. The
-clock gets a little tighter from one stop of the tour to the next.
+clock leaves a first-timer about as much at every stop of the tour, and the least at the last.
 
 ### 4.3 Full-game content (target)
 

@@ -90,7 +90,7 @@ export const backlotBoulevard: TrackDef = {
   song: 'backlot',
   laps: 3,
   defaultWidth: WIDTH,
-  startTime: 40,
+  startTime: 44,
   checkpointBonus: 22,
   // From `pnpm balance --tune`, like those of the other layouts
   rivals: {
@@ -107,9 +107,7 @@ export const backlotBoulevardVenue: VenueDef = {
   name: backlotBoulevard.name,
   blurb: 'A studio lot at dawn. Four sets, one road, and nobody has yelled cut.',
   standard: backlotBoulevard,
-  // A first-timer loses a little more this way round.
   reverse: {
-    startTime: 42,
     rivals: {
       slideFrom: 0.85,
       lead: { comet: -10, minuet: -35, bluenote: 55, sashay: -30, kickdrum: 5, tantrum: 40, knuckle: 15, drizzle: -10, duchess: -5 },
