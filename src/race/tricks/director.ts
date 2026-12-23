@@ -129,7 +129,8 @@ export class TrickDirector {
     const { hazard } = trick;
     const target = this.options.racers.find((r) => r.id === hazard.target);
     if (!target) return;
-    const coming = gapAlong(target.car.s, hazard.s, this.options.track.length) > 0;
+    // Until the whole of the car is past it can still be hit.
+    const coming = gapAlong(target.car.s, hazard.s, this.options.track.length) > -hazard.halfLength - target.spec.halfLength;
     if (over || (trick.coming && !coming)) {
       trick.settled = true;
       this.result(hazard, target.id, 'dodged');

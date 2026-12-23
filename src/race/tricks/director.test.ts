@@ -121,6 +121,24 @@ describe('the cone spill', () => {
     expect(slowed.size).toBe(0);
   });
 
+  it('is not dodged by a car that swings into the end of it', () => {
+    let swung = false;
+    const racers = createRacers(track, findDriver('glim')!, [findDriver('razz')!]);
+    const bus = new EventBus();
+    const seen: string[] = [];
+    bus.on('trickResult', ({ result }) => seen.push(result));
+    const director = new TrickDirector({ tricks: TRICKS, track, racers, level: 3, seed: 1, bus });
+    for (let t = 0; t < 40 && seen.length === 0; t += DT) {
+      const [hazard] = director.hazards;
+      swung = hazard !== undefined && gapAlong(racers[0].car.s, hazard.s, track.length) < 0;
+      put(racers[0], t * SPEED, swung ? 0 : 6);
+      put(racers[1], 35 + t * SPEED, 0);
+      director.update(DT);
+    }
+    expect(swung).toBe(true);
+    expect(seen).toEqual(['hit']);
+  });
+
   it('rides along with the culprit until it falls', () => {
     const { log } = race();
     const [warn, active] = phases(log);
