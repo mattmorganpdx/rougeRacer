@@ -54,7 +54,7 @@ export function resultsView(result: Readonly<RaceResult>, raceLaps: number, play
     headline: headline(result, player),
     tagline: tagline(result, player),
     totalLabel: finished ? 'TOTAL TIME' : 'OUT OF TIME AT',
-    callout: result.totalRecord ? 'NEW RECORD!' : result.lapRecord ? 'NEW BEST LAP!' : null,
+    callout: result.totalRecord ? 'NEW RECORD!' : result.unaidedRecord ? 'BEST WITHOUT HELP!' : result.lapRecord ? 'NEW BEST LAP!' : null,
     laps: Array.from({ length: raceLaps }, (_, i) => ({ time: result.lapTimes[i] ?? null, best: i === fastest })),
   };
 }

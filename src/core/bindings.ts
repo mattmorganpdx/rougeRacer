@@ -96,7 +96,8 @@ const PLACES: Readonly<Record<Action, readonly Place[]>> = {
   shiftUp: ['race'],
   shiftDown: ['race'],
   trick: ['race'],
-  camera: ['race'],
+  // After a race it is for watching it again.
+  camera: ['race', 'after'],
   pause: ['race', 'after'],
   mute: ['race', 'before', 'after'],
   confirm: ['before', 'after'],

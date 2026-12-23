@@ -39,6 +39,10 @@ export interface RaceResult {
   lapRecord: boolean;
   /** The total is a new all-time best. */
   totalRecord: boolean;
+  /** Neither of those, but the best total there is without help. */
+  unaidedRecord: boolean;
+  /** Whether the player had any (`core/assist.ts`). */
+  helped: boolean;
   /** The player's final place out of `total`, by progress on a time-up. 1 of 1 in a solo race. */
   position: number;
   total: number;
@@ -55,6 +59,11 @@ export class Race {
   result: RaceResult | null = null;
   /** Seconds that the next checkpoint awards less. A dirty trick can set it. */
   fine = 0;
+  /** Set if the player has help, on any step: every time from then on is marked with it. */
+  helped = false;
+  /** Steps from GO to each checkpoint and each time over the line, in order. */
+  readonly passed: number[] = [];
+  private steps = 0;
   private lapRecord = false;
   private low = false;
   /** Lap fractions that must be crossed in order; the last is the start/finish line. */
@@ -97,6 +106,7 @@ export class Race {
       updateLaps(this.racers.slice(1), this.track, this.time);
       return;
     }
+    this.steps++;
     const flagged = updateLaps(this.racers, this.track, this.time);
     this.updatePlaces(flagged, dt);
 
@@ -163,6 +173,7 @@ export class Race {
   private crossGate(): void {
     const index = this.crossed % this.gates.length;
     this.crossed++;
+    this.passed.push(this.steps);
     if (index === this.gates.length - 1) this.completeLap();
     if (this.state.finished) return;
     const bonus = this.track.def.checkpointBonus - Math.ceil(this.fine);
@@ -175,7 +186,7 @@ export class Race {
     const st = this.state;
     const lapTime = this.player.lapTimes[st.lap - 1];
     const standing = this.records.current.bestLap;
-    const record = this.records.submitLap(lapTime, this.player.id, this.player.car.gear > 0);
+    const record = this.records.submitLap(lapTime, this.player.id, this.player.car.gear > 0, this.helped);
     const final = st.lap >= st.laps;
     const fastest = this.racers.every((r) => r.bestLap === null || r.bestLap >= lapTime);
     const bestLap = Math.min(st.bestLap ?? Infinity, lapTime);
@@ -187,9 +198,10 @@ export class Race {
 
     if (final) {
       st.clock = Math.max(0, st.clock);
-      const totalRecord = this.records.submitTotal(st.elapsed, this.player.id, this.player.car.gear > 0);
+      const { unaided } = this.records.current;
+      const totalRecord = this.records.submitTotal(st.elapsed, this.player.id, this.player.car.gear > 0, this.helped);
       this.announcePlace();
-      this.result = this.buildResult('finish', totalRecord);
+      this.result = this.buildResult('finish', totalRecord, !totalRecord && this.records.current.unaided !== unaided);
       const { position, total } = this.result;
       this.bus.emit('raceFinish', { totalTime: st.elapsed, bestLap, record: totalRecord, position, total });
     } else {
@@ -198,7 +210,7 @@ export class Race {
     }
   }
 
-  private buildResult(outcome: RaceResult['outcome'], totalRecord: boolean): RaceResult {
+  private buildResult(outcome: RaceResult['outcome'], totalRecord: boolean, unaidedRecord = false): RaceResult {
     const { elapsed, lapTimes, bestLap } = this.state;
     return {
       outcome,
@@ -207,6 +219,8 @@ export class Race {
       bestLap,
       lapRecord: this.lapRecord,
       totalRecord,
+      unaidedRecord,
+      helped: this.helped,
       position: this.player.position,
       total: this.racers.length,
       standings: standingsOf(this.racers, this.track),

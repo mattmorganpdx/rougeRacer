@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, PAD } from '../core/bindings';
+import type { GhostKind } from '../core/ghosts';
 import type { RaceResult } from '../race/race';
+import { ROSTER } from '../race/roster';
 import { CAPS } from './dom';
-import { clockParts, formatGap, formatGapShort, formatTime, NO_TIME, ordinal, speedIn } from './format';
+import { clockParts, formatGap, formatGapShort, formatSplit, formatTime, NO_TIME, ordinal, speedIn } from './format';
+import { ghostName, ghostVerdict } from './ghost-text';
 import { capsFor, spokenControl } from './keys';
 import { glamMode, resultsView } from './view';
 
@@ -12,6 +15,21 @@ describe('formatTime', () => {
     expect(formatTime(65.432)).toBe(`1'05.43"`);
     expect(formatTime(59.999)).toBe(`1'00.00"`);
     expect(formatTime(null)).toBe(NO_TIME);
+  });
+});
+
+describe('against a ghost', () => {
+  it('has a sign for ahead and one for behind', () => {
+    expect([-0.42, 0.42, 0, -0.001, 12.345].map(formatSplit)).toEqual(['−0.42', '+0.42', '+0.00', '+0.00', '+12.35']);
+  });
+
+  it('says whose it was and how it went', () => {
+    const verdict = (kind: GhostKind, seconds: number) => ghostVerdict({ kind, driver: 'kit', seconds, unlocked: false }, ROSTER);
+    expect(verdict('staff', -0.841)).toBe('0.84 AHEAD OF THE STAFF GHOST');
+    expect(verdict('race', 1.2)).toBe('1.20 BEHIND YOUR BEST');
+    expect(verdict('shared', 1.2)).toBe('1.20 BEHIND THE GHOST OF KIT');
+    expect(verdict('ace', 0)).toBe('LEVEL WITH THE STAFF ACE');
+    expect([ghostName('ace', 'kit', ROSTER), ghostName('shared', 'kit', ROSTER)]).toEqual(['STAFF ACE', 'FROM KIT']);
   });
 });
 
@@ -68,6 +86,8 @@ describe('resultsView', () => {
     bestLap: 62,
     lapRecord: true,
     totalRecord: true,
+    unaidedRecord: false,
+    helped: false,
     position: 3,
     total: 9,
     standings: [],
@@ -96,6 +116,11 @@ describe('resultsView', () => {
   it('calls out a lap record on its own', () => {
     expect(resultsView({ ...finish, totalRecord: false }, 3, glim).callout).toBe('NEW BEST LAP!');
     expect(resultsView({ ...finish, totalRecord: false, lapRecord: false }, 3, glim).callout).toBeNull();
+  });
+
+  it('has a word for the best without help, if that is all it is', () => {
+    expect(resultsView({ ...finish, totalRecord: false, unaidedRecord: true }, 3, glim).callout).toBe('BEST WITHOUT HELP!');
+    expect(resultsView({ ...finish, unaidedRecord: true }, 3, glim).callout).toBe('NEW RECORD!');
   });
 
   it('leaves laps not completed blank on a time-up', () => {

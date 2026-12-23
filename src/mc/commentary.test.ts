@@ -56,6 +56,36 @@ describe('Commentary', () => {
     expect(heard).toEqual([]);
   });
 
+  it('introduces a ghost, says how it went after the flag, and in a replay has said it all', () => {
+    bus.emit('gridReset', { player: 'glim', rivals: [] });
+    bus.emit('ghostReady', { kind: 'staff', driver: 'kit', seconds: 180 });
+    bus.emit('phase', { phase: 'countdown', previous: 'venue' });
+    bus.emit('countdown', { n: 3 });
+    expect(mc.current?.slot).toBe('countdown.ghost');
+    run(3);
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+    bus.emit('raceStart', {});
+    run(20);
+    heard = [];
+    bus.emit('raceFinish', { totalTime: 179, bestLap: 59, record: false, position: 1, total: 1 });
+    bus.emit('phase', { phase: 'results', previous: 'racing' });
+    bus.emit('ghostResult', { kind: 'staff', driver: 'kit', seconds: -1, unlocked: true });
+    run(25);
+    expect(categories()).toEqual(['finish', 'ghostBeaten', 'ghostNew']);
+    heard = [];
+    bus.emit('gridReset', { player: 'glim', rivals: RIVALS.map((r) => r.id) });
+    bus.emit('phase', { phase: 'replay', previous: 'results' });
+    bus.emit('wallHit', { speed: 20 });
+    bus.emit('checkpoint', { index: 0, bonus: 20 });
+    run(10);
+    expect(heard).toEqual([]);
+    // Nobody to be seen through on the next grid.
+    bus.emit('gridReset', { player: 'glim', rivals: [] });
+    bus.emit('phase', { phase: 'countdown', previous: 'results' });
+    bus.emit('countdown', { n: 3 });
+    expect(mc.current?.slot).not.toBe('countdown.ghost');
+  });
+
   it('introduces the venue once the highlight has come to rest on it, over whatever was being said, and then goes back to chatting', () => {
     const track = venueTrack('neon-boardwalk', 'night');
     run(3.5);

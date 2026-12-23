@@ -147,9 +147,9 @@ describe('the credits', () => {
 
 describe('the title', () => {
   it('starts with the tour under way, if there is one, and otherwise with Free Race, and has the tours gone by once there are some', () => {
-    expect(titleMenu(false, false).map((m) => m.action)).toEqual(['freeRace', 'newTour', 'options']);
-    expect(titleMenu(true, false).map((m) => m.action)).toEqual(['resume', 'freeRace', 'newTour', 'options']);
-    expect(titleMenu(false, true, true).map((m) => m.action)).toEqual(['freeRace', 'newTour', 'history', 'videos', 'options']);
+    expect(titleMenu(false, false).map((m) => m.action)).toEqual(['freeRace', 'timeAttack', 'newTour', 'options']);
+    expect(titleMenu(true, false).map((m) => m.action)).toEqual(['resume', 'freeRace', 'timeAttack', 'newTour', 'options']);
+    expect(titleMenu(false, true, true).map((m) => m.action)).toEqual(['freeRace', 'timeAttack', 'newTour', 'history', 'videos', 'options']);
   });
 
   it('knows the best place of each driver at each difficulty', () => {

@@ -69,6 +69,8 @@ if (tour !== null && phase !== 'title') {
   }
 } else if (phase === 'tour') {
   await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
   await reach('select');
   await page.keyboard.press('Enter');

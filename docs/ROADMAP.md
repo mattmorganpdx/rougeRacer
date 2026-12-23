@@ -118,6 +118,6 @@ The foundation lands first (#19), because the rest reads its contracts: `Options
 | Issue | Module | Summary |
 |---|---|---|
 | #19 Options, remapping, touch, accessibility | `core/`, `ui/`, small reads elsewhere | The options and their screen, every key and button movable, touch controls, help with driving, installable |
-| #20 Ghosts and voices | `race/`, `render/`, `ui/`, `audio/`, `mc/` | Time Attack, replays, synthesized MC voices |
+| #20 Ghosts and voices ✅ | `race/ghost/`, `core/`, `render/`, `ui/`, `audio/voices/`, `mc/` | Time Attack against a ghost, codes to share one, replays with TV cameras, synthesized MC voices, records marked for help |
 | #61 Performance | `render/`, build | Budgets, quality levels, loading, robustness |
 | #62 Final polish | any | Every screen in every mode, credits, how to play, the checklist for a human |

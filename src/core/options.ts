@@ -17,6 +17,7 @@ export const CHOICES = {
   transmission: ['automatic', 'manual'],
   captionSize: ['normal', 'large', 'huge'],
   camera: ['standard', 'close', 'far'],
+  replayCamera: ['tv', 'chase'],
   units: ['kmh', 'mph'],
   steeringAssist: ['off', 'light', 'strong'],
   touchLayout: ['buttons', 'drag', 'tilt'],
@@ -25,6 +26,7 @@ export type Choice = keyof typeof CHOICES;
 export type StoryOption = (typeof CHOICES.story)[number];
 export type CaptionSize = (typeof CHOICES.captionSize)[number];
 export type CameraView = (typeof CHOICES.camera)[number];
+export type ReplayCamera = (typeof CHOICES.replayCamera)[number];
 export type SpeedUnits = (typeof CHOICES.units)[number];
 export type AssistLevel = (typeof CHOICES.steeringAssist)[number];
 export type TouchLayout = (typeof CHOICES.touchLayout)[number];
@@ -35,6 +37,8 @@ export interface OptionValues {
   musicVolume: number;
   effectsVolume: number;
   voiceVolume: number;
+  /** Whether Rex and SYNTHIA are heard to talk, as opposed to only read. */
+  voices: boolean;
   /** Milliseconds later than the machine says that music is heard, by headphones with a delay for example. Negative if it is earlier. */
   timing: number;
 
@@ -43,6 +47,8 @@ export interface OptionValues {
   /** No camera shake, and nothing that swoops, zooms or slides across the screen. */
   reducedMotion: boolean;
   camera: CameraView;
+  /** What a replay is seen from. */
+  replayCamera: ReplayCamera;
 
   captionSize: CaptionSize;
   /** 0..1, how solid what is behind the words of the MCs is. */
@@ -88,10 +94,12 @@ const RULES: { readonly [K in OptionName]: Rule<OptionValues[K]> } = {
   musicVolume: level(1),
   effectsVolume: level(1),
   voiceVolume: level(1),
+  voices: onOff(true),
   timing: { first: 0, read: (v) => (typeof v === 'number' && Math.abs(v) <= MOST_TIMING ? Math.round(v) : undefined) },
   reducedFlashing: onOff(false),
   reducedMotion: onOff(false),
   camera: oneOf('camera'),
+  replayCamera: oneOf('replayCamera'),
   captionSize: oneOf('captionSize'),
   captionBackground: level(0.9),
   highContrast: onOff(false),

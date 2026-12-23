@@ -6,7 +6,7 @@ import { Instruments, gatedImpulse, type Outs } from './instruments';
 import type { Mix } from './mix';
 import { CUE_GRID, type PlaceCue, placeStinger } from './place-cues';
 import { type Rival, RivalVoices } from './rival-voices';
-import { midiToHz, type Song, type SongNote, type Voice } from './song';
+import { type Key, midiToHz, type Song, type SongNote, type Voice } from './song';
 import { gateStinger, heldNote } from './stage-cues';
 import { StepClock } from './step-clock';
 import { type Stinger, type StingerName, type Stingers, stingersFor } from './stingers';
@@ -29,6 +29,9 @@ export interface Volumes {
 
 /** Headroom for the field. At 1 the song's loudest hits and the player's car already reach the knee by themselves. */
 const TRIM = 0.95;
+
+/** What is left of the music while one of them talks. Less of a step back than for a fanfare: they talk a lot. */
+export const TALK_DUCK = 0.5;
 
 /** Those that go with Rex and SYNTHIA rather than with the race. */
 const SPOKEN: ReadonlySet<StingerName> = new Set(['bulletin']);
@@ -65,6 +68,8 @@ export class AudioRig {
   private musicFilter: BiquadFilterNode;
   private musicLevel: GainNode;
   private musicDuck: GainNode;
+  /** The same for the voices, apart from the other so that neither ends the other. */
+  private talkDuck: GainNode;
   private chorusLevel: GainNode;
   private carLevel: GainNode;
   private rivalLevel: GainNode;
@@ -108,7 +113,8 @@ export class AudioRig {
     this.contactLevel = gain(0, effects);
     this.rivals = new RivalVoices(ctx, this.rivalLevel, this.shimmerLevel);
 
-    this.musicDuck = gain(1, music);
+    this.talkDuck = gain(1, music);
+    this.musicDuck = gain(1, this.talkDuck);
     this.musicLevel = gain(0, this.musicDuck);
     this.musicFilter = ctx.createBiquadFilter();
     this.musicFilter.type = 'lowpass';
@@ -273,6 +279,24 @@ export class AudioRig {
     g.cancelScheduledValues(at);
     g.setTargetAtTime(0.3, at, 0.03);
     g.setTargetAtTime(1, at + seconds, 0.25);
+  }
+
+  /** One of the MCs talks for so many seconds, and the music steps back a little for it. */
+  talkOver(at: number, seconds: number): void {
+    const g = this.talkDuck.gain;
+    g.cancelScheduledValues(at);
+    g.setTargetAtTime(TALK_DUCK, at, 0.05);
+    g.setTargetAtTime(1, at + seconds, 0.2);
+  }
+
+  talkDone(at: number): void {
+    const g = this.talkDuck.gain;
+    g.cancelScheduledValues(at);
+    g.setTargetAtTime(1, at, 0.12);
+  }
+
+  get key(): Key {
+    return this.song.key;
   }
 
   /** `speed` is how fast the car met the wall, m/s. */

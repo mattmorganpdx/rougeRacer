@@ -4,9 +4,10 @@ import type { Track } from '../track/types';
 export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
-export interface TrackRecords {
+export interface Bests {
   /** Seconds; null until a lap has been completed on this track. */
   bestLap: number | null;
   /** Seconds for the full race distance; null until a race has been finished. */
@@ -19,9 +20,22 @@ export interface TrackRecords {
   bestTotalManual: boolean;
 }
 
-const NONE: TrackRecords = { bestLap: null, bestTotal: null, bestLapDriver: null, bestTotalDriver: null, bestLapManual: false, bestTotalManual: false };
+/** The best there are, whoever or whatever was at the wheel. */
+export interface TrackRecords extends Bests {
+  /** Whether they were set with help (`core/assist.ts`). */
+  bestLapHelped: boolean;
+  bestTotalHelped: boolean;
+  /** The best without any: the same ones, unless those had it. From before this was noted, they count as without. */
+  unaided: Readonly<Bests>;
+}
+
+const NO_BESTS: Bests = { bestLap: null, bestTotal: null, bestLapDriver: null, bestTotalDriver: null, bestLapManual: false, bestTotalManual: false };
+const NONE: TrackRecords = { ...NO_BESTS, bestLapHelped: false, bestTotalHelped: false, unaided: NO_BESTS };
 
 const keyOf = (trackId: string): string => `rouge-racer:records:${trackId}`;
+
+/** Times and ghosts from another layout of the same track are not comparable. */
+export const layoutOf = (track: Track): string => `${Math.round(track.length)}m x${track.def.laps}`;
 
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
@@ -55,7 +69,7 @@ export class RecordBook {
     private store: KeyValueStore | null = null,
   ) {
     this.key = keyOf(track.def.id);
-    this.layout = `${Math.round(track.length)}m x${track.def.laps}`;
+    this.layout = layoutOf(track);
     this.load();
   }
 
@@ -68,45 +82,60 @@ export class RecordBook {
     this.best = NONE;
   }
 
-  /** Returns true, and saves, if this beats the best lap. */
-  submitLap(time: number, driver: string, manual = false): boolean {
-    return this.submit('bestLap', time, driver, manual);
+  /** Returns true if this beats the best lap. Saves that, and the best without help if it is one. */
+  submitLap(time: number, driver: string, manual = false, helped = false): boolean {
+    return this.submit('bestLap', time, driver, manual, helped);
   }
 
-  /** Returns true, and saves, if this beats the best race total. */
-  submitTotal(time: number, driver: string, manual = false): boolean {
-    return this.submit('bestTotal', time, driver, manual);
+  /** The same for the best race total. */
+  submitTotal(time: number, driver: string, manual = false, helped = false): boolean {
+    return this.submit('bestTotal', time, driver, manual, helped);
   }
 
-  private submit(field: 'bestLap' | 'bestTotal', time: number, driver: string, manual: boolean): boolean {
-    const old = this.best[field];
-    if (old !== null && time >= old) return false;
-    this.best = { ...this.best, [field]: time, [`${field}Driver`]: driver, [`${field}Manual`]: manual };
+  private submit(field: 'bestLap' | 'bestTotal', time: number, driver: string, manual: boolean, helped: boolean): boolean {
+    const beats = (old: number | null) => old === null || time < old;
+    const best = beats(this.best[field]);
+    const unaided = !helped && beats(this.best.unaided[field]);
+    if (!best && !unaided) return false;
+    const line = { [field]: time, [`${field}Driver`]: driver, [`${field}Manual`]: manual };
+    this.best = {
+      ...this.best,
+      ...(best && { ...line, [`${field}Helped`]: helped }),
+      unaided: unaided ? { ...this.best.unaided, ...line } : this.best.unaided,
+    };
     try {
       this.store?.setItem(this.key, JSON.stringify({ layout: this.layout, ...this.best }));
     } catch {
       // Quota or privacy mode: the in-memory record still stands for this session.
     }
-    return true;
+    return best;
   }
 
   private load(): void {
     try {
       const saved = JSON.parse(this.store?.getItem(this.key) ?? 'null');
       if (saved?.layout !== this.layout) return;
-      const bestLap = isTime(saved.bestLap) ? saved.bestLap : null;
-      const bestTotal = isTime(saved.bestTotal) ? saved.bestTotal : null;
-      const setBy = (time: number | null, driver: unknown) => (time !== null && typeof driver === 'string' ? driver : null);
-      this.best = {
-        bestLap,
-        bestTotal,
-        bestLapDriver: setBy(bestLap, saved.bestLapDriver),
-        bestTotalDriver: setBy(bestTotal, saved.bestTotalDriver),
-        bestLapManual: bestLap !== null && saved.bestLapManual === true,
-        bestTotalManual: bestTotal !== null && saved.bestTotalManual === true,
-      };
+      const best = readBests(saved);
+      const helped = (field: 'bestLap' | 'bestTotal') => best[field] !== null && saved[`${field}Helped`] === true;
+      const [bestLapHelped, bestTotalHelped] = [helped('bestLap'), helped('bestTotal')];
+      // Before there were two of each, there was no telling.
+      this.best = { ...best, bestLapHelped, bestTotalHelped, unaided: saved.unaided ? readBests(saved.unaided) : best };
     } catch {
       // Unreadable or corrupt: start fresh.
     }
   }
+}
+
+function readBests(saved: Partial<Record<keyof Bests, unknown>>): Bests {
+  const bestLap = isTime(saved.bestLap) ? saved.bestLap : null;
+  const bestTotal = isTime(saved.bestTotal) ? saved.bestTotal : null;
+  const setBy = (time: number | null, driver: unknown) => (time !== null && typeof driver === 'string' ? driver : null);
+  return {
+    bestLap,
+    bestTotal,
+    bestLapDriver: setBy(bestLap, saved.bestLapDriver),
+    bestTotalDriver: setBy(bestTotal, saved.bestTotalDriver),
+    bestLapManual: bestLap !== null && saved.bestLapManual === true,
+    bestTotalManual: bestTotal !== null && saved.bestTotalManual === true,
+  };
 }

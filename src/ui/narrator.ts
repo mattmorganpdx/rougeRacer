@@ -5,6 +5,7 @@ import { CAST } from './cast';
 import { el } from './dom';
 import { BANDS } from './field';
 import { ordinal } from './format';
+import { ghostVerdict } from './ghost-text';
 import { headline } from './view';
 
 const lower = (text: string) => text.toLowerCase();
@@ -28,15 +29,16 @@ export function describeVenue({ venue, variant, track, records }: Pick<GameView,
   return `${venue.name}, ${variant}. ${track.def.laps} laps of ${(track.length / 1000).toFixed(1)} kilometres. ${best} ${venue.blurb}`;
 }
 
-export function describeResult({ lastResult, driver, tour, mode }: Pick<GameView, 'lastResult' | 'driver' | 'tour' | 'mode'>): string {
+export function describeResult({ lastResult, lastGhost, driver, roster, tour, mode }: Pick<GameView, 'lastResult' | 'lastGhost' | 'driver' | 'roster' | 'tour' | 'mode'>): string {
   if (!lastResult) return '';
-  const { outcome, position, total, totalTime, bestLap, totalRecord, lapRecord } = lastResult;
+  const { outcome, position, total, totalTime, bestLap, totalRecord, lapRecord, unaidedRecord } = lastResult;
   const place = total > 1 ? ` ${ordinal(position)} of ${total}` : '';
   const parts = [
     lower(headline(lastResult, driver)),
     outcome === 'finish' ? `${driver.name} finished${place} in ${spokenTime(totalTime)}.` : `${driver.name} ran out of time${place && `,${place}`}.`,
     bestLap === null ? '' : `Best lap ${spokenTime(bestLap)}.`,
-    totalRecord ? 'A new race record.' : lapRecord ? 'A new lap record.' : '',
+    lastGhost ? `${lower(ghostVerdict(lastGhost, roster))}.` : '',
+    totalRecord ? 'A new race record.' : unaidedRecord ? 'The best race without help.' : lapRecord ? 'A new lap record.' : '',
     mode === 'tour' && tour ? `On tour: ${ordinal(tour.standings.find((s) => s.id === driver.id)?.position ?? 0)} in the standings.` : '',
   ];
   return parts.filter(Boolean).join(' ');
@@ -58,10 +60,11 @@ export class Narrator {
     bus.on('liverySelected', driver);
     bus.on('venueSelected', () => game.phase === 'venue' && this.say(describeVenue(game)));
     bus.on('phase', ({ phase }) => {
-      if (phase === 'title') this.say('Rouge Racer. Free race, tour or options.');
+      if (phase === 'title') this.say('Rouge Racer. Free race, time attack, tour or options.');
       if (phase === 'select') driver();
       if (phase === 'venue') this.say(describeVenue(game));
       if (phase === 'paused') this.say('Paused. Resume.');
+      if (phase === 'replay') this.say('The race again.');
       // Behind the event, once everything there is to say about it has been worked out.
       if (phase === 'results') queueMicrotask(() => this.say(describeResult(game)));
     });

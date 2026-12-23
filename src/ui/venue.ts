@@ -5,6 +5,7 @@ import { variantsOf } from '../track/variants';
 import { button, CAPS, el, keyCaps, mark, prompt, Readout, replay } from './dom';
 import { holder } from './field';
 import { formatTime } from './format';
+import { KIND_NAMES } from './ghost-text';
 import { TrackMap } from './minimap';
 import { portrait } from './portraits';
 import { type Mark, posterSize, ticketsFor } from './venue-marks';
@@ -13,7 +14,8 @@ export interface VenueActions {
   select(id: string, variant: VariantId): void;
   race(): void;
   back(): void;
-  toggleTricks(): void;
+  /** Tricks on or off in Free Race, and in Time Attack the list of ghosts. */
+  toggle(): void;
 }
 
 /** What the poster says over the name of the venue. */
@@ -36,6 +38,7 @@ class RecordCard {
   private face: HTMLElement;
   private time: Readout;
   private driver: Readout;
+  private unaided: Readout;
   /** Whose face it is: '' for nobody's, undefined before the first. */
   private shown: string | undefined;
 
@@ -46,11 +49,15 @@ class RecordCard {
     el('rr-label', words, label);
     this.time = new Readout('rr-time', words);
     this.driver = new Readout('rr-holder-name', words);
+    this.unaided = new Readout('rr-holder-name rr-holder-unaided', words);
   }
 
-  set(roster: GameView['roster'], time: number | null, id: string | null, manual: boolean): void {
+  /** `unaided` is the best without help, for a record that was set with it. */
+  set(roster: GameView['roster'], time: number | null, id: string | null, manual: boolean, helped: boolean, unaided: number | null): void {
     this.time.set(formatTime(time));
-    this.driver.set(time === null ? 'UP FOR GRABS' : holder(roster, id, manual) || 'NAME WITHHELD');
+    this.driver.set(time === null ? 'UP FOR GRABS' : holder(roster, id, manual, helped) || 'NAME WITHHELD');
+    this.unaided.set(helped ? `NO HELP ${formatTime(unaided)}` : '');
+    this.unaided.el.hidden = !helped;
     const face = id ?? '';
     if (face === this.shown) return;
     this.shown = face;
@@ -74,7 +81,8 @@ export class VenueScreen {
   private laps: Readout;
   private map: TrackMap;
   private go: Readout;
-  private tricks: Readout;
+  private toggle: Readout;
+  private year: Readout;
   private tickets: HTMLElement;
   private bestLap: RecordCard;
   private bestTotal: RecordCard;
@@ -87,7 +95,7 @@ export class VenueScreen {
     const screen = mark(el('rr-screen rr-venues', root), 'region', 'Venues');
     const head = el('rr-tour-head', screen);
     mark(el('rr-headline', head, 'THE GLAMOUR PRIX'), 'heading');
-    el('rr-tour-year', head, 'FREE RACE');
+    this.year = new Readout('rr-tour-year', head);
 
     const dates = el('rr-stops', screen);
     keyCaps(el('rr-venue-keys', dates), CAPS.steer);
@@ -118,15 +126,17 @@ export class VenueScreen {
     const foot = el('rr-venue-foot', screen);
     this.go = prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', actions.race);
     const prompts = el('rr-prompts', foot);
-    this.tricks = prompt(prompts, CAPS.transmission, '', actions.toggleTricks);
+    this.toggle = prompt(prompts, CAPS.transmission, '', actions.toggle);
     prompt(prompts, CAPS.back, 'DRIVERS', actions.back);
   }
 
-  update({ venues, venue, variant, track, records, roster, venueLog, ready, tricksOn }: GameView): void {
+  update({ venues, venue, variant, track, records, roster, venueLog, ready, tricksOn, mode, ghostPick }: GameView): void {
+    const alone = mode === 'timeAttack';
+    this.year.set(alone ? 'TIME ATTACK' : 'FREE RACE');
     this.go.set(ready ? 'RACE!' : 'LOADING...');
-    this.tricks.set(tricksOn ? 'TRICKS: ON' : 'TRICKS: OFF');
-    this.bestLap.set(roster, records.bestLap, records.bestLapDriver, records.bestLapManual);
-    this.bestTotal.set(roster, records.bestTotal, records.bestTotalDriver, records.bestTotalManual);
+    this.toggle.set(alone ? `GHOST: ${ghostPick ? KIND_NAMES[ghostPick.kind] : 'NONE'}` : tricksOn ? 'TRICKS: ON' : 'TRICKS: OFF');
+    this.bestLap.set(roster, records.bestLap, records.bestLapDriver, records.bestLapManual, records.bestLapHelped, records.unaided.bestLap);
+    this.bestTotal.set(roster, records.bestTotal, records.bestTotalDriver, records.bestTotalManual, records.bestTotalHelped, records.unaided.bestTotal);
     this.variant = variant;
     const { shown } = this;
     if (track === shown.track && venueLog === shown.venueLog) return;

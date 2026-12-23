@@ -42,26 +42,28 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=s
 const problems = [];
 
 /** Records for `venue`, in the layout it has: the store drops any other. */
-async function recordsFor(page, venue, variant) {
-  return page.evaluate(async ([venue, variant]) => {
+async function recordsFor(page, venue, variant, helped) {
+  return page.evaluate(async ([venue, variant, helped]) => {
     const { venueTrack } = await import('/src/track/tracks/index.ts');
     const { def, length } = venueTrack(venue, variant);
-    localStorage.setItem(`rouge-racer:records:${def.id}`, JSON.stringify({ layout: `${Math.round(length)}m x${def.laps}`, bestLap: 58.21, bestTotal: 179.43, bestLapDriver: 'azure', bestTotalDriver: 'cortina', bestLapManual: true, bestTotalManual: true }));
+    localStorage.setItem(`rouge-racer:records:${def.id}`, JSON.stringify({ layout: `${Math.round(length)}m x${def.laps}`, bestLap: 58.21, bestTotal: 179.43, bestLapDriver: 'azure', bestTotalDriver: 'cortina', bestLapManual: true, bestTotalManual: true, bestLapHelped: helped, bestTotalHelped: helped, unaided: { bestLap: 59.87, bestTotal: 184.5, bestLapDriver: 'glim', bestTotalDriver: 'glim' } }));
     localStorage.setItem('rouge-racer:venue', def.id);
-  }, [venue, variant]);
+  }, [venue, variant, helped]);
 }
 
 const reach = (page, phase, timeout = 120_000) => page.waitForSelector(`#ui[data-phase=${phase}]`, { state: 'attached', timeout });
 
-async function open(venue, variant, records) {
+async function open(venue, variant, records, alone = false) {
   // Without motion everything is where it ends up.
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
   page.on('pageerror', (e) => problems.push(`page error: ${e}`));
   await page.goto(server.resolvedUrls.local[0]);
   await page.evaluate((picks) => Object.assign(localStorage, picks), PLAYED);
-  if (records) await recordsFor(page, venue, variant);
+  if (records) await recordsFor(page, venue, variant, alone);
   else await page.evaluate((id) => localStorage.setItem('rouge-racer:venue', id), variant === 'standard' ? venue : `${venue}:${variant}`);
   await page.reload();
+  if (alone) await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await reach(page, 'select');
   await page.keyboard.press('Enter');
@@ -225,6 +227,28 @@ if (!titleOnly && !selectOnly) {
 }
 
 const SCREEN = ['.rr-tour-head', '.rr-stop', '.rr-poster', '.rr-venue-foot .rr-prompt'];
+// Time Attack, with records that were set with help and those without below them, the ghosts, and somebody who runs out of time against one.
+if (!titleOnly && !tourOnly && !selectOnly) {
+  const page = await open('neon-boardwalk', 'extended', true, true);
+  await page.waitForTimeout(9000);
+  await page.evaluate(() => (document.querySelector('.rr-venue-foot .rr-prompts .rr-prompt-label').firstChild.data = 'GHOST: MY BEST LAP'));
+  await check(page, 'time-attack', SCREEN);
+  await page.keyboard.press('KeyT');
+  await page.waitForSelector('.rr-ghosts:not([hidden])');
+  await check(page, 'ghosts', ['.rr-ghosts-head', '.rr-ghosts-list', '.rr-ghosts-share', '.rr-ghosts-foot .rr-prompt'], false);
+  if (results) {
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.rr-ghosts', { state: 'hidden' });
+    await page.keyboard.press('Enter');
+    await reach(page, 'results', 300_000);
+    await page.waitForTimeout(9000);
+    await check(page, 'time-attack-results', ['.rr-results-head', '.rr-results .rr-board', '.rr-results .rr-prompt']);
+    await page.keyboard.press('KeyC');
+    await reach(page, 'replay');
+    await check(page, 'replay', ['.rr-replay-tag', '.rr-replay-time', '.rr-replay-bar', '.rr-replay .rr-prompt'], false);
+  }
+  await page.close();
+}
 for (const [venue, variant, records] of titleOnly || tourOnly || selectOnly ? [] : [['neon-boardwalk', 'standard', true], ['fake-compact', 'extended', false], ['fake-thin', 'reverse', true], ['fake-tall', 'night', true]]) {
   const page = await open(venue, variant, records);
   // Until the introduction is over, or the MCs would type over the lines put on their cards.

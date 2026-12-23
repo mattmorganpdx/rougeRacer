@@ -655,7 +655,8 @@ describe('Game with a choice of venue', () => {
     // As the game wrote it before there was a tour.
     store.setItem('rouge-racer:records:neon-boardwalk', '{"layout":"3077m x3","bestLap":58.2,"bestTotal":179.4,"bestLapDriver":"kit","bestTotalDriver":"razz","bestLapManual":true,"bestTotalManual":false}');
     const { game, openVenue } = setupTour(store);
-    expect(game.records).toEqual({ bestLap: 58.2, bestTotal: 179.4, bestLapDriver: 'kit', bestTotalDriver: 'razz', bestLapManual: true, bestTotalManual: false });
+    const best = { bestLap: 58.2, bestTotal: 179.4, bestLapDriver: 'kit', bestTotalDriver: 'razz', bestLapManual: true, bestTotalManual: false };
+    expect(game.records).toEqual({ ...best, bestLapHelped: false, bestTotalHelped: false, unaided: best });
     openVenue();
     game.selectVenue('neon-boardwalk', 'reverse');
     expect(game.records.bestLap).toBeNull();

@@ -136,7 +136,18 @@ export class MiniMap extends TrackMap {
     });
   }
 
-  update(racers: GameView['racers']): void {
+  /** The ghost's is a ring. */
+  private ghost: SVGElement | null = null;
+
+  update(racers: GameView['racers'], ghost: GameView['ghost'] = null): void {
+    if (ghost) {
+      this.ghost ??= svg('circle', 'rr-dot-ghost', this.root, { r: 3.6 });
+      const { x, y } = this.fit.project(ghost.car.x, ghost.car.z);
+      this.ghost.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    } else {
+      this.ghost?.remove();
+      this.ghost = null;
+    }
     if (racers !== this.field) {
       this.field = racers;
       this.drawDots(racers);

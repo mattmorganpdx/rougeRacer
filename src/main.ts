@@ -5,9 +5,12 @@ import { assist } from './core/assist';
 import { EventBus } from './core/events';
 import { Game } from './core/game';
 import { Input } from './core/input';
+import { insist } from './core/insist';
 import { startLoop } from './core/loop';
 import { Options, type OptionValues } from './core/options';
 import { McDirector } from './mc/director';
+import { roomy } from './race/ghost/room';
+import { tidy } from './race/ghost/tidy';
 import type { KeyValueStore } from './race/records';
 import { ROSTER } from './race/roster';
 import { Renderer } from './render/renderer';
@@ -35,7 +38,7 @@ function wishes(): Partial<OptionValues> {
 }
 
 const bus = new EventBus();
-const store = browserStore();
+const store = roomy(browserStore());
 const options = new Options(store, wishes(), bus);
 const input = new Input({
   bindings: options.bindings,
@@ -69,11 +72,18 @@ function begin(): void {
   // Whoever goes on with Space has not asked for Showtime.
   bus.on('phase', ({ previous }) => previous === 'paused' && input.spend('confirm'));
 
-  /** What the player means, on its way to the car. Whatever comes out is all that the race knows of who is at the wheel (`player.input`). */
+  /** Whether what `drive` last gave had any help in it. */
+  let helped = false;
+  /**
+   * What the player means, on its way to the car. Whatever comes out is all that the race knows of who is at the wheel (`player.input`),
+   * and all that a replay has to go by: hence `tidy`, which has it in as many shades as can be written down.
+   */
   const drive = (meant: CarInput): CarInput => {
     if (game.phase !== 'racing') return meant;
     const oneThumb = input.device === 'touch' && options.touchLayout !== 'buttons';
-    return assist(meant, game.car, game.player.spec, game.track, { steering: options.steeringAssist, accelerate: options.autoAccelerate || oneThumb });
+    const help = { steering: options.steeringAssist, accelerate: options.autoAccelerate || oneThumb };
+    helped = help.steering !== 'off' || help.accelerate;
+    return tidy(assist(meant, game.car, game.player.spec, game.track, help), game.player.input.steer);
   };
 
   /** From the latest step: `input.read` consumes presses, so rendering must not call it. */
@@ -89,7 +99,7 @@ function begin(): void {
       if (pressed.pause) ui.pause();
       if (pressed.options) ui.openOptions();
       if (pressed.mute) options.toggle('muted');
-      if (pressed.camera && game.phase === 'racing') options.cycle('camera');
+      if (pressed.camera) ui.camera();
       if (pressed.retry) ui.retry();
       if (pressed.back) ui.back();
       if (pressed.next) ui.next();
@@ -97,13 +107,15 @@ function begin(): void {
       // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
       if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
       const driven = drive(car);
-      game.update(dt, driven);
-      brake = driven.brake;
-      audio.setThrottle(driven.throttle);
+      game.update(dt, driven, helped);
+      // In a replay it is what was pressed then that counts.
+      const shown = game.phase === 'replay' ? game.player.input : driven;
+      brake = shown.brake;
+      audio.setThrottle(shown.throttle);
       if (game.phase !== 'paused') mc.update(dt);
     },
     () => {
-      renderer.render(game.racers, { brake }, game.hazards, game.bonus);
+      renderer.render(game.racers, { brake }, game.hazards, game.bonus, game.ghost);
       ui.update(input.device);
       audio.update(game.racers, game.bonus);
       // Once a frame, after its steps, which is when the stage should be where the song is.
@@ -114,6 +126,13 @@ function begin(): void {
   // The other venues, so that by the time anyone gets to it there is nothing left to wait for.
   for (const id of THEME_IDS) void loadTheme(id);
   void loadStages();
+  void insist('ghosts', () => import('./core/ghosts')).then(({ GhostDesk }) => {
+    const desk = new GhostDesk(bus, store, ROSTER, game.venues);
+    game.attachGhosts(desk);
+    ui.attachGhosts(desk);
+  });
+  mc.onCaption((caption) => audio.speak(caption));
+  void insist('voices', () => import('./audio/voices')).then(({ Voices }) => audio.attachVoices(Voices));
 }
 
 // Not a top-level await: the themes share code with this file, and may be waiting for it.

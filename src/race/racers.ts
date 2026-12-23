@@ -64,10 +64,10 @@ export function gridSlot(track: Track, index: number, total: number): GridSlot {
 
 /**
  * Everyone on the grid: rivals from pole in the order given, the player last. The player is first in the result. Only
- * the player can have a manual gearbox.
+ * the player can have a manual gearbox. With more `slots` than cars, those in front of the player that nobody has are empty.
  */
-export function createRacers(track: Track, player: DriverDef, rivals: readonly DriverDef[], manual = false): Racer[] {
-  const total = rivals.length + 1;
+export function createRacers(track: Track, player: DriverDef, rivals: readonly DriverDef[], manual = false, slots = rivals.length + 1): Racer[] {
+  const total = Math.max(slots, rivals.length + 1);
   const place = (driver: DriverDef, slot: number): Racer => {
     const { back, lateral } = gridSlot(track, slot, total);
     const car = createCar(track, -back, lateral, manual && driver.id === player.id);
@@ -79,7 +79,7 @@ export function createRacers(track: Track, player: DriverDef, rivals: readonly D
       car,
       isPlayer: driver.id === player.id,
       input: { throttle: 0, brake: 0, steer: 0, showtime: false },
-      position: slot + 1,
+      position: Math.min(slot, rivals.length) + 1,
       lap: 1,
       lapTimes: [],
       bestLap: null,

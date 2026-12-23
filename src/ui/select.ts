@@ -151,7 +151,7 @@ export class SelectScreen {
     this.liveries.update(game);
     this.lock.update(game);
     const onTour = game.mode === 'tour';
-    this.event.set(onTour ? 'THE GLAMOUR PRIX' : 'FREE RACE');
+    this.event.set(onTour ? 'THE GLAMOUR PRIX' : game.mode === 'timeAttack' ? 'TIME ATTACK' : 'FREE RACE');
     this.go.set(onTour ? 'START THE TOUR' : 'CHOOSE VENUE');
     this.difficulty.el.parentElement!.hidden = !onTour;
     this.difficulty.set(DIFFICULTIES[game.difficulty]);

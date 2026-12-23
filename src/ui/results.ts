@@ -7,6 +7,7 @@ import { FieldBoard } from './board';
 import { CAPS, el, mark, prompt, Readout } from './dom';
 import { holder } from './field';
 import { formatTime, placeName } from './format';
+import { ghostVerdict } from './ghost-text';
 import { paintSwatch } from './livery';
 import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
@@ -22,6 +23,8 @@ export interface ResultsActions {
   title(): void;
   /** Confirm on tour, by mouse. */
   onward(): void;
+  /** The race once more. */
+  watch(): void;
 }
 
 interface RecordRow {
@@ -55,12 +58,15 @@ export class ResultsScreen {
   /** On tour there is a second page: what the race did to the standings. */
   private tally: TourTally;
   private prompts: { again: Readout; free: Readout[]; tour: Readout };
+  private watch: Readout;
   private unlocks: HTMLElement;
+  /** What it was last filled in for. */
+  private filled: GameView['lastResult'] = null;
   private place: Readout;
   private lapList: HTMLElement;
   private laps: { row: HTMLElement; time: Readout }[] = [];
 
-  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private timing: RaceTiming, private options: Pick<Options, 'reducedMotion'>, { retry, venue, drivers, title, onward }: ResultsActions) {
+  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private timing: RaceTiming, private options: Pick<Options, 'reducedMotion'>, { retry, venue, drivers, title, onward, watch }: ResultsActions) {
     this.screen = mark(el('rr-screen rr-results', root), 'region', 'Results');
     const head = el('rr-results-head', this.screen);
     this.face = el('rr-results-face', head);
@@ -93,6 +99,7 @@ export class ResultsScreen {
       free: [prompt(prompts, CAPS.next, game.venues.length > 1 ? 'NEXT VENUE' : 'VENUE', venue), prompt(prompts, CAPS.confirm, 'DRIVERS', drivers)],
       tour: prompt(prompts, CAPS.confirm, '', onward),
     };
+    this.watch = prompt(prompts, CAPS.camera, 'REPLAY', watch);
     prompt(prompts, CAPS.back, 'TITLE', title);
 
     this.unlocks = el('rr-unlocks', this.screen);
@@ -101,6 +108,9 @@ export class ResultsScreen {
       if (phase === 'results') this.fill(game);
     });
     bus.on('stopFinished', (stop) => this.tour.fill(game, stop));
+    bus.on('ghostResult', ({ unlocked }) => {
+      if (unlocked) this.announce('NEW GHOST!', 'STAFF ACE');
+    });
     bus.on('unlock', ({ livery }) => {
       const earned = game.driver.liveries.find((l) => l.id === livery);
       if (earned) this.present(earned);
@@ -128,7 +138,8 @@ export class ResultsScreen {
 
   /** Call once per rendered frame. */
   update(): void {
-    const { mode, canRetry, ready } = this.game;
+    const { mode, canRetry, ready, canReplay } = this.game;
+    this.watch.el.parentElement!.hidden = !canReplay;
     if (mode === 'tour') this.prompts.tour.set(this.tally.root.hidden ? 'STANDINGS' : canRetry ? 'TAKE THE ZERO' : ready ? 'CONTINUE' : 'LOADING...');
     this.tally.update(this.options.reducedMotion);
   }
@@ -145,16 +156,23 @@ export class ResultsScreen {
 
   /** Under the others from this race, if any. */
   private present({ name, colors }: Livery): void {
+    const card = this.announce('NEW LIVERY!', name.toUpperCase());
+    const swatch = el('rr-swatch', card);
+    card.prepend(swatch);
+    paintSwatch(swatch, colors);
+  }
+
+  private announce(title: string, name: string): HTMLElement {
     const card = el('rr-prize', this.unlocks);
     card.style.animationDelay = `${unlockMoment(this.unlocks.children.length - 1)}s`;
-    paintSwatch(el('rr-swatch', card), colors);
     const words = el('rr-prize-words', card);
-    el('rr-prize-title', words, 'NEW LIVERY!');
-    el('rr-prize-name', words, name.toUpperCase());
+    el('rr-prize-title', words, title);
+    el('rr-prize-name', words, name);
+    return card;
   }
 
   private fill(game: GameView): void {
-    const { lastResult, race, records, roster, driver, venue, variant, mode, tour, canRetry } = game;
+    const { lastResult, race, records, roster, driver, venue, variant, mode, tour, canRetry, lastGhost } = game;
     if (!lastResult) return;
     const onTour = mode === 'tour';
     this.tour.root.hidden = !onTour;
@@ -164,7 +182,9 @@ export class ResultsScreen {
     for (const label of this.prompts.free) show(label, !onTour);
     show(this.prompts.tour, onTour);
     this.turn(false);
-    this.unlocks.replaceChildren();
+    // Not after a replay.
+    if (lastResult !== this.filled) this.unlocks.replaceChildren();
+    this.filled = lastResult;
     this.place.set(placeName(venue, variant));
     this.listLaps(race.laps);
     this.field.fill(game, lastResult.standings, this.timing);
@@ -172,15 +192,17 @@ export class ResultsScreen {
     this.face.innerHTML = portrait(driver.id);
     this.screen.dataset.outcome = lastResult.outcome;
     this.headline.set(view.headline);
-    this.tagline.set(view.tagline ?? '');
-    this.tagline.el.hidden = view.tagline === null;
+    const verdict = lastGhost && ghostVerdict(lastGhost, roster);
+    if (lastGhost && lastGhost.seconds < 0) this.headline.set('GHOST BEATEN!');
+    this.tagline.set(view.tagline ?? verdict ?? '');
+    this.tagline.el.hidden = view.tagline === null && verdict === null;
     this.totalLabel.set(view.totalLabel);
     this.total.set(formatTime(lastResult.totalTime));
     this.best.set(formatTime(lastResult.bestLap));
     this.records.lap.time.set(formatTime(records.bestLap));
-    this.records.lap.driver.set(holder(roster, records.bestLapDriver, records.bestLapManual));
+    this.records.lap.driver.set(holder(roster, records.bestLapDriver, records.bestLapManual, records.bestLapHelped));
     this.records.total.time.set(formatTime(records.bestTotal));
-    this.records.total.driver.set(holder(roster, records.bestTotalDriver, records.bestTotalManual));
+    this.records.total.driver.set(holder(roster, records.bestTotalDriver, records.bestTotalManual, records.bestTotalHelped));
     this.callout.set(view.callout ?? '');
     this.callout.el.hidden = view.callout === null;
     this.laps.forEach(({ row, time }, i) => {

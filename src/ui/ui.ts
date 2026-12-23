@@ -1,5 +1,6 @@
 import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
+import type { GhostDesk } from '../core/ghosts';
 import type { Input, InputDevice } from '../core/input';
 import { insist } from '../core/insist';
 import type { Options } from '../core/options';
@@ -11,6 +12,7 @@ import { CAPS, el, showBindings } from './dom';
 import { cssColor } from './field';
 import { Hud } from './hud';
 import { nextLivery } from './livery';
+import type { GhostScreen } from './ghost-screen';
 import type { Narrator } from './narrator';
 import type { OptionsScreen } from './options-screen';
 import { PauseScreen, TIMING_STEP } from './pause';
@@ -28,6 +30,19 @@ import './ui.css';
 import './tour.css';
 import './story.css';
 import './comfort.css';
+
+/** Seconds that a press takes a replay on by. */
+const SKIP = 10;
+
+/** Something over a screen, to which everything pressed goes while it is up. */
+export interface OverScreen {
+  readonly isOpen: boolean;
+  close(): void;
+  confirm(): void;
+  /** Next was pressed. */
+  turn(): void;
+  move(across: number, along: number): void;
+}
 
 /** What the screens set off. */
 export interface SoundControl {
@@ -49,15 +64,16 @@ export class GameUi {
   private results: ResultsScreen;
   private hud: Hud;
   private pauseMenu: PauseScreen;
-  /** These three have a file each, and are null until it has arrived. */
+  /** These have a file each, and are null until it has arrived. */
   private settings: OptionsScreen | null = null;
+  private ghosts: GhostScreen | null = null;
   private narrator: Narrator | null = null;
   private pads: TouchPads | null = null;
   private ui: HTMLElement;
   private driver: DriverDef | null = null;
 
   constructor(
-    bus: EventBus,
+    private bus: EventBus,
     private root: HTMLElement,
     private game: Game,
     private sound: SoundControl,
@@ -70,12 +86,12 @@ export class GameUi {
     const quit = () => game.quit();
     this.hud = new Hud(bus, ui, game, this.timing, options);
     const openSelect = () => game.openSelect();
-    this.title = new TitleScreen(bus, ui, game, { resume: () => game.resumeTour(), freeRace: openSelect, newTour: () => game.openSelect('tour'), options: () => this.openOptions(), video: (stage) => game.playVideo(stage) });
+    this.title = new TitleScreen(bus, ui, game, { resume: () => game.resumeTour(), freeRace: openSelect, timeAttack: () => game.openSelect('timeAttack'), newTour: () => game.openSelect('tour'), options: () => this.openOptions(), video: (stage) => game.playVideo(stage) });
     const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), next: () => game.confirm(), back: quit, harder: () => game.cycleDifficulty() };
     this.select = new SelectScreen(ui, game, choices, [
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
     ]);
-    this.venue = new VenueScreen(ui, game, { select: (id, variant) => game.selectVenue(id, variant), race: start, back: openSelect, toggleTricks: () => game.toggleTricks() });
+    this.venue = new VenueScreen(ui, game, { select: (id, variant) => game.selectVenue(id, variant), race: start, back: openSelect, toggle: () => this.toggleOption() });
     // A tour can be gone on with, and over, before its screens are here.
     const won: Prize[] = [];
     const waiting = [bus.on('phase', () => (won.length = 0)), bus.on('unlock', (prize) => won.push(prize)), bus.on('driverUnlocked', (prize) => won.push(prize))];
@@ -83,7 +99,7 @@ export class GameUi {
       for (const stop of waiting) stop();
       this.tour = new TourScreens(bus, ui, game, sound, options, () => this.confirm(), won);
     });
-    this.results = new ResultsScreen(bus, ui, game, this.timing, options, { retry, venue: () => game.openNextVenue(), drivers: openSelect, title: quit, onward: () => this.confirm() });
+    this.results = new ResultsScreen(bus, ui, game, this.timing, options, { retry, venue: () => game.openNextVenue(), drivers: openSelect, title: quit, onward: () => this.confirm(), watch: () => this.camera() });
     this.pauseMenu = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),
       restart: retry,
@@ -96,11 +112,33 @@ export class GameUi {
     new DriverWipe(bus, ui, game);
     this.applyOptions();
     bus.on('optionsChanged', () => this.applyOptions());
-    bus.on('phase', () => this.settings?.close());
+    bus.on('phase', () => {
+      this.settings?.close();
+      this.ghosts?.close();
+    });
 
     void insist('options', () => import('./options-screen')).then(({ OptionsScreen }) => (this.settings = new OptionsScreen(bus, ui, options, { input, sound, forgetRecords: () => game.forgetRecords() })));
     void insist('narrator', () => import('./narrator')).then(({ Narrator }) => (this.narrator = new Narrator(bus, ui, game)));
     void insist('touch controls', () => import('./touch-pads')).then(({ TouchPads }) => (this.pads = new TouchPads(ui, options, input, game, () => this.pause())));
+  }
+
+  /** The ghosts have arrived, and what there is to see of them follows. */
+  attachGhosts(desk: GhostDesk): void {
+    void insist('ghost screens', () => import('./ghost-screen')).then(({ GhostScreen }) => (this.ghosts = new GhostScreen(this.bus, this.ui, this.game, desk, () => this.camera())));
+  }
+
+  /** Over the venue screen of Time Attack: who there is to race against, and codes to send and to take in. */
+  openGhosts(): void {
+    if (this.game.phase === 'venue' && this.game.mode === 'timeAttack' && !this.over) this.ghosts?.open();
+  }
+
+  /** The camera was asked for: another one, in a race and in a replay, or from the results all of them. */
+  camera(): void {
+    const { game, options } = this;
+    if (this.over) return;
+    if (game.phase === 'racing') options.cycle('camera');
+    if (game.phase === 'replay') options.cycle('replayCamera');
+    if (game.phase === 'results') game.watchReplay();
   }
 
   /** What CSS goes by. */
@@ -125,9 +163,9 @@ export class GameUi {
     this.settings?.open();
   }
 
-  /** The options, if they are up: then everything that is pressed is for them. */
-  private get over(): OptionsScreen | null {
-    return this.settings?.isOpen ? this.settings : null;
+  /** The options or the ghosts, if they are up: then everything that is pressed is for them. */
+  private get over(): OverScreen | null {
+    return [this.settings, this.ghosts].find((s) => s?.isOpen) ?? null;
   }
 
   /** Whether something has the whole screen, and the MCs keep off it. */
@@ -187,6 +225,7 @@ export class GameUi {
     if (game.phase === 'select') game.selectDriver(neighbour(game.roster.filter((d) => game.isDriverUnlocked(d.id)), game.driver.id, step));
     if (game.phase === 'venue') game.selectVenue(...nextVenue(game.venues, game, step));
     if (game.settled && game.mode === 'tour') this.results.flip();
+    if (game.phase === 'replay' && step > 0) game.skipReplay(SKIP);
     if (game.phase !== 'paused') return;
     if (game.bonus) this.options.adjustTiming(step * TIMING_STEP);
     else this.moveMenu(this.pauseMenu, step);
@@ -197,11 +236,13 @@ export class GameUi {
     this.narrator?.say(menu.picked);
   }
 
-  /** The key of the switch there is on some screens was pressed: the gearbox on the select screen, tricks on the venue screen. */
+  /** The key of the switch there is on some screens was pressed: the gearbox on the select screen, tricks on the venue screen, or in Time Attack who to race against. */
   toggleOption(): void {
     const { game } = this;
+    if (this.over) return;
     game.toggleTransmission();
     game.toggleTricks();
+    this.openGhosts();
   }
 
   /** Up (-1) or down (1) was pressed: along the menu, or through the driver's liveries or the variants of the venue. */
@@ -231,7 +272,7 @@ export class GameUi {
     }
     // Only these: behind the results the rivals drive on, but `elapsed` has stopped.
     if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
-    const over = this.over ? 'options' : '';
+    const over = this.settings?.isOpen ? 'options' : this.ghosts?.isOpen ? 'ghosts' : '';
     if (dataset.over !== over) dataset.over = over;
     this.pads?.update(device);
     this.pauseMenu.update(this.game, this.options);
@@ -240,6 +281,7 @@ export class GameUi {
     this.venue.update(this.game);
     this.tour?.update();
     this.results.update();
+    this.ghosts?.update();
     this.hud.update(this.game);
   }
 }

@@ -72,6 +72,7 @@ export const CAPS = {
   retry: ['retry'],
   next: ['next'],
   mute: ['mute'],
+  camera: ['camera'],
   options: ['options'],
   transmission: ['transmission'],
   livery: ['up', 'down'],

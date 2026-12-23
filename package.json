@@ -13,6 +13,7 @@
     "e2e": "vite build && node scripts/e2e.mjs",
     "playtest": "node scripts/playtest.mjs",
     "balance": "node scripts/balance.mjs",
+    "ghosts": "node scripts/ghosts.mjs",
     "map": "node scripts/track-map.mjs",
     "worlds": "node scripts/world-check.mjs"
   },

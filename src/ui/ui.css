@@ -431,7 +431,7 @@
 .rr-holder-face { flex: none; width: 3em; height: 3em; overflow: hidden; background: linear-gradient(#3b1a7a, #a02bb8); }
 .rr-holder-face.rr-nobody { display: grid; place-items: center; color: #8f86c4; background: #ffffff1c; }
 .rr-holder-words { min-width: 0; line-height: 1.1; }
-.rr-holder-name { font-size: 0.72em; color: var(--yellow); white-space: nowrap; }
+.rr-holder-name { font-size: 0.72em; letter-spacing: -0.02em; color: var(--yellow); white-space: nowrap; }
 
 .rr-variants { display: flex; flex-direction: column; align-items: center; gap: 0.5em; }
 .rr-variant-list { align-self: stretch; display: flex; flex-direction: column; gap: 0.45em; }
@@ -960,7 +960,7 @@
   .rr-select-foot { height: auto; flex-direction: row; gap: 1em; }
   .rr-results-head { gap: 0.8em; }
   .rr-results-face { width: 6em; height: 6em; }
-  .rr-results .rr-prompts { font-size: 0.8em; white-space: nowrap; }
+  .rr-results .rr-prompts { flex-wrap: wrap; justify-content: center; gap: 0.7em 1em; max-width: 40em; font-size: 0.8em; white-space: nowrap; }
   .rr-results .rr-headline { font-size: 3em; }
   .rr-results .rr-tagline { padding: 0.25em 0.7em; font-size: 0.95em; }
   .rr-wipe-card { flex-direction: column; gap: 1em; }
@@ -969,3 +969,15 @@
   .rr-pause .rr-prompts { font-size: 1em; }
 }
 
+
+/* Time Attack: who there is to beat, where the running order is with somebody to run with, and the time to them. */
+.rr-ghost { width: 11em; padding: 0.35em 0.8em 0.4em; }
+.rr-ghost > .rr-time { font-size: 1.2em; }
+.rr-ghost > .rr-split { margin-top: 0.15em; font-size: 1.5em; }
+.rr-split { padding: 0 0.35em; white-space: nowrap; color: var(--ink); text-shadow: none; background: #7dff9a; }
+.rr-split[data-side='behind'] { color: #fff; background: #e3122f; }
+.rr-split:empty { display: none; }
+.rr-dot-ghost { fill: none; stroke: #fff; stroke-width: 1.8; }
+.rr-holder-unaided { font-size: 0.6em; color: var(--cyan); }
+[data-cues='shapes'] .rr-split[data-side='ahead']::after { content: ' ▲'; }
+[data-cues='shapes'] .rr-split[data-side='behind']::after { content: ' ▼'; }

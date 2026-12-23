@@ -3,8 +3,9 @@ import type { GameView } from '../core/game';
 import type { Options } from '../core/options';
 import { LOW_TIME } from '../race/race';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
-import { clockParts, formatTime, ordinalSuffix, SPEED, speedIn } from './format';
+import { clockParts, formatSplit, formatTime, ordinalSuffix, SPEED, speedIn } from './format';
 import { GearReadout } from './gear';
+import { ghostName } from './ghost-text';
 import { garble, Jam } from './jam';
 import { MiniMap } from './minimap';
 import { portrait } from './portraits';
@@ -30,6 +31,12 @@ export class Hud {
   private placeRoot: HTMLElement;
   private placeNumber: Readout;
   private placeSuffix: Readout;
+  private placeTotal: Readout;
+  /** Who there is to beat in Time Attack, by what, and how that is going. */
+  private ghost: HTMLElement;
+  private ghostName: Readout;
+  private ghostTime: Readout;
+  private ghostSplit: Readout;
   /** The last place announced. `Racer.position` flickers when cars run side by side. */
   private place = 0;
   /** The field that `place` is about. */
@@ -47,6 +54,7 @@ export class Hud {
   private bannerTitle: Readout;
   private bannerTime: Readout;
   private bannerNote: Readout;
+  private bannerSplit: Readout;
 
   private speedPlate: HTMLElement;
   private speed: Readout;
@@ -80,12 +88,16 @@ export class Hud {
 
     const top = el('rr-side-top', left);
     this.placeRoot = el('rr-place', top);
-    this.placeRoot.hidden = game.racers.length < 2;
     this.placeNumber = new Readout('rr-place-number', this.placeRoot);
     this.placeSuffix = new Readout('rr-place-suffix', this.placeRoot);
-    el('rr-place-total', this.placeRoot, `/${game.racers.length}`);
+    this.placeTotal = new Readout('rr-place-total', this.placeRoot);
     this.badge = el('rr-badge', top);
     this.tower = new Tower(bus, left, game);
+    this.ghost = el('rr-plate rr-ghost', left);
+    this.ghost.hidden = true;
+    this.ghostName = new Readout('rr-label', this.ghost);
+    this.ghostTime = new Readout('rr-time', this.ghost);
+    this.ghostSplit = new Readout('rr-split', this.ghost);
 
     this.speedPlate = el('rr-plate rr-speed', right);
     this.speed = new Readout('rr-speed-value', this.speedPlate);
@@ -118,6 +130,7 @@ export class Hud {
     this.bannerTitle = new Readout('rr-banner-title', this.banner);
     this.bannerTime = new Readout('rr-banner-time', this.banner);
     this.bannerNote = new Readout('rr-banner-note', this.banner);
+    this.bannerSplit = new Readout('rr-split', this.banner);
 
     new TrickAlert(bus, hud, game);
 
@@ -135,7 +148,23 @@ export class Hud {
     for (let i = 0; i < 3; i++) el('rr-lamp', lamps);
 
     bus.on('venueSelected', ({ track }) => this.map.setTrack(track));
-    bus.on('gridReset', () => this.clearFlashes());
+    bus.on('gridReset', () => {
+      this.clearFlashes();
+      this.ghost.hidden = true;
+      this.ghostSplit.set('');
+    });
+    bus.on('ghostReady', ({ kind, driver, seconds }) => {
+      this.ghost.hidden = false;
+      this.ghostName.set(ghostName(kind, driver, game.roster));
+      this.ghostTime.set(seconds === null ? '' : formatTime(seconds));
+    });
+    // Just after what it belongs to.
+    bus.on('split', ({ seconds }) => {
+      for (const readout of [this.ghostSplit, this.bannerSplit]) {
+        readout.set(formatSplit(seconds));
+        readout.el.dataset.side = seconds < 0 ? 'ahead' : 'behind';
+      }
+    });
     bus.on('position', ({ position, previous }) => this.onPosition(position, position < previous));
     bus.on('checkpoint', ({ index, bonus }) => this.onCheckpoint(index === game.track.def.checkpoints.length, bonus));
     bus.on('lap', ({ lap, lapTime, best }) => this.flash(`LAP ${lap}`, formatTime(lapTime), best ? 'NEW BEST!' : ''));
@@ -151,12 +180,14 @@ export class Hud {
     if (this.field !== game.racers) {
       this.field = game.racers;
       this.badge.innerHTML = portrait(game.driver.id, true);
+      this.placeRoot.hidden = game.racers.length < 2;
+      this.placeTotal.set(`/${game.racers.length}`);
       this.setPlace(game.player.position);
     }
     this.scramble(this.jam.tick(game, this.options.reducedFlashing));
     if (this.jammed === null) {
       this.tower.update(game, this.place, this.timing);
-      this.map.update(game.racers);
+      this.map.update(game.racers, game.ghost);
     }
 
     const { whole, tenth } = clockParts(race.clock);
@@ -236,6 +267,7 @@ export class Hud {
     this.bannerTitle.set(title);
     this.bannerTime.set(time);
     this.bannerNote.set(note);
+    this.bannerSplit.set('');
     replay(this.banner, 'rr-flash');
   }
 
