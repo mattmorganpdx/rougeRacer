@@ -3,7 +3,7 @@ import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import { findDriver, ROSTER, rivalsOf } from '../race/roster';
 import { rivalsAt, stopsOf } from '../race/tour';
 import { lineDuration } from './commentary';
-import { fillLine, LINES, linesFor, MAX_LINE_LENGTH } from './lines';
+import { fillLine, LINES, linesFor, loadPlayerLines, MAX_LINE_LENGTH } from './lines';
 import { BAND_LINES } from './lines-bands';
 import { CLASSIC_LINES, ZINGERS_THERE } from './lines-field';
 import { PLAYER_LINES } from './lines-players';
@@ -13,6 +13,8 @@ import { venues } from '../track/tracks';
 import { VARIANTS, variantsOf } from '../track/variants';
 import type { McBank, McBeat, McLine, McSlot } from './types';
 import { ANYWHERE, VENUE_LINES } from './venues';
+
+await loadPlayerLines();
 
 const IDS = ROSTER.map((d) => d.id);
 /** The longest name, place, speed and livery that can come up. */

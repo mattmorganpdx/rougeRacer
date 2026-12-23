@@ -383,6 +383,11 @@ export class Commentary {
     this.pump();
   }
 
+  /** Look again at what there is to say: more of it has come in. */
+  refresh(): void {
+    this.lines = this.gather();
+  }
+
   private gather(): Record<McSlot, McBeat[]> {
     return this.fixed ?? linesFor(this.player, this.total > 1, this.where, this.rivals);
   }

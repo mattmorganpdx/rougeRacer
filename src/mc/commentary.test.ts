@@ -3,13 +3,15 @@ import { EventBus, type GamePhase } from '../core/events';
 import { findDriver, rivalsOf, ROSTER } from '../race/roster';
 import { venueTrack } from '../track/tracks';
 import { Commentary } from './commentary';
-import { linesFor } from './lines';
+import { linesFor, loadPlayerLines } from './lines';
 import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
 import { seeded } from './seeded';
 import { type TimedEvent, transcribe } from './transcript';
 import type { McBank, McCaption } from './types';
+
+await loadPlayerLines();
 
 const RIVALS = rivalsOf('glim');
 const LINES = linesFor('glim');

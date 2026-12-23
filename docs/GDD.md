@@ -475,7 +475,7 @@ Next venue to the venue screen with the next of them picked.
   extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
   `theme` and `song`, which are looked up in a registry each, and `night` is a flag for the two of them to read. Its id,
   `venue` or `venue:variant`, is what records are kept under. The renderer builds a `World` per track and disposes of it on
-  a change of venue. Themes are fetched one by one: the one for the venue last picked before the title, the others
+  a change of venue. The lines about each driver are a file of their own too, fetched while the title is up. Themes are fetched one by one: the one for the venue last picked before the title, the others
   while the title is up. `Game` will not start a race until the theme is there (`GameView.ready`).
 - **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the

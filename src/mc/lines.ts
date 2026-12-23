@@ -1,9 +1,9 @@
+import { insist } from '../core/insist';
 import { findDriver, rivalsOf } from '../race/roster';
 import type { VariantId } from '../track/types';
 import { both, rex, synthia } from './beats';
 import { BAND_LINES } from './lines-bands';
 import { CLASSIC_LINES, ZINGERS_THERE } from './lines-field';
-import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
 import { TOUR_LINES } from './lines-tour';
 import { VIDEO_LINES } from './lines-video';
@@ -499,7 +499,16 @@ const weigh = (banks: McBank[], weight: number) => {
 const venueBanks = [...Object.values(VENUE_LINES).flat(), ...ANYWHERE];
 const linesOf = (banks: readonly VenueBank[]) => banks.map((b) => b.lines);
 weigh([...Object.values(BAND_LINES), ...Object.values(CLASSIC_LINES), ZINGERS_THERE, ...Object.values(PRESENCE_LINES), ...linesOf(venueBanks.filter((b) => !b.player))], 2);
-weigh([...Object.values(PLAYER_LINES), ...linesOf(venueBanks.filter((b) => b.player))], 4);
+weigh(linesOf(venueBanks.filter((b) => b.player)), 4);
+
+/** `PLAYER_LINES`, once they are here. */
+let players: Readonly<Record<string, McBank>> = {};
+
+/** They are the longest of the banks and nobody needs them on the title, so they are a file of their own. Until it has come, `linesFor` does without. */
+export async function loadPlayerLines(): Promise<void> {
+  ({ PLAYER_LINES: players } = await insist('lines about each driver', () => import('./lines-players')));
+  weigh(Object.values(players), 4);
+}
 
 export const weightOf = (beat: McBeat): number => WEIGHTS.get(beat) ?? 1;
 
@@ -534,7 +543,7 @@ export function linesFor(player: string | null, field = false, place?: McPlace, 
   const racing = field ? [player ?? '', ...rivals] : [player ?? ''];
   const zingers = racing.some((id) => findDriver(id)?.band === 'zingers');
   const company = field && band ? (zingers ? ZINGERS_THERE : CLASSIC_LINES[band]) : undefined;
-  const banks = [band && BAND_LINES[band], company, PLAYER_LINES[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
+  const banks = [band && BAND_LINES[band], company, players[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
   const slots = Object.entries(LINES) as [McSlot, McBeat[]][];
   return Object.fromEntries(
     slots.map(([slot, beats]) => {
