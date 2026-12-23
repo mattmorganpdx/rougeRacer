@@ -56,7 +56,7 @@ export const GLAMOUR_PRIX: TourDef = {
     },
     {
       name: 'The Farewell Leg',
-      rivals: { pace: 0.08, aggression: 0.2, station: 26, tail: 0 },
+      rivals: { pace: 0.08, aggression: 0.2, station: 26, tail: 20 },
       stops: [
         stop('galleria-loop', 'extended', 3, ['rev', 'moxie', 'fugue']),
         stop('laser-peak', 'extended', 3, ['shay', 'cortina', 'velour']),
@@ -68,6 +68,6 @@ export const GLAMOUR_PRIX: TourDef = {
   difficulties: {
     openingAct: { pace: -0.2, aggression: -0.2, station: -120, tail: -70 },
     headliner: { pace: 0.02, aggression: 0, station: 6, tail: -66 },
-    legend: { pace: 0.07, aggression: 0.1, station: 18, tail: -40 },
+    legend: { pace: 0.075, aggression: 0.1, station: 20, tail: -40 },
   },
 };

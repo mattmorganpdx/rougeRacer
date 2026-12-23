@@ -11,7 +11,6 @@ const KEPT = 0.88;
 export const bouquet: TrickDef = {
   ...synthiaEncore,
   owner: { band: 'zingers' },
-  level: 2,
   returned(car) {
     car.vx *= KEPT;
     car.vz *= KEPT;
