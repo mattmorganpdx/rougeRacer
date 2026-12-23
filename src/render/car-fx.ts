@@ -27,6 +27,8 @@ export interface FxCar {
 export class CarFx {
   /** Fractions of a particle owed, per car. */
   private debts: { smoke: number; stars: number }[] = [];
+  /** Share of the smoke and the stars to make, 0..1. */
+  density = 1;
 
   constructor(
     private particles: Particles,
@@ -47,8 +49,8 @@ export class CarFx {
     rates.forEach((rate, i) => {
       const debt = (this.debts[i] ??= { smoke: 0, stars: 0 });
       const share = i === 0 ? 'player' : 'rivals';
-      for (debt.smoke += rate.smoke * dt; debt.smoke > 1; debt.smoke--) this.smoke(share, cars[i]);
-      for (debt.stars += rate.stars * dt; debt.stars > 1; debt.stars--) this.star(share, cars[i], calm);
+      for (debt.smoke += rate.smoke * this.density * dt; debt.smoke > 1; debt.smoke--) this.smoke(share, cars[i]);
+      for (debt.stars += rate.stars * this.density * dt; debt.stars > 1; debt.stars--) this.star(share, cars[i], calm);
     });
   }
 
@@ -56,7 +58,8 @@ export class CarFx {
     const at = view.rearTyre(Math.random() < 0.5 ? 0 : 1, 0.1 + rnd(0.4));
     const v = new THREE.Vector3(car.vx * 0.55 + rnd(4), 0.6 + Math.random() * 1.4, car.vz * 0.55 + rnd(4));
     // Fewer puffs further off, so bigger ones.
-    const size = (0.35 + Math.random() * 0.4) * (share === 'player' ? 1 : 1.2 + view.pose.distance / 50);
+    // Fewer of them for want of a faster machine, so bigger ones as well.
+    const size = ((0.35 + Math.random() * 0.4) / Math.sqrt(this.density)) * (share === 'player' ? 1 : 1.2 + view.pose.distance / 50);
     const tone = share === 'player' ? pick(SMOKE) : mixHex(PAL.white, tint, Math.random() * 0.45);
     this.particles.spawn(share, 'smoke', at, v, size, SMOKE_LIFE * (0.5 + Math.random() * 0.5), tone);
   }

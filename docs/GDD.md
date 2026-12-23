@@ -551,6 +551,7 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 | Reduced flashing | No burst of light as Showtime starts, and a steady glow at the edges instead of streaks and stars; SYNTHIA's gates fade as they are driven through and the stripe under them is dark; cars do not flicker; tricks are softened (§3.6); nothing on the HUD blinks |
 | Reduced motion | No shake or roll, less than a third of the change in the angle of view with speed, no pan across the grid, slow flights over the venues; screens and cards fade instead of sliding, wiping or dissolving |
 | Camera | Standard, close or far; for replays television or from behind |
+| Detail | How much there is to draw: auto, high, medium or low (§6) |
 | Captions | Normal, large (1.3 times) or huge (1.6 times), and how solid the card behind them is |
 | High contrast | Everything there is to read in a race in white and yellow on black |
 | Shapes for colours | A star, a triangle or a diamond for each band on the map and in the running order; stripes and exclamation marks on the clock when it is low; arrows for a place gained or lost and for the shift light; a sign for each kind of warning; hatching on what is locked |
@@ -589,7 +590,8 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
   extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
   `theme` and `song`, which are looked up in a registry each, and `night` is a flag for the two of them to read. Its id,
   `venue` or `venue:variant`, is what records are kept under. The renderer builds a `World` per track and disposes of it on
-  a change of venue. The lines about each driver, and those about the bands and the tour, are files of their own too, fetched while the title is up. Themes are fetched one by one: the one for the venue last picked before the title, the others
+  a change of venue: in steps of a few milliseconds (`render/steps.ts`), so many a frame, with the old venue still up, and sends it to the graphics card piece by piece as well
+  (`render/put-up.ts`). So whatever builds scenery is a generator that says `yield` every few milliseconds. If a race starts before it is done, the rest is finished behind the driver's title card. The lines about each driver, and those about the bands and the tour, are files of their own too, fetched while the title is up. Themes are fetched one by one: the one for the venue last picked before the title, the others
   while the title is up. `Game` will not start a race until the theme is there (`GameView.ready`).
 - **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
@@ -609,9 +611,27 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 - **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which scenes of its story have been told, the last driver and venue, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, the ghosts and which of the staff have been beaten, and the options.
 - **The screens of the tour are fetched** with their story while the title is up, like the themes, and so are the Music Videos with their songs (`bonus/play.ts`). They are not part of what has to arrive before the first race;
   if somebody gets to one before it does, Confirm waits for it.
-- **Performance budget**: 60 fps on integrated graphics; < 1 MB of JS before the first race, whichever venue it is at, and
-  < 60 kB more for each other venue, both of which the build enforces (`vite.config.ts`); no network requests once the title has been
-  up for a moment.
+- **Levels of detail** (`render/quality.ts`): high, medium and low have fewer and fewer fans, trees and parked cars, less smoke and fewer stars; low also has a coarser picture (180 lines for 270) and no
+  streaks of light. What a race goes by is the same at all of them: road, cars, shadows, lamps, gates and tricks. Scenery that only fills the place out is built into the back of each mesh (`SectorBuilder.extra`), so changing level
+  builds nothing and costs nothing. `auto`, the default, starts at high and goes down a level when the average frame has taken over 21 ms for four and a half seconds. It never comes back up, but for one case: if not even
+  low is faster, it is not the drawing that is slow, and high is back for good.
+  High, medium and low side by side: [screens/detail.png](screens/detail.png).
+- **Living with the browser**: a lost graphics card pauses the race, says so, and everything is sent again when it is back. Where nothing can be stored, there is one line about it and the game goes on from memory (`core/store.ts`). A hidden tab
+  pauses, and sound that was taken away is asked for again.
+- **Performance budget**: 60 fps on integrated graphics; no network requests once the title has been up for a moment; and these, which something enforces:
+
+| What | At most | Enforced by |
+|---|---|---|
+| JavaScript before the first race, whichever venue it is at | 1 MB | the build (`vite.config.ts`) |
+| JavaScript for each other venue | 60 kB | the build |
+| Draw calls in a frame | 60 | `budgets.test.ts` with all of a venue in view, `pnpm perf` in a race |
+| Triangles in a frame | 350 000 | the same |
+| On the graphics card, also after ten changes of venue | 18 MB | `pnpm perf` |
+| Geometries, textures and shaders | no more after ten changes of venue than after each has been seen once | `pnpm perf`, `pnpm worlds` |
+| Longest task of the main thread on a change of venue | 50 ms | `GPU=1 pnpm perf`, on a machine of today |
+| Heap left behind by a race | 1.5 MB | `pnpm perf` |
+
+  The numbers are in `scripts/budgets.json`. Shaders of three.js that no material of ours uses are left out of the build (`scripts/slim-three.ts`), which stops at a material it does not know.
 
 ## 7. Definition of "Minimum Lovable Product"
 

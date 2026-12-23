@@ -37,13 +37,24 @@ const { card, tracks, held } = await page.evaluate(
 
     const gl = document.querySelector('canvas').getContext('webgl2');
     const card = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
-    const visit = (stop, spots) => {
+    /** Has the venue put up while the old one is still there, a bit in every frame, as behind the tour hub. Or all at once, as when there is no time left. */
+    const arrive = async (stop, racers, atOnce) => {
+      if (!atOnce) bus.emit('phase', { phase: 'tour', previous: 'results' });
+      bus.emit('venueSelected', stop);
+      const slices = [];
+      do {
+        await new Promise((next) => requestAnimationFrame(next));
+        const from = performance.now();
+        renderer.render(racers);
+        slices.push(performance.now() - from);
+      } while (renderer.world.track !== stop.track);
+      bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+      return { built: slices.reduce((a, b) => a + b), frames: slices.length, longest: Math.max(...slices) };
+    };
+    const visit = async (stop, spots, atOnce = false) => {
       const racers = createRacers(stop.track, ROSTER[0], rivalsOf(ROSTER[0].id));
       bus.emit('gridReset', { player: ROSTER[0].id });
-      bus.emit('venueSelected', stop);
-      const from = performance.now();
-      renderer.render(racers);
-      const built = performance.now() - from;
+      const arrival = await arrive(stop, racers, atOnce);
       let [calls, triangles, where] = [0, 0, 0];
       const { length } = stop.track;
       const drive = (i) => {
@@ -69,18 +80,18 @@ const { card, tracks, held } = await page.evaluate(
         frames.push(performance.now() - from);
       }
       frames.sort((a, b) => a - b);
-      return { id: stop.track.def.id, built, calls, triangles, where, frame: frames[100], slow: frames[190] };
+      return { id: stop.track.def.id, ...arrival, calls, triangles, where, frame: frames[100], slow: frames[190] };
     };
     /** Dissolves into a bonus stage, which takes a second, looks at `spots` of it and goes back. */
     const perform = async (id, spots) => {
       const stage = createBonus(id, ROSTER[0]);
       const racers = createRacers(stops[0].track, ROSTER[0], rivalsOf(ROSTER[0].id));
-      let built = 0;
+      const slices = [];
       while (renderer.world.track !== stage.track) {
-        await new Promise((next) => setTimeout(next, 50));
+        await new Promise((next) => requestAnimationFrame(next));
         const from = performance.now();
         renderer.render(racers, undefined, [], stage);
-        built = performance.now() - from;
+        slices.push(performance.now() - from);
       }
       let [calls, triangles, where] = [0, 0, 0];
       const steps = (stage.track.chart.beats * stage.track.chart.secondsPerBeat * 60) / spots;
@@ -91,19 +102,20 @@ const { card, tracks, held } = await page.evaluate(
         calls = Math.max(calls, stats.calls);
         if (stats.triangles > triangles) [triangles, where] = [stats.triangles, i / spots];
       }
-      renderer.render(racers);
-      return { id, built, calls, triangles, where };
+      while (renderer.world.track === stage.track) renderer.render(racers);
+      return { id, longest: Math.max(...slices), calls, triangles, where };
     };
     const holding = () => {
       const { geometries, textures, programs } = renderer.stats;
       return { geometries, textures, programs };
     };
 
-    const tracks = stops.map((stop) => visit(stop, 60));
+    const tracks = [];
+    for (const stop of stops) tracks.push(await visit(stop, 60));
     for (const id of stages) tracks.push(await perform(id, 60));
     const held = [holding()];
     for (let round = 1; round < ROUNDS; round++) {
-      for (const stop of stops) visit(stop, 2);
+      for (const stop of stops) await visit(stop, 2, true);
       for (const id of stages) await perform(id, 2);
       held.push(holding());
     }
@@ -113,8 +125,9 @@ const { card, tracks, held } = await page.evaluate(
 );
 
 console.log(`Drawn by ${card}`);
-for (const { id, built, calls, triangles, where, frame, slow } of tracks) {
-  console.log(`${id.padEnd(30)} built in ${built.toFixed(0).padStart(4)} ms   at most ${calls} draw calls, ${triangles} triangles (at ${where.toFixed(2)} of the lap)${frame ? `   a frame takes ${frame.toFixed(1)} ms, one in twenty over ${slow.toFixed(1)}` : ''}`);
+for (const { id, built, frames, longest, calls, triangles, where, frame, slow } of tracks) {
+  const arrival = built ? `built in ${built.toFixed(0).padStart(4)} ms over ${String(frames).padStart(3)} frames, the longest` : 'the longest frame of the way in';
+  console.log(`${id.padEnd(26)} ${arrival} ${longest.toFixed(0).padStart(3)} ms   at most ${calls} draw calls, ${triangles} triangles (at ${where.toFixed(2)} of the lap)${frame ? `   a frame takes ${frame.toFixed(1)} ms, one in twenty over ${slow.toFixed(1)}` : ''}`);
 }
 for (const kind of Object.keys(held[0])) {
   const counts = held.map((h) => h[kind]);

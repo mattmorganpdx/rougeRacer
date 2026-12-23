@@ -8,6 +8,7 @@ import { SignBuilder } from '../../signs';
 import { Sea, Sky } from '../../sky';
 import { StageLights } from '../../stage-lights';
 import { buildFloor, buildTerrain, type TerrainLook } from '../../terrain';
+import type { Steps } from '../../steps';
 import type { Scenery, Theme } from '../types';
 import { buildBillboard, buildStageArch, buildTunnelSigns, FerrisWheel } from './landmarks';
 import { DUSK, NIGHT, SEASIDE } from './palette';
@@ -31,7 +32,7 @@ const grassy = (hill: number) => Math.min(1, hill * 1.6);
 const sandy = ({ shore, zone }: { shore: number; zone: string | null }, near: number) =>
   Math.max(shore > 0 ? smoothstep(0, 0.12, shore) : 0, zone === 'beach' ? near : 0);
 
-function build(field: TrackField): Scenery {
+function* build(field: TrackField): Steps<Scenery> {
   const { track } = field;
   const hour = track.def.night ? NIGHT : DUSK;
   const { seaDir: sea, seaLevel } = field;
@@ -50,11 +51,13 @@ function build(field: TrackField): Scenery {
 
   const sectors = new SectorBuilder(track.length, SECTORS, light);
   const signs = new SignBuilder(SIGN_ATLAS);
-  buildRoad(field, sectors, roadLook(hour));
-  buildScenery(field, sectors, signs);
+  yield* buildRoad(field, sectors, roadLook(hour));
+  yield* buildScenery(field, sectors, signs);
+  yield;
   buildStageArch(field, sectors, signs);
   buildTunnelSigns(field, sectors, signs);
   buildBillboard(field, sectors, signs);
+  yield;
   const crowd = new Crowd(field, sectors, {
     zone: 'stage',
     risers: [PAL.cyan, PAL.hotPink],
@@ -65,11 +68,13 @@ function build(field: TrackField): Scenery {
     dim: hour.crowd,
     light: hour.bake,
   });
+  yield;
   const lights = new StageLights(field, [PAL.hotPink, PAL.cyan, PAL.yellow, PAL.violet]);
   const wheel = FerrisWheel.create(field, light);
+  yield;
   root.add(
-    buildTerrain(field, { ...GROUND, light: { from, ...hour.terrain } }),
-    sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })),
+    yield* buildTerrain(field, { ...GROUND, light: { from, ...hour.terrain } }),
+    yield* sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })),
     signs.build(),
     crowd.group,
     lights.mesh,

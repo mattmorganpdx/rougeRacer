@@ -62,6 +62,11 @@ export class Dissolve {
     this.uniforms.plain.value = plain ? 1 : 0;
   }
 
+  /** Has its shader compiled, long before there is anything to see of it. */
+  prepare(renderer: THREE.WebGLRenderer): void {
+    renderer.compile(this.scene, this.camera);
+  }
+
   render(renderer: THREE.WebGLRenderer): void {
     if (this.uniforms.level.value > 0) renderer.render(this.scene, this.camera);
   }

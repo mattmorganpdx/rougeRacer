@@ -32,7 +32,10 @@ export const SUNK = 0.22;
 export const spot = ({ street }: Site, east: number, north: number, up = 0 - SUNK): V3 => [0 - east, street + up, north];
 
 /** The part of the scenery a thing belongs to: that of the nearest road. */
-export const near = ({ field, sectors }: Site, p: V3): GeoBuilder => sectors.at(field.track.project(p[0], p[2]).s);
+export const near = ({ field, sectors }: Site, p: V3, extra = false): GeoBuilder => {
+  const { s } = field.track.project(p[0], p[2]);
+  return extra ? sectors.extra(s) : sectors.at(s);
+};
 
 /** 0..1, always the same for the same two whole numbers. */
 export function pick(a: number, b: number): number {

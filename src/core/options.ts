@@ -18,6 +18,8 @@ export const CHOICES = {
   captionSize: ['normal', 'large', 'huge'],
   camera: ['standard', 'close', 'far'],
   replayCamera: ['tv', 'chase'],
+  /** How much there is to draw. `auto` finds out what the machine can take. */
+  quality: ['auto', 'high', 'medium', 'low'],
   units: ['kmh', 'mph'],
   steeringAssist: ['off', 'light', 'strong'],
   touchLayout: ['buttons', 'drag', 'tilt'],
@@ -27,6 +29,7 @@ export type StoryOption = (typeof CHOICES.story)[number];
 export type CaptionSize = (typeof CHOICES.captionSize)[number];
 export type CameraView = (typeof CHOICES.camera)[number];
 export type ReplayCamera = (typeof CHOICES.replayCamera)[number];
+export type QualityOption = (typeof CHOICES.quality)[number];
 export type SpeedUnits = (typeof CHOICES.units)[number];
 export type AssistLevel = (typeof CHOICES.steeringAssist)[number];
 export type TouchLayout = (typeof CHOICES.touchLayout)[number];
@@ -49,6 +52,7 @@ export interface OptionValues {
   camera: CameraView;
   /** What a replay is seen from. */
   replayCamera: ReplayCamera;
+  quality: QualityOption;
 
   captionSize: CaptionSize;
   /** 0..1, how solid what is behind the words of the MCs is. */
@@ -100,6 +104,7 @@ const RULES: { readonly [K in OptionName]: Rule<OptionValues[K]> } = {
   reducedMotion: onOff(false),
   camera: oneOf('camera'),
   replayCamera: oneOf('replayCamera'),
+  quality: oneOf('quality'),
   captionSize: oneOf('captionSize'),
   captionBackground: level(0.9),
   highContrast: onOff(false),

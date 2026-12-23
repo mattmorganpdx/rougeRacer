@@ -144,8 +144,7 @@ export class Fleet {
   private pools: THREE.InstancedMesh;
   private flares: THREE.InstancedMesh;
   private auras: THREE.InstancedMesh;
-  /** Only at night. */
-  private beams: THREE.InstancedMesh | null;
+  private beams: THREE.InstancedMesh;
   private glows: number[];
   private materials: THREE.Material[] = [];
   private flareCount = 0;
@@ -161,10 +160,7 @@ export class Fleet {
   private cast: DriverDef[];
   private seats: ReadonlyMap<string, number>;
 
-  constructor(
-    drivers: readonly DriverDef[],
-    readonly night = false,
-  ) {
+  constructor(drivers: readonly DriverDef[]) {
     const cast = (this.cast = [...drivers]);
     const n = cast.length;
     this.seats = new Map(cast.map((d, i) => [d.id, i]));
@@ -195,12 +191,17 @@ export class Fleet {
     const disc = Array.from({ length: 8 }, (_, i): V3 => [Math.sin((i / 4) * Math.PI), Math.cos((i / 4) * Math.PI), 0]);
     this.flares = instanced(fan([0, 0, 0], disc, [1, 0.35, 0.3], [0, 0, 0]), light, this.models.reduce((sum, m) => sum + m.lampSpots.length, 0));
     this.auras = instanced(auraGeometry(), veil, n);
-    this.beams = night ? instanced(beamGeometry(), light, n) : null;
+    this.beams = instanced(beamGeometry(), light, n);
     // Every mesh that will be tinted is so from the start: a first tint later on would mean a new shader mid-race.
     for (const mesh of [this.pools, this.flares, this.auras]) {
       for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, this.color.setHex(0xffffff));
     }
     this.group.add(this.shells, this.lit, ...this.instances);
+  }
+
+  /** Headlights on, or off. */
+  set night(on: boolean) {
+    this.beams.visible = on;
   }
 
   /** Repaints whoever is dressed differently. False if they are not the drivers it was built for. */
@@ -220,7 +221,7 @@ export class Fleet {
 
   private get instances(): THREE.InstancedMesh[] {
     const { wheels, shadows, pools, flares, auras, beams } = this;
-    return [wheels, shadows, pools, flares, auras, ...(beams ? [beams] : [])];
+    return [wheels, shadows, pools, flares, auras, beams];
   }
 
   private use<M extends THREE.Material>(material: M): M {
@@ -261,7 +262,7 @@ export class Fleet {
     this.pools.setMatrixAt(i, part.makeScale(spread, 1, spread).premultiply(chassis));
     this.pools.setColorAt(i, color.setHex(hue).multiplyScalar(level));
 
-    this.beams?.setMatrixAt(i, chassis);
+    this.beams.setMatrixAt(i, chassis);
 
     if (pose.braking) {
       const flare = Math.max(0.42, pose.distance * FLARE_ANGLE);

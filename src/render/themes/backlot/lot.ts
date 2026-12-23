@@ -2,6 +2,7 @@ import type { TrackField } from '../../field';
 import { add, type GeoBuilder, mul, norm, rng, scaleHex, type SectorBuilder, type V3 } from '../../geometry';
 import { PAL } from '../../palette';
 import type { SignBuilder } from '../../signs';
+import type { Steps } from '../../steps';
 import { LOT } from './palette';
 import { lengthOf, type Place, placeAt, placeIn, type Plot } from './place';
 import { ball, cart, crate, cypress, flats, frame, hedge, lorry, rail, ring, shed, spot, table, topiary } from './props';
@@ -16,8 +17,8 @@ const SHEDS: readonly (readonly [body: number, trim: number])[] = [
 ];
 
 /** Everything outdoors but the landmarks, whose plots are `taken`. */
-export function buildLot(field: TrackField, sectors: SectorBuilder, signs: SignBuilder, taken: readonly Plot[]): void {
-  new Lot(field, sectors, signs, [...taken]).build();
+export function buildLot(field: TrackField, sectors: SectorBuilder, signs: SignBuilder, taken: readonly Plot[]): Steps<void> {
+  return new Lot(field, sectors, signs, [...taken]).build();
 }
 
 class Lot {
@@ -33,25 +34,21 @@ class Lot {
     this.night = field.track.def.night ?? false;
   }
 
-  build(): void {
-    this.food();
-    this.avenue();
-    this.yard();
-    this.trucks();
-    this.gate();
-    this.alleys();
-    this.farSheds();
-    this.lamps();
+  *build(): Steps<void> {
+    for (const part of [this.food, this.avenue, this.yard, this.trucks, this.gate, this.alleys, this.farSheds, this.lamps]) {
+      part.call(this);
+      yield;
+    }
   }
 
   /** Whether a round footprint is free and `gap` clear of every road, counting a stage's walls as road. If so it is taken. */
   private claim(p: V3, r: number, gap: number): boolean {
-    if (this.taken.some((o) => Math.hypot(o.x - p[0], o.z - p[2]) < o.r + r)) return false;
+    if (this.taken.some((o) => (o.x - p[0]) ** 2 + (o.z - p[2]) ** 2 < (o.r + r) ** 2)) return false;
     const { samples } = this.field.track;
     for (let i = 0; i < samples.length; i += 2) {
       const c = samples[i];
       const edge = c.width / 2 + (this.field.indoors[i] ? WINGS + 2 : 0);
-      if (Math.hypot(c.pos.x - p[0], c.pos.z - p[2]) < edge + r + gap) return false;
+      if ((c.pos.x - p[0]) ** 2 + (c.pos.z - p[2]) ** 2 < (edge + r + gap) ** 2) return false;
     }
     this.taken.push({ x: p[0], z: p[2], r });
     return true;

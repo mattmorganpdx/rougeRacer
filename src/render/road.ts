@@ -3,6 +3,7 @@ import type { Track, TrackSample, ZoneKind } from '../track/types';
 import type { TrackField } from './field';
 import { add, mixHex, mul, scaleHex, UP, type GeoBuilder, type SectorBuilder, type V3 } from './geometry';
 import { PAL } from './palette';
+import type { Steps } from './steps';
 
 export const BARRIER_HEIGHT = 0.95;
 export const VERGE = 6;
@@ -57,7 +58,7 @@ export const forwardOf = (c: TrackSample): V3 => [c.right.z, 0, -c.right.x];
 /** Where the stripe across the road at a checkpoint starts, as an index into the samples; it goes on to the next one. */
 export const gateSample = ({ samples: { length } }: Track, f: number): number => Math.round(f * length) % length;
 
-export function buildRoad(field: TrackField, sectors: SectorBuilder, look: RoadLook): void {
+export function* buildRoad(field: TrackField, sectors: SectorBuilder, look: RoadLook): Steps<void> {
   const S = field.track.samples;
   const n = S.length;
   const gates = new Set(field.track.def.checkpoints.map((f) => gateSample(field.track, f)));
@@ -73,6 +74,7 @@ export function buildRoad(field: TrackField, sectors: SectorBuilder, look: RoadL
   });
 
   for (let i = 0; i < n; i++) {
+    if (i % 100 === 0) yield;
     const a = S[i];
     const b = S[(i + 1) % n];
     const g = sectors.at(a.s);

@@ -2,6 +2,7 @@ import { add, type GeoBuilder, mul, norm, rng, scaleHex, UP, type V3 } from '../
 import { PAL } from '../../palette';
 import { forwardOf, onRoad, rightOf } from '../../road';
 import { BILLBOARD } from '../../signs';
+import type { Steps } from '../../steps';
 import { MALL } from './palette';
 import { BLOCK, GOLF, LOT, near, oneOf, pick, type Site, spot, SUNK } from './plan';
 import { doubleTri, lampPost, palm, parkedCar, trolleys } from './props';
@@ -41,7 +42,7 @@ export function buildMarquee({ field, sectors, signs }: Site): void {
 }
 
 /** A vast painted car park: bays by the hundred, cars in some, lamp posts with coloured balls, and trolleys where the corners are. */
-export function buildCarPark(site: Site): void {
+export function* buildCarPark(site: Site): Steps<void> {
   const { field, sectors } = site;
   const { west, east, south, north } = LOT;
   const TILE = 32;
@@ -58,6 +59,7 @@ export function buildCarPark(site: Site): void {
   const ROW = 19;
   const BAY = 3.1;
   for (let row = 0, n = south + 12; n < north - 8; n += ROW, row++) {
+    yield;
     for (let e = west + 8, k = 0; e < east - 8; e += BAY, k++) {
       if (inBlock(e, n, 14) || onGolf(e, n, 10)) continue;
       const p = spot(site, e, n, 0.05 - SUNK);
@@ -72,10 +74,12 @@ export function buildCarPark(site: Site): void {
       // An empty bay now and then, and an empty aisle's worth further out, where nobody parks.
       for (const s of [-1, 1]) {
         if (pick(k, row * 2 + s) > (clear < 46 ? 0.6 : 0.3)) continue;
-        parkedCar(g, spot(site, e + BAY / 2, n + s * 2.7), [0, 0, pick(k, row + 50) < 0.5 ? 1 : -1], pick(k + 9, row * 2 + s));
+        // From a seat in a car only the nearest rows make a difference.
+        parkedCar(clear < 24 ? g : near(site, p, true), spot(site, e + BAY / 2, n + s * 2.7), [0, 0, pick(k, row + 50) < 0.5 ? 1 : -1], pick(k + 9, row * 2 + s));
       }
     }
   }
+  yield;
   for (let e = west + 24, i = 0; e < east; e += 44, i++) {
     for (let n = south + 21.5, j = 0; n < north; n += 38, j++) {
       const p = spot(site, e, n);
@@ -86,6 +90,7 @@ export function buildCarPark(site: Site): void {
     }
   }
 
+  yield;
   // Palms on the islands at the ends of the rows.
   for (let e = west + 46, i = 0; e < east; e += 44, i++) {
     for (let n = south + 21.5; n < north; n += 38) {

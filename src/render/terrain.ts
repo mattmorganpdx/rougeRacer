@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type Ground, smoothstep, type TrackField } from './field';
 import type { Bake, V3 } from './geometry';
+import type { Steps } from './steps';
 
 const TERRAIN_CELL = 16;
 const TERRAIN_MARGIN = 620;
@@ -15,7 +16,7 @@ export interface TerrainLook {
 }
 
 /** Heightfield under and around the lap. */
-export function buildTerrain(field: TrackField, { tint, light: { from: sun, ambient, direct }, grid: lines }: TerrainLook): THREE.Mesh {
+export function* buildTerrain(field: TrackField, { tint, light: { from: sun, ambient, direct }, grid: lines }: TerrainLook): Steps<THREE.Mesh> {
   const S = field.track.samples;
   const xs = S.map((c) => c.pos.x);
   const zs = S.map((c) => c.pos.z);
@@ -39,6 +40,7 @@ export function buildTerrain(field: TrackField, { tint, light: { from: sun, ambi
       tints.push(tint(g, near));
       grid[k] = lines?.strength(g, near) ?? 0;
     }
+    yield;
   }
   const at = (i: number, j: number) => pos[(Math.max(0, Math.min(nz, j)) * row + Math.max(0, Math.min(nx, i))) * 3 + 1];
   for (let j = 0; j <= nz; j++) {
@@ -52,6 +54,7 @@ export function buildTerrain(field: TrackField, { tint, light: { from: sun, ambi
       col[k * 3 + 1] = Math.min(255, ((c >> 8) & 255) * (ambient[1] + direct[1] * d));
       col[k * 3 + 2] = Math.min(255, (c & 255) * (ambient[2] + direct[2] * d));
     }
+    if (j % 16 === 0) yield;
   }
   const index = new Uint32Array(nx * nz * 6);
   let o = 0;

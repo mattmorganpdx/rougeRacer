@@ -11,6 +11,7 @@
 // WxH: viewport, default 960x540
 // driver: who to be, by id, default glim
 // transmission: automatic (default) | manual
+// --quality high (default) | medium | low | auto. By itself the game would find software rendering too slow for high.
 // livery: house (default) | tour | encore, as if already earned. To see a locked one, hold ArrowDown on select instead.
 // query: dev-only URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
 import { chromium } from 'playwright-core';
@@ -25,6 +26,8 @@ const placesAt = args.indexOf('--places');
 const places = placesAt < 0 ? undefined : args.splice(placesAt, 2)[1].split(',').map(Number);
 const pagesAt = args.indexOf('--pages');
 const turned = pagesAt < 0 ? 0 : Number(args.splice(pagesAt, 2)[1]);
+const qualityAt = args.indexOf('--quality');
+const quality = qualityAt < 0 ? 'high' : args.splice(qualityAt, 2)[1];
 const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', wanted = 'racing', size = '960x540', query = '', driver = 'glim', transmission = 'automatic', livery = 'house'] = args;
 const tour = tourAsked ?? (wanted === 'bonus' ? 4 : null);
 /** What is not a phase of its own: the one it is in, and the presses of Enter to get to it. */
@@ -43,8 +46,8 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 // Picked on an earlier visit, as far as the game knows.
 await page.addInitScript((picks) => Object.assign(localStorage, picks), {
+  'rouge-racer:options': JSON.stringify({ version: 2, quality, transmission }),
   'rouge-racer:driver': driver,
-  'rouge-racer:transmission': transmission,
   'rouge-racer:venue': variant === 'standard' ? venue : `${venue}:${variant}`,
   'rouge-racer:liveries': JSON.stringify({ [driver]: { unlocked: [livery], worn: livery } }),
   // One of the Zingers takes a tour that is over and done with, by somebody else.

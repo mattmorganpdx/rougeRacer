@@ -1,5 +1,6 @@
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { slimThree } from './scripts/slim-three.ts';
 import { webApp } from './scripts/web-app.ts';
 
 /** Bytes of JavaScript, minified: all that has to arrive before the first race, whichever venue it is at, and what each venue adds. */
@@ -33,7 +34,7 @@ const budget: Plugin = {
 
 export default defineConfig({
   base: './',
-  plugins: [budget, webApp],
+  plugins: [budget, slimThree, webApp],
   // Three.js alone is over the default limit; `budget` is the one that counts.
   build: { chunkSizeWarningLimit: 1000 },
   server: { watch: { ignored: ['**/.worktrees/**'] } },

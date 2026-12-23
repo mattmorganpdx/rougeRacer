@@ -372,7 +372,7 @@ async function flashing() {
   };
   for (const [name, options] of [['as it comes', {}], ['reduced', { reducedFlashing: true }]]) {
     for (const [light, shine] of Object.entries(lights)) {
-      const page = await open({ size: [960, 540], options: { steeringAssist: 'strong', ...options } });
+      const page = await open({ size: [960, 540], options: { steeringAssist: 'strong', quality: 'high', ...options } });
       await toRace(page);
       await page.evaluate(watch);
       await page.keyboard.down('ArrowUp');

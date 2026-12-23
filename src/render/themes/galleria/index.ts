@@ -9,6 +9,7 @@ import { SignBuilder } from '../../signs';
 import { Sky } from '../../sky';
 import { StageLights } from '../../stage-lights';
 import { buildFloor, buildTerrain } from '../../terrain';
+import type { Steps } from '../../steps';
 import type { Scenery, Theme } from '../types';
 import { buildGarage } from './garage';
 import { buildBlock, buildHall, dressConcourses } from './mall';
@@ -27,7 +28,7 @@ function flattened(track: Track, y: number): TrackField {
   return new TrackField({ ...track, samples: track.samples.map((c) => ({ ...c, bank: 0, pos: { ...c.pos, y } })) });
 }
 
-function build(field: TrackField): Scenery {
+function* build(field: TrackField): Steps<Scenery> {
   const { track } = field;
   const hour = track.def.night ? AFTER_HOURS : MIDDAY;
   const street = Math.min(...track.samples.map((c) => c.pos.y));
@@ -44,17 +45,27 @@ function build(field: TrackField): Scenery {
   const sectors = new SectorBuilder(track.length, SECTORS, light);
   const signs = new SignBuilder(SIGN_ATLAS);
   const site: Site = { field, sectors, signs, hour, street };
-  buildRoad(field, sectors, roadLook(hour, street));
+  yield* buildRoad(field, sectors, roadLook(hour, street));
   buildMarquee(site);
-  buildCarPark(site);
+  yield;
+  yield* buildCarPark(site);
+  yield;
   buildGolf(site);
+  yield;
   buildBlock(site);
+  yield;
   dressConcourses(site);
+  yield;
   const jets = buildHall(site);
+  yield;
   buildYard(site);
+  yield;
   buildGarage(site);
+  yield;
   buildBoulevard(site);
+  yield;
   buildSkyline(site, sun);
+  yield;
   const crowd = new Crowd(field, sectors, {
     zone: 'marquee',
     risers: [MALL.teal, MALL.rose],
@@ -66,7 +77,8 @@ function build(field: TrackField): Scenery {
     light: hour.bake,
   });
   const lights = hour.night ? new StageLights(field, [PAL.hotPink, PAL.cyan, PAL.yellow, PAL.mint]) : null;
-  const lawns = buildTerrain(flattened(track, street), {
+  yield;
+  const lawns = yield* buildTerrain(flattened(track, street), {
     tint: (_, near) => mixHex(MALL.lawnFar, MALL.lawn, near),
     light: { from, ...hour.terrain },
     grid: { color: hour.night ? PAL.hotPink : PAL.white, strength: (g, near) => 0.5 * (1 - near) * smoothstep(60, 120, g.distance) },
@@ -76,7 +88,7 @@ function build(field: TrackField): Scenery {
     sky.group,
     buildFloor(field.seaLevel, middle, hour.night ? 0x123a4c : 0xb4ecc4),
     lawns,
-    sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })),
+    yield* sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })),
     signs.build(),
     crowd.group,
     jets,

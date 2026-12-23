@@ -5,6 +5,7 @@ import { add, cross, type GeoBuilder, mul, norm, rng, scaleHex, type SectorBuild
 import { PAL } from '../../palette';
 import { forwardOf, onRoad, rightOf, VERGE } from '../../road';
 import type { SignBuilder } from '../../signs';
+import type { Steps } from '../../steps';
 import { SEASIDE } from './palette';
 import { CITY_SIGNS } from './signs';
 
@@ -250,7 +251,7 @@ function fits(field: TrackField, centre: V3, forward: V3, w: number, d: number, 
 }
 
 /** Roadside dressing for every zone. Everything goes into the merged sector geometry. */
-export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: SignBuilder): void {
+export function* buildScenery(field: TrackField, sectors: SectorBuilder, signs: SignBuilder): Steps<void> {
   const track = field.track;
   const S = track.samples;
   const rand = rng(1986);
@@ -275,6 +276,7 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
     return track.def.reversed ? 1 - along : along;
   };
 
+  let trees = 0;
   let mastUp = false;
   const relay = field.landmark('relay', 0.45);
   if (relay !== null) {
@@ -293,7 +295,8 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
       dish(sectors.at(d.s), p, norm([out.x + (rand() - 0.5) * 0.7, 0.55 + rand() * 0.3, out.z]), radius, radius * 1.1);
     }
   }
-  S.forEach((c, i) => {
+  for (const [i, c] of S.entries()) {
+    if (i % 40 === 0) yield;
     const zone = field.zones[i];
     const g = sectors.at(c.s);
     for (const side of [-1, 1] as const) {
@@ -306,7 +309,7 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
         }
         if (seaSide && every(8, i)) {
           const p = roadside(c, side, 13 + rand() * 20);
-          if (field.clearance(p[0], p[2]) > 10 && claim(p, 2.5)) parasol(g, p, rand);
+          if (field.clearance(p[0], p[2]) > 10 && claim(p, 2.5)) parasol(sectors.extra(c.s), p, rand);
         }
         if (!seaSide && every(5, i)) {
           const p = roadside(c, side, 10.5);
@@ -343,8 +346,9 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
             const p = roadside(c, side, out, -0.3);
             const pink = rand() < summit;
             if (field.clearance(p[0], p[2]) <= 7 || !claim(p, pink ? 3 : 1.8)) continue;
-            if (pink) blossom(g, p, 7 + rand() * 4, [PAL.pink, 0xff9ad0, PAL.violet][Math.floor(rand() * 3)]);
-            else pine(g, p, 6 + rand() * 7, 0.8 + rand() * 0.4);
+            const wood = trees++ % 2 ? sectors.extra(c.s) : g;
+            if (pink) blossom(wood, p, 7 + rand() * 4, [PAL.pink, 0xff9ad0, PAL.violet][Math.floor(rand() * 3)]);
+            else pine(wood, p, 6 + rand() * 7, 0.8 + rand() * 0.4);
           }
         }
         if (side > 0 && along > 0.78 && every(52, i)) stringLights(g, c, i);
@@ -368,7 +372,7 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
         lamp(g, c, side, zone === 'city' ? (side > 0 ? PAL.cyan : PAL.hotPink) : PAL.yellow);
       }
     }
-  });
+  }
 
   if (field.seaDir) boats(field, sectors.at(0), rand);
 }

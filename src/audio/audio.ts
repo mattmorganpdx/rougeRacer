@@ -292,7 +292,11 @@ export class GameAudio {
     if (gesture) this.gestureAt = performance.now();
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext());
-      ctx.addEventListener('statechange', () => (this.hasRun ||= ctx.state === 'running'));
+      ctx.addEventListener('statechange', () => {
+        this.hasRun ||= ctx.state === 'running';
+        // Taken away by a call or another app, not by us. It may be refused; the next key or tap asks again.
+        if (this.hasRun && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) void ctx.resume().catch(() => {});
+      });
       this.rig = new AudioRig(ctx, songFor(this.track.def));
       this.applyVolumes();
       if (this.phase !== 'countdown') this.rig.startMusic(0.1);

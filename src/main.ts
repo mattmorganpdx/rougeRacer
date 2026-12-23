@@ -1,3 +1,4 @@
+import { studyTrack } from './ai/driver';
 import { GameAudio } from './audio/audio';
 import { loadStages } from './bonus';
 import type { CarInput } from './car/types';
@@ -8,24 +9,18 @@ import { Input } from './core/input';
 import { insist } from './core/insist';
 import { startLoop } from './core/loop';
 import { Options, type OptionValues } from './core/options';
+import { openStore } from './core/store';
 import { McDirector } from './mc/director';
 import { roomy } from './race/ghost/room';
 import { tidy } from './race/ghost/tidy';
-import type { KeyValueStore } from './race/records';
 import { ROSTER } from './race/roster';
 import { Renderer } from './render/renderer';
 import { loadTheme, THEME_IDS, themeNow } from './render/themes';
+import { venues, venueTrack } from './track/tracks';
+import { variantsOf } from './track/variants';
 import { isForFocus } from './ui/dom';
+import { Notice } from './ui/notice';
 import { GameUi } from './ui/ui';
-
-/** Merely touching `localStorage` throws when the browser blocks site data. */
-function browserStore(): KeyValueStore | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui') as HTMLElement;
@@ -38,7 +33,8 @@ function wishes(): Partial<OptionValues> {
 }
 
 const bus = new EventBus();
-const store = roomy(browserStore());
+const { store: kept, lasts } = openStore(() => window.localStorage);
+const store = roomy(kept);
 const options = new Options(store, wishes(), bus);
 const input = new Input({
   bindings: options.bindings,
@@ -51,11 +47,26 @@ const { track, venue, variant } = game;
 
 /** Once there is a venue to show. */
 function begin(): void {
+  const notice = new Notice(uiRoot);
   // These follow `venueSelected` from here on.
-  const renderer = new Renderer(canvas, track, bus, options);
+  let renderer: Renderer;
+  try {
+    renderer = new Renderer(canvas, track, bus, options);
+  } catch (e) {
+    console.error(e);
+    return notice.show('This browser cannot draw the game: it needs WebGL 2. It may be switched off, or another browser may have it.');
+  }
   const audio = new GameAudio(bus, track, options);
   const ui = new GameUi(bus, uiRoot, game, audio, options, input);
   const mc = new McDirector(bus, uiRoot, { venue: venue.id, variant, laps: track.def.laps, total: game.racers.length }, () => ui.full);
+
+  if (!lasts) notice.show('This browser keeps the game from saving anything. Records and tours last until you close the page.', 12);
+  // `Renderer` takes care of the picture itself.
+  canvas.addEventListener('webglcontextlost', () => {
+    game.pause();
+    notice.show('The graphics card has dropped the picture. If it does not come back in a moment, reload the page.');
+  });
+  canvas.addEventListener('webglcontextrestored', () => notice.hide());
 
   // For scripts/video.mjs.
   if (import.meta.env.DEV) Object.assign(globalThis, { __game: game, __audio: audio });
@@ -133,6 +144,19 @@ function begin(): void {
   });
   mc.onCaption((caption) => audio.speak(caption));
   void insist('voices', () => import('./audio/voices')).then(({ Voices }) => audio.attachVoices(Voices));
+  studyTracks();
+}
+
+/** Every road and the best way round it, one at a time while the browser has nothing better to do: otherwise the first visit to each would have to wait for it. */
+function studyTracks(): void {
+  // Safari does not have it.
+  const idle = window.requestIdleCallback ?? ((then: () => void) => setTimeout(then, 100));
+  const left = venues.flatMap((v) => variantsOf(v).map((variant) => () => studyTrack(venueTrack(v.id, variant))));
+  const next = () => {
+    left.shift()?.();
+    if (left.length > 0) idle(next);
+  };
+  idle(next);
 }
 
 // Not a top-level await: the themes share code with this file, and may be waiting for it.

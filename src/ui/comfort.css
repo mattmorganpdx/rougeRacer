@@ -131,3 +131,7 @@
 }
 /* What is behind it is out of reach, for Tab as well. */
 .rr-title:has(.rr-history:not([hidden])) > :not(.rr-history) { visibility: hidden; }
+
+/* From outside the game: nothing can be saved, or the picture is gone. */
+.rr-notice { position: absolute; z-index: 9; top: calc(0.6em + env(safe-area-inset-top)); left: 50%; box-sizing: border-box; width: max-content; max-width: 92%; padding: 0.5em 1em; transform: translateX(-50%); font: 700 max(14px, 1em) / 1.3 system-ui, sans-serif; text-align: center; color: #fff; background: #1a0833; border: 0.12em solid #ffe14d; pointer-events: auto; cursor: pointer; }
+.rr-notice:empty { display: none; }

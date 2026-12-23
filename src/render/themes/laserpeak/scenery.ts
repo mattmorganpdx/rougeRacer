@@ -4,6 +4,7 @@ import { add, cross, dot, type GeoBuilder, mixHex, mul, rng, scaleHex, type Sect
 import { PAL } from '../../palette';
 import { forwardOf, onRoad, rightOf, VERGE } from '../../road';
 import type { SignBuilder } from '../../signs';
+import type { Steps } from '../../steps';
 import { ALPINE } from './palette';
 import { local } from './place';
 import { CHALET_SIGNS } from './signs';
@@ -178,7 +179,7 @@ function buildMassif(field: TrackField, sectors: SectorBuilder): void {
 }
 
 /** Roadside dressing for every zone. Everything goes into the merged sector geometry. */
-export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: SignBuilder, keepOff: readonly { at: V3; r: number }[]): void {
+export function* buildScenery(field: TrackField, sectors: SectorBuilder, signs: SignBuilder, keepOff: readonly { at: V3; r: number }[]): Steps<void> {
   const { track } = field;
   const S = track.samples;
   const rand = rng(1987);
@@ -189,18 +190,21 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
   };
   const occupied = keepOff.map(({ at, r }) => ({ x: at[0], z: at[2], r }));
   const free = (p: V3, r: number, gap: number): boolean => {
-    if (occupied.some((o) => Math.hypot(o.x - p[0], o.z - p[2]) < o.r + r) || field.clearance(p[0], p[2]) < gap) return false;
+    if (occupied.some((o) => (o.x - p[0]) ** 2 + (o.z - p[2]) ** 2 < (o.r + r) ** 2) || field.clearance(p[0], p[2]) < gap) return false;
     occupied.push({ x: p[0], z: p[2], r });
     return true;
   };
 
   buildMassif(field, sectors);
+  yield;
 
+  let firs = 0;
   // The big things first, so that the trees fill in round them.
   let shop = 0;
-  S.forEach((c, i) => {
+  for (const [i, c] of S.entries()) {
+    if (i % 40 === 0) yield;
     const zone = field.zones[i];
-    if ((zone !== 'village' && zone !== 'stage') || !every(4, i)) return;
+    if ((zone !== 'village' && zone !== 'stage') || !every(4, i)) continue;
     for (const side of [-1, 1] as const) {
       const inward = mul(rightOf(c), -side);
       const [w, d] = [11 + rand() * 4, 10 + rand() * 4];
@@ -209,18 +213,20 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
       const sign = zone === 'village' || rand() < 0.4 ? CHALET_SIGNS[shop++ % CHALET_SIGNS.length] : undefined;
       chalet(sectors.at(c.s), signs, [p[0], c.pos.y - 0.4, p[2]], inward, [w, 6.6 + Math.floor(rand() * 2) * 3.1, d], { sign, tone: FAIRY[shop % 4] }, rand);
     }
-  });
+  }
   // More of the village up the slope behind.
-  S.forEach((c, i) => {
+  for (const [i, c] of S.entries()) {
+    if (i % 40 === 0) yield;
     const zone = field.zones[i];
-    if ((zone !== 'village' && zone !== 'stage') || !every(22, i)) return;
+    if ((zone !== 'village' && zone !== 'stage') || !every(22, i)) continue;
     for (const side of [-1, 1] as const) {
       const p = roadside(c, side, 38 + rand() * 50);
       if (free(p, 8, 22)) chalet(sectors.at(c.s), signs, p, mul(rightOf(c), -side), [10 + rand() * 4, 6.6 + rand() * 3, 11], { tone: FAIRY[i % 4] }, rand);
     }
-  });
+  }
 
-  S.forEach((c, i) => {
+  for (const [i, c] of S.entries()) {
+    if (i % 40 === 0) yield;
     const zone = field.zones[i];
     const g = sectors.at(c.s);
     const trees = (metres: number, outs: number[], height: number, spread: number) => {
@@ -228,7 +234,8 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
       for (const side of [-1, 1] as const) {
         for (const out of outs) {
           const p = roadside(c, side, out * (0.8 + rand() * 0.45), -0.3);
-          if (free(p, 1.9, 7.5)) fir(g, p, height + rand() * spread, 0.85 + rand() * 0.35, rand);
+          // Every other one along the road, and two in three of those behind.
+          if (free(p, 1.9, 7.5)) fir(firs++ % (out < 20 ? 2 : 3) ? sectors.extra(c.s) : g, p, height + rand() * spread, 0.85 + rand() * 0.35, rand);
         }
       }
     };
@@ -276,7 +283,7 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
         // Up on the spur, and round its foot.
         trees(12, [46, 62], 7, 6);
     }
-  });
+  }
 }
 
 /** Huts, lanterns and splinters of ice out on the lake. */
