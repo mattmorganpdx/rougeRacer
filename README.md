@@ -20,7 +20,9 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 
 ![The tour poster](docs/screens/venue.png)
 
-![Soft Focus: through a gate in time, over a chequered ocean](docs/screens/video.png)
+| | |
+|---|---|
+| ![Soft Focus](docs/screens/video.png) **Soft Focus**: three lanes through a pink evening full of keytars | ![Rewind Me](docs/screens/video-rewind.png) **Rewind Me**: five lanes, after midnight, with tape everywhere |
 
 ## Play
 

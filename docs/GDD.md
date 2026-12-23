@@ -412,7 +412,7 @@ Next venue to the venue screen with the next of them picked.
 
 - **Stack**: TypeScript, Vite, Three.js, Vitest. No backend. Static deploy.
 - **Loop**: fixed 60 Hz simulation step, interpolation-free render each frame.
-- **Simulation is pure and renderer-free.** `track/`, `car/`, `race/` and `ai/`
+- **Simulation is pure and renderer-free.** `track/`, `car/`, `race/`, `ai/` and `bonus/`
   must not import Three.js or touch the DOM, so they are unit-testable in
   Node. `render/`, `ui/` and `audio/` only *read* sim state and subscribe to
   game events.

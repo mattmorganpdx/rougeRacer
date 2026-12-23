@@ -1,6 +1,6 @@
 import type { BonusStage } from '../bonus';
 import type { CarInput } from '../car/types';
-import { rng } from '../render/geometry';
+import { seeded } from '../mc/seeded';
 
 export interface BonusBotProfile {
   /** Seconds after the last gate until it goes for the next. */
@@ -38,7 +38,7 @@ export class BonusBot {
     private profile: BonusBotProfile,
     seed = 1,
   ) {
-    this.random = rng(seed);
+    this.random = seeded(seed);
   }
 
   update(stage: BonusStage): -1 | 0 | 1 {
