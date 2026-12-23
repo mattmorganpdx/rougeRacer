@@ -98,6 +98,17 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     contact: [
       synthia('Contact with {rival}, {speed}. Still speaking, I think.'),
     ],
+    trickWarn: [
+      both('LOOK OUT! {rival}! Look out, look OUT!', 'You may let go of the desk, Rex.'),
+    ],
+    trickHit: [
+      both('CHEAT! CHEAT! {rival} is a CHEAT!', 'It is on the business card.'),
+      both("That's IT! Hold my jacket! No, don't, it's satin!", '{rival} is doing two hundred. Sit down, Rex.'),
+    ],
+    trickDodged: [
+      both('HA! HA HA! In your FACE, {rival}!', 'Beautifully avoided. The driving, not the tone.'),
+      rex("Glam BEATS gadgets! Put that on a T-SHIRT!"),
+    ],
     'contact.misfires': [
       both('{rival}! Keep your paint to YOURSELF!', 'It has been shared, at {speed}. A poor match.'),
     ],
@@ -173,6 +184,20 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
       both('Through the gate. More time. Hooray. Ahem.', 'That hooray was four seconds late.'),
       both('Synthia, could the gate be... smaller?', 'It could. It will not be.'),
       rex('Checkpoint! Fine! Take the seconds! TAKE them!'),
+    ],
+    trickWarn: [
+      both('{rival} is up to something! Should I SAY? I said!', 'That was very sporting. It hurt, I could tell.'),
+    ],
+    trickHit: [
+      both('A Misfire got TRICKED! HA! By {rival}! HA!', 'You are standing on the desk, Rex.'),
+      both("Oh dear! What a shame! Somebody play it AGAIN!", 'From three angles. I know what you like.'),
+    ],
+    trickDodged: [
+      both('Missed? It MISSED? Oh. Oh, well DONE. I suppose.', 'It takes one to know one.'),
+    ],
+    trickOwn: [
+      rex("BOO! I'm allowed to boo! It's in my CONTRACT!"),
+      both('Did the stewards see that? They SAW that!', 'They saw an envelope. They are counting it.'),
     ],
     lowTime: [
       both("Time's nearly up! What a... what a PITY!", 'You are counting along, Rex.'),

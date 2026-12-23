@@ -90,6 +90,8 @@ export interface CarInput {
   showtime: boolean;
   /** 1 to change up, -1 to change down, for the one step it is pressed on. Ignored by an automatic. */
   shift?: -1 | 0 | 1;
+  /** The player's dirty trick, on the step it is pressed on. The car takes no notice of it. */
+  trick?: boolean;
 }
 
 export interface CarState {

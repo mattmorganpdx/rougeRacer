@@ -225,9 +225,11 @@ who set them, with an (M) if it was in a manual.
 | Retry (results, pause), give up (tour hub, twice) | R | Y |
 | Next venue (results), difficulty (driver select, for a tour) | N | X |
 | Automatic / manual (driver select), dirty tricks (venue screen) | T | Y |
+| Dirty trick, or the answer to one (in a race that has them) | F | Y |
+| Reduced flashing (pause) | T | — |
 | Sound on/off | M | — |
 | Lane, drift (Music Video) | ← → / A D | Left stick / D-pad |
-| Timing, reduced flashing, skip (paused Music Video) | ← →, T, N | Left stick / D-pad, Y, X |
+| Timing, skip (paused Music Video) | ← →, N | Left stick / D-pad, X |
 
 Touch controls are post-MLP.
 
@@ -259,14 +261,32 @@ The Misfires cheat. On every stop of the tour, a little more of it in each leg, 
 
 - **Always announced.** At least 1.2 seconds pass between the first sign of a trick, which can be seen, heard and is called by the MCs, and
   the moment it can touch anybody.
-- **Always avoidable**, and never more than a second or two lost. Rivals steer round them as well, or do not. Whoever did it is immune.
+- **Always avoidable.** What moves about never comes near the edge of the road, and has to be on somebody for most of a second before it takes hold.
+  Getting out of the way of one that was meant for them is worth 15% of a Glam Meter to anybody.
+- **About a second**, for a good driver who is caught, and a second and a half for one who ends up in a wall on top of it. Never the race.
+  `pnpm playtest tricks` measures it. Whoever did it is immune.
+- **Rivals steer round them too**, if they see them in time: nearly always, for a steady driver, and about every other time for an erratic one (`AiProfile.erratic`).
 - They are aimed at whoever is in the right place, the player or not. A race has at most three of them in the first leg, five in the second and
   eight in the third.
 - The same race with the same seed has the same tricks.
+- The gadgets are the work of **Gearweasel**. Every Misfire has one of their own, and uses it when somebody is in the right place for it.
 
 | Trick | Who | What |
 |---|---|---|
-| **Cone spill** | Any Misfire | A stack of traffic cones rattles loose on the boot, and falls off in front of the car behind. Costs 15% of the speed of anybody who drives through it |
+| **Cone spill** | Any Misfire | A stack of traffic cones rattles loose on the boot, and falls off in front of the car behind. Costs half the speed of anybody who drives through it |
+| **Spotlight** | Razz | A searchlight comes in from the side and finds the car ahead of her. In it the screen blooms, the steering is vague and the car slows. It follows, but slowly: drive out of it |
+| **Slick** | Squall | A pink puddle where she has just been, with a card on it that says sorry. Starts a slide nobody asked for, and takes nearly half the speed. Somebody who is sliding already goes straight through |
+| **Loophole** | Moxie, from the second leg | A length of barrier sinks into the ground, and there is a lane that is shorter than the road. It shuts three seconds later: follow her, or be left behind |
+| **Feedback** | Cortina, from the second leg | A jammer in the back of her car. In the beam behind her the car hiccups and the Glam drains, and SYNTHIA's map, places and gaps turn to noise until it stops. Pull out from behind her |
+| **Steward's inquiry** | Derek Payola, in the last race of a tour, once | The player is in the lead and not a Misfire: the next checkpoint is worth five seconds less. Holding a slide for a second before then, or Showtime, has the steward clapping instead of writing |
+
+**The player has a gadget too**, in any race with tricks. A Misfire has their own on a button, with the same warning as anybody else's. A Lumigram has
+**SYNTHIA's Encore**: two holograms of their car, which whatever is aimed at them goes for instead. It earns no Glam, so
+dodging is still the better answer. The button lights when there is somebody to use it on, or something to get out of, and takes 22 seconds to charge for a trick and 50 for
+an Encore. Rival Lumigrams think of theirs now and then.
+
+**Reduced flashing** is a switch on the pause screen, and starts as the browser has it. The searchlight is then a slow, soft glow, the noise on the
+HUD stands still and the warning sign does not blink.
 
 ### 3.7 Unlocks
 
@@ -395,13 +415,13 @@ Next venue to the venue screen with the next of them picked.
   The last pick is remembered. Confirming cuts to
   a title card for the driver, which is swept away as the countdown starts: the 3 waits for it.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
-  countdown clock, speed, gear and shift light (manual only), lap n/N,
+  countdown clock, speed, gear and shift light (manual only), the player's gadget and a line about any trick aimed at them (with tricks only), lap n/N,
   current/best lap time, map, Glam Meter, MC caption cards. The lettering's
   shadows take the driver's colour, and their portrait is next to their place.
   Small windows show only the cars ahead and behind.
 - **Music Video**: the song and how far it has got, the combo and how far off Showtime is, the band as it builds up, the verdict on each gate, and the
   metronome. At the end the grade, with the counts behind it and what it was worth.
-- **Pause**: the running order with gaps to the leader. In a Music Video, its timing and flashing instead.
+- **Pause**: the running order with gaps to the leader. Reduced flashing. In a Music Video, its timing as well, instead of the order.
 - **Results**: on tour, what the stop was worth and where that puts the player, and an encore if there is one to be had. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds

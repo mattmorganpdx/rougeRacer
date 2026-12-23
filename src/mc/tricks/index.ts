@@ -2,14 +2,26 @@ import type { TrickId } from '../../race/tricks';
 import { both, rex, synthia } from '../beats';
 import type { McBeat, TrickCategory } from '../types';
 import { coneSpill } from './cone-spill';
+import { feedback } from './feedback';
+import { inquiry } from './inquiry';
+import { loophole } from './loophole';
+import { slick } from './slick';
+import { spotlight } from './spotlight';
+import { synthiaEncore } from './synthia-encore';
 import type { TrickBank } from './types';
 
 const BANKS: Readonly<Record<TrickId, TrickBank>> = {
   'cone-spill': coneSpill,
+  spotlight,
+  loophole,
+  slick,
+  feedback,
+  inquiry,
+  'synthia-encore': synthiaEncore,
 };
 
 /** True of any trick. Only used for one without lines of its own. */
-const ANY: TrickBank = {
+const ANY: Record<TrickCategory, McBeat[]> = {
   trickWarn: [
     rex('{rival} is up to something! I KNOW that look!'),
     both('Watch {rival}! WATCH {rival}!', 'I am. So should you.'),
@@ -24,6 +36,11 @@ const ANY: TrickBank = {
     both("Missed! {rival} MISSED! Ha HA!", 'A great deal of planning went into that miss.'),
     synthia('Avoided. {rival} is asking for a refund.'),
     rex('Not today, {rival}! NOT TODAY!'),
+  ],
+  trickOwn: [
+    both('That was on PURPOSE! I SAW that!', 'Everybody saw it. It was announced.'),
+    synthia('A gadget has been used. The manual was not.'),
+    rex("I'm telling! I don't know WHO, but I'm TELLING!"),
   ],
 };
 

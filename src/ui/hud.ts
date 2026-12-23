@@ -1,13 +1,16 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
+import type { Options } from '../core/options';
 import { LOW_TIME } from '../race/race';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
 import { clockParts, formatTime, ordinalSuffix, speedKmh } from './format';
 import { GearReadout } from './gear';
+import { garble, Jam } from './jam';
 import { MiniMap } from './minimap';
 import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
 import { Tower } from './tower';
+import { GadgetReadout, TrickAlert } from './tricks';
 import { type GlamMode, glamMode } from './view';
 
 const GLAM_LABEL: Record<GlamMode, string> = { charging: 'GLAM', ready: 'SHOWTIME', showtime: 'SHOWTIME!' };
@@ -17,6 +20,7 @@ const GLAM_LABEL: Record<GlamMode, string> = { charging: 'GLAM', ready: 'SHOWTIM
  * Glam Meter bottom-centre: the bottom corners belong to the MC cards.
  */
 export class Hud {
+  private root: HTMLElement;
   private lapPlate: HTMLElement;
   private lap: Readout;
   private lapTime: Readout;
@@ -46,6 +50,9 @@ export class Hud {
   private speedPlate: HTMLElement;
   private speed: Readout;
   private gear: GearReadout;
+  private gadget: GadgetReadout;
+  private jam: Jam;
+  private jammed: number | null = null;
 
   private glam: HTMLElement;
   private glamLabel: Readout;
@@ -61,8 +68,9 @@ export class Hud {
     root: HTMLElement,
     game: GameView,
     private timing: RaceTiming,
+    private options: Pick<Options, 'reducedFlashing'>,
   ) {
-    const hud = el('rr-hud', root);
+    const hud = (this.root = el('rr-hud', root));
     const left = el('rr-side rr-side-left', hud);
     const right = el('rr-side rr-side-right', hud);
 
@@ -79,6 +87,8 @@ export class Hud {
     this.speed = new Readout('rr-speed-value', this.speedPlate);
     el('rr-label', this.speedPlate, 'KM/H');
     this.gear = new GearReadout(right);
+    this.gadget = new GadgetReadout(right);
+    this.jam = new Jam(bus, game);
 
     this.lapPlate = el('rr-plate rr-lap', right);
     const lapRow = el('rr-row', this.lapPlate);
@@ -103,6 +113,8 @@ export class Hud {
     this.bannerTitle = new Readout('rr-banner-title', this.banner);
     this.bannerTime = new Readout('rr-banner-time', this.banner);
     this.bannerNote = new Readout('rr-banner-note', this.banner);
+
+    new TrickAlert(bus, hud, game);
 
     this.glam = el('rr-glam', hud);
     const head = el('rr-glam-head', this.glam);
@@ -136,8 +148,11 @@ export class Hud {
       this.badge.innerHTML = portrait(game.driver.id, true);
       this.setPlace(game.player.position);
     }
-    this.tower.update(game, this.place, this.timing);
-    this.map.update(game.racers);
+    this.scramble(this.jam.tick(game, this.options.reducedFlashing));
+    if (this.jammed === null) {
+      this.tower.update(game, this.place, this.timing);
+      this.map.update(game.racers);
+    }
 
     const { whole, tenth } = clockParts(race.clock);
     this.clockWhole.set(whole);
@@ -146,8 +161,25 @@ export class Hud {
 
     this.speed.set(String(speedKmh(car)));
     this.gear.update(game);
+    this.gadget.update(game);
     this.updateGlam(glamMode(car), car.glam);
     this.updateCount(game.countdown);
+  }
+
+  /** What SYNTHIA knows about the others, as it looks with a jammer on it: at `tick` null, as it should. */
+  private scramble(tick: number | null): void {
+    if (tick === this.jammed) return;
+    this.jammed = tick;
+    this.root.classList.toggle('rr-jammed', tick !== null);
+    if (tick === null) {
+      this.setPlace(this.place);
+      this.tower.unscramble();
+      return;
+    }
+    this.placeNumber.set(garble('0', tick));
+    this.placeSuffix.set(garble('00', tick + 3));
+    this.tower.scramble(tick);
+    this.map.scramble(tick);
   }
 
   private updateGlam(mode: GlamMode, level: number): void {
@@ -173,6 +205,7 @@ export class Hud {
 
   private setPlace(position: number): void {
     this.place = position;
+    if (this.jammed !== null) return;
     this.placeNumber.set(String(position));
     this.placeSuffix.set(ordinalSuffix(position).toUpperCase());
     this.placeRoot.classList.toggle('rr-leading', position === 1);

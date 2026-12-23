@@ -3,6 +3,7 @@ import type { GameView } from '../core/game';
 import { el, Readout, replay } from './dom';
 import { cssColor, towerRows } from './field';
 import { formatGapShort, ordinal } from './format';
+import { garble } from './jam';
 import type { RaceTiming } from './timing';
 
 /** Gap and order refreshes per second. */
@@ -12,6 +13,9 @@ interface Row {
   root: HTMLElement;
   chip: HTMLElement;
   position: Readout;
+  /** Of the driver, and what is on show. */
+  label: string;
+  name: Readout;
   gap: Readout;
 }
 
@@ -54,9 +58,23 @@ export class Tower {
       root.dataset.band = driver.band;
       const position = new Readout('rr-tower-pos', root);
       const chip = el('rr-chip', root);
-      el('rr-tower-name', root, driver.name.toUpperCase());
-      this.rows.set(id, { root, chip, position, gap: new Readout('rr-tower-gap', root) });
+      const label = driver.name.toUpperCase();
+      this.rows.set(id, { root, chip, position, label, name: new Readout('rr-tower-name', root, label), gap: new Readout('rr-tower-gap', root) });
     }
+  }
+
+  /** Nothing in it is true until `unscramble`. */
+  scramble(tick: number): void {
+    [...this.rows.values()].forEach(({ position, name, gap }, i) => {
+      position.set(garble('0', tick + i));
+      name.set(garble('00000', tick * 3 + i));
+      gap.set(garble('0.0s', tick * 5 + i));
+    });
+  }
+
+  unscramble(): void {
+    this.tick = -1;
+    for (const { name, label } of this.rows.values()) name.set(label);
   }
 
   /**

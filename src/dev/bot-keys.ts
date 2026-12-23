@@ -2,7 +2,7 @@ import { type Action, DEFAULT_BINDINGS } from '../core/bindings';
 import { Input } from '../core/input';
 import type { BotKeys } from './bot';
 
-export const KEYS = ['left', 'right', 'throttle', 'brake', 'showtime', 'shiftUp', 'shiftDown'] as const satisfies readonly (keyof BotKeys & Action)[];
+export const KEYS = ['left', 'right', 'throttle', 'brake', 'showtime', 'shiftUp', 'shiftDown', 'trick'] as const satisfies readonly (keyof BotKeys & Action)[];
 export const packKeys = (keys: Readonly<BotKeys>): number => KEYS.reduce((bits, k, i) => bits | (keys[k] ? 1 << i : 0), 0);
 
 /** A keyboard for a bot, wired to the real `Input`. */

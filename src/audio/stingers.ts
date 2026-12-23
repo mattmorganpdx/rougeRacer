@@ -67,8 +67,20 @@ const IN_D_MINOR = {
   glamFull: { notes: run('bell', [86, 88, 93, 96, 100, 98], 0.045, 0.3, 0.55) },
   showtime: { notes: run('bell', [62, 69, 74, 81, 86, 93], 0.035, 0.5, 0.7) },
   lowTime: { notes: run('beep', [88, 88], 0.12, 0.08, 1), duck: 0.35 },
-  /** Somebody is up to something, and the player is who it is for. */
-  trickWarn: { notes: [...run('brass', [57, 63], 0.13, 0.11, 0.6), ...run('beep', [81, 87, 81, 87], 0.09, 0.06, 0.6, 0.26)], duck: 0.7 },
+  /** Somebody is up to something, and the player is who it is for or who is doing it. One for each trick: see `trick-cues.ts`. */
+  trickCones: { notes: [...run('brass', [57, 63], 0.13, 0.11, 0.6), ...run('beep', [81, 87, 81, 87], 0.09, 0.06, 0.6, 0.26)], duck: 0.7 },
+  /** Ta-da, and up goes the lamp. */
+  trickSpotlight: { notes: [...stab('brass', [62, 69, 74], 0, 0.12, 0.55), ...stab('brass', [65, 70, 77], 0.16, 0.4, 0.55), ...run('bell', [82, 86, 89, 94], 0.05, 0.3, 0.6, 0.3)], duck: 0.8 },
+  /** A door that slides, and clunks. */
+  trickLoophole: { notes: [...run('beep', [57, 59, 61, 63, 65, 67, 69], 0.05, 0.05, 0.6), ...stab('brass', [50, 57], 0.4, 0.16, 0.6), ...run('bell', [81, 81], 0.12, 0.12, 0.6, 0.45)], duck: 0.7 },
+  /** Something slides downhill, and says sorry. */
+  trickSlick: { notes: [...run('bell', [89, 86, 83, 80, 77, 74], 0.055, 0.12, 0.65), ...run('brass', [65, 62], 0.2, 0.16, 0.5, 0.42)], duck: 0.8 },
+  /** One long note next to another that it does not get on with. */
+  trickFeedback: { notes: [...stab('beep', [82, 83], 0, 0.6, 0.45), ...run('beep', [88, 89, 88, 89, 88], 0.09, 0.08, 0.5, 0.2)], duck: 0.8 },
+  /** Bad news from an office. */
+  trickInquiry: { notes: [...stab('brass', [50, 57, 62], 0, 0.18, 0.55), ...stab('brass', [50, 57, 62], 0.3, 0.18, 0.55), ...stab('brass', [48, 56, 63], 0.6, 0.7, 0.6)], duck: 1.2 },
+  trickEncore: { notes: run('bell', [74, 81, 86, 93, 81, 88, 93, 100], 0.045, 0.4, 0.6), duck: 0.5 },
+  trickDodged: { notes: run('bell', [86, 93, 98], 0.06, 0.25, 0.55) },
   win: { notes: win, duck: 2.4 },
   podium: { notes: podium, duck: 1.6 },
   finish: { notes: finish, duck: 1.3 },

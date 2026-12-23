@@ -574,6 +574,45 @@
 .rr-gear[data-light='up'] { border-color: var(--yellow); }
 .rr-gear[data-light='up'] .rr-gear-value { color: var(--yellow); }
 
+/* The player's trick: a plate that fills up. */
+.rr-gadget { display: flex; align-items: center; gap: 0.5em; width: 10.5em; padding: 0.25em 0.6em 0.3em; border-color: #8f86c4; overflow: hidden; }
+.rr-gadget-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #7a2cd680, #ff2e93a0); }
+.rr-gadget-key, .rr-gadget-name { position: relative; }
+.rr-gadget-key { opacity: 0.55; }
+.rr-gadget-name { font-size: 0.95em; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-gadget[data-state='charging'] .rr-gadget-name { color: #c9c0ec; }
+.rr-gadget[data-state='ready'] { border-color: var(--yellow); }
+.rr-gadget[data-state='ready'] .rr-gadget-name { color: var(--yellow); }
+.rr-gadget[data-state='ready'] .rr-gadget-key { opacity: 1; animation: rr-press 0.4s steps(1) infinite; }
+
+/* What somebody is doing to the player. Below the banner, which has something to say at the same time now and then. */
+.rr-alert {
+  position: absolute;
+  top: 7.4em;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.25em;
+  white-space: nowrap;
+  opacity: 0;
+}
+.rr-alert > :empty { display: none; }
+.rr-alert-title { padding: 0.05em 0.45em; color: var(--ink); background: var(--yellow); border: 0.12em solid var(--ink); box-shadow: 0.15em 0.15em 0 var(--ink); transform: skewX(-9deg); }
+.rr-alert-note { font-size: 0.9em; -webkit-text-stroke: 0.25em var(--ink); paint-order: stroke fill; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-alert[data-kind='hit'] .rr-alert-title { color: #fff; background: #e3122f; }
+.rr-alert[data-kind='dodged'] .rr-alert-title { background: var(--cyan); }
+.rr-alert[data-kind='dodged'] .rr-alert-note { color: var(--yellow); }
+
+/* A jammer on SYNTHIA's instruments: what she knows about the others is noise. The clock and the speed come from the car. */
+.rr-jammed .rr-tower, .rr-jammed .rr-map, .rr-jammed .rr-place { animation: rr-jam 0.4s steps(1) infinite; }
+.rr-jammed .rr-tower-row { background: repeating-linear-gradient(0deg, #b6ff3c40 0 2px, #1a0833d9 2px 5px); }
+.rr-jammed .rr-place-number, .rr-jammed .rr-place-suffix { color: var(--misfires); }
+.rr-jammed .rr-map-road { stroke: var(--misfires); stroke-dasharray: 3 4; }
+[data-flashing='reduced'] .rr-jammed * , [data-flashing='reduced'] .rr-jammed .rr-place { animation: none; }
+
 .rr-clock { position: absolute; top: 0.6em; left: 50%; width: 10em; margin-left: -5em; }
 .rr-clock-face {
   display: flex;
@@ -778,6 +817,7 @@
 @keyframes rr-stamp { from { transform: scale(3) rotate(-10deg); opacity: 0; } }
 @keyframes rr-press { 0% { transform: none; } 50% { transform: translateY(0.18em); } }
 @keyframes rr-glow { 0% { background-color: #1a0833d0; } 50% { background-color: var(--pink); } }
+@keyframes rr-jam { 0% { transform: none; } 30% { transform: translateX(-0.25em) skewX(6deg); } 50% { transform: translateX(0.3em); } 75% { transform: translateY(0.12em) skewX(-5deg); } }
 @keyframes rr-alarm { 0% { background: #ffe14d; } 50% { background: #e3122f; } }
 @keyframes rr-flash { 0% { opacity: 0; transform: translateY(-0.6em) scale(1.3); } 9%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes rr-gained { 0% { transform: translateY(1em) scale(0.6); } 35% { transform: translateY(-0.3em) scale(1.3) rotate(-4deg); filter: brightness(1.4) drop-shadow(0 0 0.8em var(--yellow)); } 100% { transform: none; } }
@@ -855,6 +895,8 @@
   .rr-tower { font-size: 1.35em; }
   .rr-bonus { left: 0; right: 0; top: 2.1em; margin: 0; text-align: center; }
   .rr-banner { top: 16.5em; }
+  /* To the left of the laps and the map. */
+  .rr-alert { top: 9.6em; left: 1.1em; right: 11em; flex-wrap: wrap; justify-content: flex-start; row-gap: 0.25em; }
   .rr-count { top: 23em; }
   .rr-count[data-n='0'] .rr-count-text { font-size: 4.6em; }
   .rr-boards { flex-direction: column-reverse; align-items: center; }

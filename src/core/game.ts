@@ -13,7 +13,7 @@ import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/recor
 import { type DriverDef, type LiveryId, rivalsOf } from '../race/roster';
 import { legOf, raceSeed, recordBonus, recordStop, rivalsAt, stopResult, takeBack, type TourDef, type TourDifficulty, type TourState, type TourView, useEncore, viewTour } from '../race/tour';
 import { TourBook } from '../race/tour-book';
-import { type Hazard, TrickDirector, type TrickLevel, TRICKS } from '../race/tricks';
+import { type Gadget, type Hazard, TrickDirector, type TrickLevel, TRICKS } from '../race/tricks';
 import { isEarned, UNLOCKS, type UnlockRule } from '../race/unlocks';
 import { VenueLog, type VenueMarks } from '../race/venue-log';
 import { nextVenue, VenuePick } from '../race/venue-pick';
@@ -104,6 +104,8 @@ export interface GameView {
   readonly hazards: readonly Readonly<Hazard>[];
   /** Whether Free Race has them. */
   readonly tricksOn: boolean;
+  /** The player's own trick, or answer to one: `CarInput.trick` sets it off. Null for a driver who has none, and in a race without tricks. */
+  readonly gadget: Gadget | null;
 }
 
 export interface GameOptions {
@@ -273,6 +275,10 @@ export class Game implements GameView {
 
   get videos(): VideoGrades {
     return this.videoBook.grades;
+  }
+
+  get gadget(): Gadget | null {
+    return this.tricks?.gadget ?? null;
   }
 
   get tricksOn(): boolean {
@@ -642,7 +648,7 @@ export class Game implements GameView {
 
     const contacts = resolveContacts(racers, track);
     if (!bus) return;
-    this.tricks?.update(dt);
+    this.tricks?.update(dt, input.trick);
     for (const { a, b, speed, by } of contacts) {
       const ids = { a: racers[a].id, b: racers[b].id };
       const pair = `${ids.a} ${ids.b}`;
@@ -716,7 +722,8 @@ export class Game implements GameView {
     const level = this.touring ? (this.stop?.stop.tricks ?? 0) : this.tricksOn ? FREE_TRICKS : 0;
     if (level === 0) return null;
     const seed = this.touring ? raceSeed(this.tour!.state) : this.starts;
-    return new TrickDirector({ tricks: TRICKS, track: this.track, racers: this.racers, level, seed, bus: this.bus });
+    const finale = this.stop?.index === this.tourDef.legs.flatMap((leg) => leg.stops).length - 1;
+    return new TrickDirector({ tricks: TRICKS, track: this.track, racers: this.racers, level, finale, seed, bus: this.bus, clock: this.currentRace });
   }
 
   private resetRace(trying: LiveryId | null = null): void {
@@ -726,8 +733,8 @@ export class Game implements GameView {
     this.racers = createRacers(this.track, this.driver, this.rivals(), this.transmission === 'manual');
     for (const driver of this.drivers.values()) driver.reset();
     this.contactAgain.clear();
-    this.tricks = this.startTricks();
     this.currentRace = new Race(this.track, this.bus, this.times, this.racers);
+    this.tricks = this.startTricks();
     this.timer = COUNTDOWN_FROM;
     if (replacing) this.bus.emit('gridReset', { player: this.driver.id, rivals: this.racers.slice(1).map((r) => r.id) });
   }

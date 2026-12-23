@@ -53,7 +53,7 @@ const GIVE_UP = 600 / STEP;
 
 /**
  * A whole tour through the real `Game` and `Input` with a bot at the keys, who takes every encore there is after running
- * out of time. Like in `playtest`, one that never drifts has a car that cannot, and none looks out for tricks.
+ * out of time. Like in `playtest`, one that never drifts has a car that cannot. They look out for tricks, each as well as it drives.
  */
 export function playTour({ profile, driver, difficulty, seed, races: most = Infinity }: TourJob): TourRun {
   const bot = PROFILES[profile];
@@ -66,7 +66,7 @@ export function playTour({ profile, driver, difficulty, seed, races: most = Infi
   let race: Pick<TourRace, 'tricks' | 'played' | 'keys' | 'events'>;
   bus.on('gridReset', () => (race = { tricks: { hit: 0, dodged: 0 }, played: 0, keys: [], events: [] }));
   bus.on('encoreUsed', () => encoresUsed++);
-  bus.on('trick', ({ phase }) => phase === 'active' && race.played++);
+  bus.on('trick', ({ id, phase }) => phase === 'active' && id !== 'synthia-encore' && race.played++);
   bus.on('trickResult', ({ who, result }) => who === driver && race.tricks[result]++);
   for (const type of ['checkpoint', 'showtimeStart', 'trick', 'trickResult', 'contact'] as const) bus.on(type, (payload) => race.events.push({ t: game.race.elapsed, type, payload }));
 
@@ -81,9 +81,9 @@ export function playTour({ profile, driver, difficulty, seed, races: most = Infi
   /** From the countdown to the results. */
   const drive = (stop: number) => {
     until('racing', idle);
-    const driving = new Bot(game.track, game.player.spec, { ...bot, seed: 1 + seed * 100 + races.length });
+    const driving = new Bot(game.track, game.player.spec, { ...bot, seed: 1 + seed * 100 + races.length }, driver);
     until('results', () => {
-      const keys = driving.update(game.car, STEP);
+      const keys = driving.update(game.car, STEP, game);
       race.keys.push(packKeys(keys));
       keyboard.press(keys);
       idle();

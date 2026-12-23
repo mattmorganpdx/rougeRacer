@@ -43,7 +43,7 @@ export class PauseScreen {
     prompt(prompts, CAPS.back, 'QUIT', quit);
     this.sound = prompt(prompts, CAPS.mute, '', toggleSound);
     this.skip = prompt(prompts, CAPS.next, 'SKIP', skip);
-    this.flashing = prompt(prompts, CAPS.transmission, '', toggleFlashing);
+    this.flashing = prompt(prompts, CAPS.flashing, '', toggleFlashing);
     this.timing = prompt(prompts, CAPS.steer, '', () => adjustTiming(TIMING_STEP));
 
     const field = new FieldBoard(screen, game.racers.length, 'GAP');
@@ -56,7 +56,7 @@ export class PauseScreen {
     this.again.el.parentElement!.hidden = !canRetry;
     this.again.set(mode === 'tour' && !bonus ? encoreLabel(tour) : 'RESTART');
     this.skip.el.parentElement!.hidden = !canSkip;
-    for (const { el } of [this.timing, this.flashing]) el.parentElement!.hidden = bonus === null;
+    this.timing.el.parentElement!.hidden = bonus === null;
     this.timing.set(timingLabel(options.timing));
     this.flashing.set(options.reducedFlashing ? 'FLASHING: REDUCED' : 'FLASHING: FULL');
     this.sound.set(muted ? 'SOUND: OFF' : 'SOUND: ON');

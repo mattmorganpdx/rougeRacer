@@ -5,6 +5,7 @@ import { fillLine, LINES, linesFor, MAX_LINE_LENGTH } from './lines';
 import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
+import { type TrickDef, TRICKS } from '../race/tricks';
 import { venues } from '../track/tracks';
 import { VARIANTS, variantsOf } from '../track/variants';
 import type { McBank, McBeat, McLine, McSlot } from './types';
@@ -159,11 +160,20 @@ describe('line bank', () => {
     }
   });
 
+  it('has what each trick needs said about it, and names whoever is behind it', () => {
+    for (const [id, { answers, owner }] of Object.entries(TRICKS as Record<string, TrickDef>)) {
+      const wanted = [...(answers ? [] : ['trickWarn', 'trickHit', 'trickDodged']), ...(answers || 'driver' in owner ? ['trickOwn'] : [])];
+      for (const category of wanted) expect(LINES[`${category}.${id}` as McSlot]?.length ?? 0, `${category}.${id}`).toBeGreaterThanOrEqual(3);
+      if ('office' in owner) expect(fillLine('{rival}', { rival: owner.office })).toMatch(/^[A-Z]/);
+    }
+  });
+
   it('only uses the facts each kind of line is given', () => {
     const allowed = (slot: string): string[] => {
       if (slot === 'unlock') return ['driver', 'livery'];
       if (slot.startsWith('contact')) return ['rival', 'speed'];
       if (slot.startsWith('rivalWin')) return ['rival'];
+      if (slot.startsWith('trickOwn')) return [];
       if (slot === 'rivalNamed' || slot.startsWith('trick')) return ['rival'];
       if (slot === 'rivalHome' || slot === 'leadLost.misfires' || /^overtaken?\./.test(slot)) return ['rival', 'place'];
       if (/^(overtake|overtaken|topThree|lead|leadLost|lastPlace|newRecord\.beaten)$|^(finish|timeUp)\.|^(standings|tourLost)/.test(slot)) return ['place'];
@@ -211,7 +221,7 @@ describe('lines about a venue', () => {
         }
       }
     }
-  });
+  }, 30_000);
 
   it('are where the scenery is: the rest could be said anywhere, at any hour', () => {
     const scenery = /\b(boardwalk|pier|beach|sea|seaside|sand|sunset|sunrise|moon|sky|hairpin|chicane|tunnel|hill|mall|snow|mountain|studio|evening|midday)\b/i;

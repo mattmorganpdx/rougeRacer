@@ -51,8 +51,8 @@ export type McCategory =
 /** In a bonus stage. */
 export type VideoCategory = 'videoIntro' | 'videoCombo' | 'videoDrop' | 'videoMiss' | 'videoGrade';
 
-/** For tricks aimed at the player. */
-export type TrickCategory = 'trickWarn' | 'trickHit' | 'trickDodged';
+/** For tricks aimed at the player, and for the player's own. */
+export type TrickCategory = 'trickWarn' | 'trickHit' | 'trickDodged' | 'trickOwn';
 
 type Misfire = 'razz' | 'moxie' | 'squall' | 'cortina';
 type Lumigram = 'glim' | 'kit' | 'azure' | 'shay' | 'rev';

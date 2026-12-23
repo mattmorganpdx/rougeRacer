@@ -805,6 +805,27 @@ describe('on tour', () => {
     expect(texts.join()).toContain('Moxie');
   });
 
+  it('has something to say about the player doing one, instead of what came of it', () => {
+    bus.emit('gridReset', { player: 'squall' });
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+    bus.emit('trick', { id: 'slick', by: 'squall', target: 'rev', phase: 'warn', at: 100 });
+    run(0.2);
+    bus.emit('trick', { id: 'slick', by: 'squall', target: 'rev', phase: 'active', at: 100 });
+    bus.emit('trickResult', { id: 'slick', by: 'squall', who: 'rev', result: 'hit' });
+    run(8);
+    expect(once()).toEqual(['trickOwn.slick']);
+  });
+
+  it('cuts its own warning short when SYNTHIA has the answer', () => {
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+    bus.emit('trick', { id: 'slick', by: 'squall', target: 'kit', phase: 'warn', at: 100 });
+    run(0.6);
+    bus.emit('trick', { id: 'synthia-encore', by: 'kit', target: null, phase: 'active', at: 100 });
+    bus.emit('trickResult', { id: 'slick', by: 'squall', who: 'kit', result: 'dodged' });
+    run(1);
+    expect(once()).toEqual(['trickWarn.slick', 'trickOwn.synthia-encore']);
+  });
+
   it('leaves tricks on others alone', () => {
     bus.emit('phase', { phase: 'racing', previous: 'countdown' });
     bus.emit('trick', { id: 'cone-spill', by: 'moxie', target: 'rev', phase: 'warn', at: 100 });

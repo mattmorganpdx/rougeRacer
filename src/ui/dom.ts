@@ -60,7 +60,10 @@ export const CAPS = {
   next: { keys: ['N'], pad: ['X'] },
   mute: { keys: ['M'] },
   transmission: { keys: ['T'], pad: ['Y'] },
+  /** Not on the pad, where Y is Restart on the pause screen. */
+  flashing: { keys: ['T'] },
   livery: { keys: ['↑', '↓'], pad: ['↑', '↓'] },
+  trick: { keys: ['F'], pad: ['Y'] },
   shiftUp: { keys: ['E'], pad: ['RB'] },
   shiftDown: { keys: ['Q'], pad: ['LB'] },
 } satisfies Record<string, Caps>;

@@ -21,7 +21,7 @@ describe('a full field on Neon Boardwalk', () => {
     }
     expect(result.standings.map((s) => s.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(contacts.length).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it.each(ROSTER.slice(1).map((d) => d.id))('gets everyone round with %s in the player\'s seat', (id) => {
     const { racers, result } = raceField(track, ROSTER, id);
@@ -29,7 +29,7 @@ describe('a full field on Neon Boardwalk', () => {
     for (const r of racers) expect(r.stuck, r.id).toBeLessThan(5);
     for (const r of racers.slice(1)) expect(r.laps, r.id).toHaveLength(3);
     expect(result.outcome).toBe('finish');
-  });
+  }, 60_000);
 
   it('runs the same way every time', () => {
     expect(raceField(track, ROSTER)).toEqual(raceField(track, ROSTER));

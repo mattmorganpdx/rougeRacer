@@ -12,12 +12,15 @@ import { ANYWHERE, VENUE_LINES } from './venues';
 
 export const MAX_LINE_LENGTH = 60;
 
+/** Those who do things to the player without being in the race. */
+const OFFICES: Readonly<Record<string, string>> = { derek: 'Derek' };
+
 const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 
 /** Puts names and numbers into a line. */
 export function fillLine(text: string, { rival, place, speed, driver, livery }: McFacts): string {
   const words: Record<string, string | undefined> = {
-    rival: findDriver(rival)?.name ?? rival ?? undefined,
+    rival: findDriver(rival)?.name ?? OFFICES[rival ?? ''] ?? rival ?? undefined,
     place: place === undefined ? undefined : (PLACES[place - 1] ?? `number ${place}`),
     speed: speed === undefined ? undefined : `${Math.round(speed * 3.6)} km/h`,
     driver: findDriver(driver)?.name ?? driver,
@@ -444,6 +447,8 @@ export const weightOf = (beat: McBeat): number => WEIGHTS.get(beat) ?? 1;
 function keysFor(slot: McSlot): (keyof McBank)[] {
   const [category, variant] = slot.split('.');
   if (slot === 'raceStart.field' || category === 'timeUp') return [...new Set([slot, category as McSlot])];
+  // How Rex takes a trick depends more on who it is done to than on which it is.
+  if (variant && /^trick/.test(category)) return [slot, category as McSlot];
   const band = findDriver(variant)?.band;
   return band ? [slot, `${category}.${band}` as keyof McBank] : [slot];
 }
