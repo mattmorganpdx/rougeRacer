@@ -22,7 +22,7 @@ export class TrickAlert {
         return this.show('dodged', `GOT ${name?.toUpperCase()}!`, '');
       }
       if (who !== game.player.id) return;
-      const decoyed = result === 'dodged' && game.hazards.some((h) => h.kind === id && h.by === by && h.decoyed);
+      const decoyed = result === 'dodged' && game.hazards.some((h) => (h.kind === id && h.by === by && h.decoyed) || (h.kind === 'synthia-encore' && h.by === who));
       this.show(result, decoyed ? DECOYED : TRICK_TEXT[id].result[result], result === 'dodged' && !decoyed ? '+GLAM' : '');
     });
     bus.on('gridReset', () => this.root.classList.remove('rr-flash'));

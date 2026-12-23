@@ -38,6 +38,7 @@ pnpm dev
 | Brake / reverse | ↓ or S | LT or X |
 | Showtime | Space | B |
 | Change up / down (manual only) | E / Q | RB / LB |
+| Dirty trick as a Misfire, SYNTHIA's Encore as a Lumigram (in a race with tricks) | F | Y |
 | Pause | Esc or P | Start |
 | Start / continue | Enter or Space | A |
 | Retry (results, pause; on tour it takes an encore), give up the tour (hub, twice) | R | Y |
@@ -45,6 +46,7 @@ pnpm dev
 | Next venue (results), tour difficulty (driver select) | N | X |
 | Automatic or manual gearbox (driver select), dirty tricks (venue) | T | Y |
 | Livery (driver select), variant (venue screen) | ↑ ↓ or W S | Left stick or D-pad |
+| Reduced flashing (pause) | T | |
 | Sound on/off | M | |
 
 **To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
@@ -52,6 +54,8 @@ for more angle, let go to straighten up. Drifting fills the Glam Meter; when it 
 
 **Music Videos:** tap left or right to be in the lane of the next gate by the beat, and hold the wheel into a bend for as long as it lasts. If the music
 and the picture seem apart, with wireless headphones say, pause and set the timing.
+
+**Dirty tricks:** the Misfires cheat on tour, and in Free Race if you let them. There is always a warning, and a way out: dodging fills the Glam Meter.
 
 **Manual gearbox:** change when the HUD lights up a shift key and you are about 1% quicker than the automatic. Changing down
 while steering, throttle and all, also starts a drift.
@@ -67,11 +71,13 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest cars` | The good bot in each of the nine cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
 | `pnpm playtest gears` | Automatic against manual in each car, and against never changing gear. Takes `--seeds N`. The two above take `--manual`. |
 | `pnpm playtest tour` | Whole tours with each bot at each difficulty, on every core: final places, encores, points gap, how each leg and stop went, tricks hit and dodged. `--seeds N`, `--as id,id`, `--difficulty openingAct\|headliner\|legend`. |
+| `pnpm playtest tricks` | What each dirty trick costs, alone on the road, and what they do to a race at each level. `--seeds N`, `--as id,id`, `--costs` or `--races` for half of it. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm balance` | How often the good bot wins in each of the nine cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
 | `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour and a Music Video. Takes about twenty-seven minutes and saves screenshots; `--venue` for just one venue takes sixteen. |
 | `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
+| `node scripts/trick-screens.mjs <dir> [WxH]` | Each dirty trick as it comes up in a race: warning, active, hit and dodged. `--as id --own` for the player's own, `--calm` with reduced flashing. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
 | `pnpm worlds` | Builds every venue in one renderer: time to build, draw calls and triangles at the heaviest view, and a check that switching leaks nothing. `GPU=1` draws on the real graphics card and times a frame. |
 | `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels. Give it a folder to get WAVs to listen to, and `--song id` to play everything over another song. |
