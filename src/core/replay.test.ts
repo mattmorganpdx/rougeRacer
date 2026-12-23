@@ -63,6 +63,34 @@ describe('a replay', () => {
     expect(laps).toEqual(result.lapTimes);
   }, 60_000);
 
+  it('is the race of a stop of the tour, tricks and all, and leaves the tour where it was', () => {
+    const { game, rest, race } = tapedGame({});
+    game.quit();
+    rest();
+    game.startTour('shay', 'legend');
+    rest();
+    const result = race(PROFILES.clean);
+    const end = everything(game);
+    const tour = game.tour;
+    rest();
+    game.watchReplay();
+    let before = everything(game);
+    for (let i = 0; i < 60 * 300 && !game.race.finished; i++) {
+      before = everything(game);
+      game.update(STEP, idle);
+    }
+    expect(before.race.elapsed).toBeCloseTo(result.totalTime - STEP, 6);
+    expect(game.race).toEqual(end.race);
+    expect(game.racers.map((r) => r.position)).toEqual(end.cars.map((c) => c.position));
+    expect(game.racers.map((r) => r.lapTimes)).toEqual(end.cars.map((c) => c.lapTimes));
+    game.back();
+    expect([game.phase, game.mode]).toEqual(['results', 'tour']);
+    expect(game.tour).toBe(tour);
+    rest();
+    game.openHub();
+    expect(game.phase).toBe('tour');
+  }, 60_000);
+
   it('leaves everything as it was', () => {
     const { game, rest, race, heard } = tapedGame({});
     race(PROFILES.clean);
