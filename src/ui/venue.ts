@@ -119,7 +119,7 @@ export class VenueScreen {
   }
 
   update({ venues, venue, variant, track, records, roster, tour, ready }: GameView): void {
-    this.go.set(ready ? 'RACE!' : 'SETTING UP...');
+    this.go.set(ready ? 'RACE!' : 'LOADING...');
     this.bestLap.set(roster, records.bestLap, records.bestLapDriver, records.bestLapManual);
     this.bestTotal.set(roster, records.bestTotal, records.bestTotalDriver, records.bestTotalManual);
     this.variant = variant;

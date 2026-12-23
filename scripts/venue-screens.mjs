@@ -72,6 +72,8 @@ const collisions = (page, parts) =>
       const text = card.querySelector('.mc-text');
       [text.firstChild.data, text.querySelector('span').firstChild.data] = [line, ''];
     }
+    // The longer of the two things it says; the next frame puts it back.
+    for (const label of document.querySelectorAll('.rr-venue-foot .rr-prompt-main .rr-prompt-label')) label.firstChild.data = 'LOADING...';
     // The name of an MC stands out over the top of the card.
     const top = (n) => Math.min(...[n, ...n.querySelectorAll('.mc-name')].map((m) => m.getBoundingClientRect().top));
     const boxes = [...parts, '.mc-rex', '.mc-synthia'].flatMap((selector) =>

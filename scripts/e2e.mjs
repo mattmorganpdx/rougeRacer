@@ -536,7 +536,7 @@ async function slowVenue() {
   await KEYS.right();
   await onStop('Galleria Loop');
   const go = async () => (await text('.rr-venue-foot .rr-prompt-main .rr-prompt-label'))[0];
-  expect('the race prompt while it is on its way', await go(), 'SETTING UP...');
+  expect('the race prompt while it is on its way', await go(), 'LOADING...');
   await KEYS.confirm();
   const from = await page.evaluate(() => window.__e2e.polls);
   await page.waitForTimeout(3000);
