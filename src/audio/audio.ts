@@ -171,6 +171,7 @@ export class GameAudio {
     return this.now() - this.songFrom - this.delay;
   }
 
+  /** Seconds from sending a sound to the player hearing it, going by the browser and by what they have set. */
   private get delay(): number {
     return (this.latency ?? 0) + this.options.timing / 1000;
   }
