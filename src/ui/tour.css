@@ -1,0 +1,84 @@
+/* The title menu, the tour hub, the closing screen, and what the results add on tour. Plain for now. */
+
+.rr-menu { display: flex; justify-content: center; gap: 0.5em; font-size: 0.7em; }
+.rr-menu-item { padding: 0.2em 0.7em; background: #1a0833b0; border: 0.12em solid #8f86c4; box-shadow: 0.2em 0.2em 0 var(--ink); transform: skewX(-9deg); white-space: nowrap; }
+.rr-menu-item.rr-picked { color: var(--ink); background: var(--yellow); border-color: #fff; text-shadow: none; }
+
+[data-phase='tour'] .rr-hub:not([hidden]), [data-phase='tour'] .rr-tour-end:not([hidden]) { display: flex; }
+
+.rr-hub { box-sizing: border-box; padding: 0.75em 1em 0; background: linear-gradient(#1a0833d9, #1a083360 45%, #1a083340 70%, #1a0833a6); }
+.rr-hub .rr-headline { font-size: 2.1em; }
+.rr-hub-columns { flex: 1; min-height: 0; display: flex; align-items: center; gap: 1.6em; }
+.rr-hub-bill { display: flex; flex-direction: column; gap: 0.9em; width: 36em; }
+.rr-hub .rr-plate, .rr-tour-end .rr-plate { transform: skewX(-4deg); }
+
+.rr-hub-next { display: grid; grid-template-columns: 1fr auto; gap: 0.25em 1em; padding: 0.6em 1em 0.7em; border-color: var(--yellow); }
+.rr-hub-next > * { grid-column: 1; }
+.rr-hub-venue { font-size: 1.5em; line-height: 1; color: var(--yellow); white-space: nowrap; text-shadow: 0.08em 0.08em 0 var(--ink); }
+.rr-hub-facts, .rr-hub-encores { font-size: 0.85em; white-space: nowrap; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-hub-rival { grid-area: 1 / 2 / span 4; display: flex; align-items: center; gap: 0.6em; min-width: 9.5em; }
+.rr-hub-rival .rr-holder-face { width: 3.8em; height: 3.8em; }
+.rr-hub-rival-name { font-size: 1.3em; color: var(--yellow); text-shadow: 0.1em 0.1em 0 var(--ink); }
+
+.rr-hub-dates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9em; padding: 0.5em 0.9em 0.7em; }
+.rr-hub-leg { min-width: 0; font-size: 0.72em; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-hub-leg .rr-label { font-size: 0.9em; margin-bottom: 0.4em; white-space: normal; height: 2.3em; }
+.rr-hub-stop { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 0.2em; padding: 0.15em 0.3em; }
+.rr-hub-number { color: var(--cyan); }
+.rr-hub-score { color: var(--yellow); white-space: nowrap; }
+.rr-hub-stop[data-state='ahead'] { opacity: 0.75; }
+.rr-hub-stop[data-state='next'], .rr-hub-stop[data-state='next'] > * { color: var(--ink); background: var(--yellow); text-shadow: none; }
+.rr-hub-bonus { margin: 0.2em 0 0 1.9em; color: #ff8cc4; }
+
+.rr-tour-table { flex: none; width: 17em; padding: 0.5em 0.7em 0.6em; }
+.rr-tour-row { display: flex; align-items: center; gap: 0.5em; padding: 0.1em 0.5em; text-shadow: 0.12em 0.12em 0 var(--ink); white-space: nowrap; }
+.rr-tour-row:nth-child(even) { background: #ffffff14; }
+.rr-tour-pos { width: 1.4em; text-align: center; color: var(--cyan); }
+.rr-tour-tag { padding: 0 0.4em; font-size: 0.65em; color: #fff; background: #e3122f; text-shadow: none; }
+.rr-tour-points { margin-left: auto; }
+.rr-tour-row.rr-me, .rr-tour-row.rr-me > * { color: var(--ink); background: var(--yellow); text-shadow: none; }
+.rr-tour-bands { margin-top: 0.4em; padding-top: 0.4em; border-top: 0.12em solid #35e6ff66; font-size: 0.85em; }
+.rr-tour-bands .rr-tour-row[data-band='lumigrams'] { color: #ff8cc4; }
+.rr-tour-bands .rr-tour-row[data-band='misfires'] { color: var(--misfires); }
+
+.rr-tour-end { padding-top: 0.8em; gap: 0.8em; background: #1a0833a6; }
+.rr-tour-end .rr-headline { font-size: 3.4em; }
+.rr-end-band { font-size: 0.9em; text-shadow: 0.12em 0.12em 0 var(--ink); }
+
+/* On tour the results say what the stop was worth: on the lower edge of the boards, so that it takes no room from the liveries. */
+.rr-gain { z-index: 1; margin: -1.15em 0 -0.35em; display: flex; align-items: center; gap: 1em; padding: 0 1em; line-height: 1.2; color: var(--ink); background: #fff; box-shadow: 0.2em 0.2em 0 var(--ink); transform: skewX(-9deg); white-space: nowrap; }
+.rr-gain-points { color: #d3127a; }
+.rr-gain-lap { padding: 0.05em 0.5em; font-size: 0.75em; color: #fff; background: var(--violet); }
+
+/* Somebody who has not been unlocked yet. */
+.rr-cast-lock { display: none; }
+.rr-cast-card.rr-locked { cursor: default; }
+.rr-cast-card.rr-locked .rr-portrait { filter: brightness(0); }
+.rr-cast-card.rr-locked .rr-cast-name { visibility: hidden; }
+.rr-cast-card.rr-locked .rr-cast-lock { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; gap: 0.2em; padding: 0.2em 0; font-size: 0.55em; line-height: 1; color: var(--yellow); background: #1a0833c0; }
+.rr-cast-lock .rr-padlock { display: block; height: 1.4em; }
+
+/* Three things to do and the key for it, in the width of the logo. */
+@media (max-aspect-ratio: 1/1), (max-width: 800px) {
+  .rr-menu { gap: 0.35em; font-size: 0.52em; }
+}
+@media (max-width: 800px) and (min-aspect-ratio: 1/1) {
+  .rr-hub { padding-bottom: calc(2.6vh + 84px); }
+  .rr-hub .rr-headline { font-size: 1.6em; }
+  /* The MC cards leave no room below the table, so what follows it goes beside it. */
+  .rr-tour-end:not([hidden]) { display: grid !important; grid-template: auto auto auto 1fr / auto auto; justify-content: center; align-items: start; gap: 0.4em 2em; padding-top: 0.4em; }
+  .rr-tour-end .rr-results-head { grid-column: 1 / -1; justify-content: center; }
+  .rr-tour-end .rr-headline { font-size: 2.4em; }
+  .rr-tour-end .rr-results-words { gap: 0.3em; }
+  .rr-tour-end .rr-results-face { width: 5em; height: 5em; }
+  .rr-tour-end .rr-tour-table { grid-row: 2 / -1; font-size: 0.8em; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .rr-hub { font-size: min(1em, 1.4vh); padding-bottom: calc(2.6vh + 118px); }
+  .rr-hub-columns { flex-direction: column; justify-content: center; gap: 1.2em; }
+  .rr-hub-bill { width: 35em; }
+  .rr-tour-table { width: 26em; }
+  .rr-tour-end .rr-headline { font-size: 2.5em; }
+  .rr-tour-end .rr-results-face { width: 5.4em; height: 5.4em; }
+  .rr-tour-end .rr-tagline { padding: 0.25em 0.7em; font-size: 0.9em; }
+}

@@ -1,0 +1,129 @@
+import { EventBus } from '../core/events';
+import { Game } from '../core/game';
+import { STEP } from '../core/loop';
+import { ROSTER } from '../race/roster';
+import type { TourDifficulty, TourOutcome } from '../race/tour';
+import { Bot, PROFILES } from './bot';
+import { BotKeyboard, packKeys } from './bot-keys';
+
+/** One tour to play, as plain data, so that it can be sent to a worker. */
+export interface TourJob {
+  profile: keyof typeof PROFILES;
+  driver: string;
+  difficulty: TourDifficulty;
+  seed: number;
+  /** Stop after this many races. Default when the tour is over. */
+  races?: number;
+}
+
+/** One go at a stop. */
+export interface TourRace {
+  /** Index of the stop. */
+  stop: number;
+  outcome: 'finish' | 'timeUp';
+  position: number;
+  total: number;
+  laps: readonly number[];
+  /** Of the player, with what they had after it. */
+  points: number;
+  standing: number;
+  /** Seconds the best rival came in behind the player; negative is ahead. Infinity if none had by then. */
+  margin: number;
+  /** On the player, by result. */
+  tricks: { hit: number; dodged: number };
+  /** Tricks of the race, whoever they were for. */
+  played: number;
+  /** One entry per step from GO, as in `PlaytestReport.keys`. */
+  keys: number[];
+  events: { t: number; type: string; payload: unknown }[];
+}
+
+export interface TourRun {
+  races: TourRace[];
+  /** Null if it was stopped before it was over. */
+  outcome: TourOutcome | null;
+  points: number;
+  /** Of the best other driver. */
+  best: number;
+  encoresUsed: number;
+}
+
+/** Steps after which a phase that will not end is an error. */
+const GIVE_UP = 600 / STEP;
+
+/**
+ * A whole tour through the real `Game` and `Input` with a bot at the keys, who takes every encore there is after running
+ * out of time. Like in `playtest`, one that never drifts has a car that cannot, and none looks out for tricks.
+ */
+export function playTour({ profile, driver, difficulty, seed, races: most = Infinity }: TourJob): TourRun {
+  const bot = PROFILES[profile];
+  const roster = ROSTER.map((d) => (d.id === driver && bot.driftChance === 0 ? { ...d, spec: { ...d.spec, driftMinSpeed: Infinity } } : { ...d, ai: { ...d.ai, seed: d.ai.seed + seed * 100 } }));
+  const bus = new EventBus();
+  const game = new Game({ roster, bus });
+  const keyboard = new BotKeyboard();
+  const races: TourRace[] = [];
+  let encoresUsed = 0;
+  let race: Pick<TourRace, 'tricks' | 'played' | 'keys' | 'events'>;
+  bus.on('gridReset', () => (race = { tricks: { hit: 0, dodged: 0 }, played: 0, keys: [], events: [] }));
+  bus.on('encoreUsed', () => encoresUsed++);
+  bus.on('trick', ({ phase }) => phase === 'active' && race.played++);
+  bus.on('trickResult', ({ who, result }) => who === driver && race.tricks[result]++);
+  for (const type of ['checkpoint', 'showtimeStart', 'trick', 'trickResult', 'contact'] as const) bus.on(type, (payload) => race.events.push({ t: game.race.elapsed, type, payload }));
+
+  const until = (phase: Game['phase'], step: () => void) => {
+    for (let i = 0; game.phase !== phase; i++) {
+      if (i > GIVE_UP) throw new Error(`Stuck in ${game.phase} at ${game.track.def.id} as ${driver}`);
+      step();
+    }
+  };
+  const idle = () => game.update(STEP, keyboard.input.read(STEP).car);
+
+  /** From the countdown to the results. */
+  const drive = (stop: number) => {
+    until('racing', idle);
+    const driving = new Bot(game.track, game.player.spec, { ...bot, seed: 1 + seed * 100 + races.length });
+    until('results', () => {
+      const keys = driving.update(game.car, STEP);
+      race.keys.push(packKeys(keys));
+      keyboard.press(keys);
+      idle();
+    });
+    keyboard.release();
+    const { outcome, position, totalTime: total, lapTimes: laps } = game.lastResult!;
+    const { points, position: standing } = game.tour!.standings.find((s) => s.id === driver)!;
+    const home = game.racers.slice(1).flatMap((r) => r.finishTime ?? []);
+    const margin = home.length > 0 ? Math.min(...home) - total : Infinity;
+    races.push({ stop, outcome, position, total, laps, points, standing, margin, ...race });
+  };
+
+  game.startTour(driver, difficulty);
+  until('tour', idle);
+  while (races.length < most && game.tour!.next?.kind === 'stop') {
+    const { index } = game.tour!.next;
+    game.nextStop();
+    drive(index);
+    while (game.lastResult!.outcome === 'timeUp' && game.canRetry && races.length < most) {
+      until('countdown', () => {
+        idle();
+        game.retry();
+      });
+      drive(index);
+    }
+    game.openHub();
+    until('tour', idle);
+  }
+  const { standings, outcome } = game.tour!;
+  return {
+    races,
+    outcome,
+    points: standings.find((s) => s.id === driver)!.points,
+    best: Math.max(...standings.filter((s) => s.id !== driver).map((s) => s.points)),
+    encoresUsed,
+  };
+}
+
+/** The same without what takes room, to be sent back from a worker. */
+export function summarizeTour(job: TourJob) {
+  const { races, ...run } = playTour(job);
+  return { ...run, races: races.map(({ stop, outcome, position, margin, tricks, played }) => ({ stop, outcome, position, margin, ...tricks, played })) };
+}

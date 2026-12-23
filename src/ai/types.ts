@@ -1,5 +1,6 @@
 import type { CarInput, CarSpec } from '../car/types';
 import type { Racer } from '../race/racers';
+import type { Hazard } from '../race/tricks/types';
 import type { Track } from '../track/types';
 
 /** How a driver races, whatever they are driving. */
@@ -23,12 +24,16 @@ export interface AiProfile {
   station: number;
   /** For whatever they do by chance. */
   seed: number;
+  /** 0..1. How much harder they defend against and lean on the player than anybody else. None if left out. */
+  grudge?: number;
 }
 
 export interface DriverContext {
   self: Readonly<Racer>;
   /** The whole field, `self` included, player first. Not in race order: use `position` or `car.progress`. */
   racers: readonly Readonly<Racer>[];
+  /** Dirty tricks on the road, `self`'s own included. */
+  hazards?: readonly Readonly<Hazard>[];
   dt: number;
 }
 

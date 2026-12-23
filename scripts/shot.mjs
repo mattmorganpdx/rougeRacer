@@ -1,7 +1,9 @@
 // Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase] [WxH] [query] [driver] [transmission] [livery]`
 // --venue <id> and --variant standard|reverse|night|extended, anywhere among those, say where. Default Neon Boardwalk, standard.
 // keys: comma-separated KeyboardEvent codes held for the whole run, e.g. ArrowUp,ArrowRight
-// phase: title | select | venue | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
+// --tour N (0 to 12) or --tour cut has a tour under way with N stops behind it, or cut short: phase `tour` is then its hub, or
+// with all 12 done or a cut its closing screen, and later phases are those of the next stop. Without it, `tour` is a new one.
+// phase: title | select | venue | tour | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
 // results is the time-up version: the car waits on the grid until the clock runs out, which takes over half a minute.
 // WxH: viewport, default 960x540
 // driver: who to be, by id, default glim
@@ -10,9 +12,12 @@
 // query: dev-only URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
+import { savedTour } from './saved-tour.mjs';
 import { venueArgs } from './venue-args.mjs';
 
 const { args, venue = 'neon-boardwalk', variant } = venueArgs();
+const tourAt = args.indexOf('--tour');
+const tour = tourAt < 0 ? null : args.splice(tourAt, 2)[1];
 const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = '', driver = 'glim', transmission = 'automatic', livery = 'house'] = args;
 const [width, height] = size.split('x').map(Number);
 // The switches are compiled out of the build, so those shots come from the dev server.
@@ -31,11 +36,22 @@ await page.addInitScript((picks) => Object.assign(localStorage, picks), {
   'rouge-racer:transmission': transmission,
   'rouge-racer:venue': variant === 'standard' ? venue : `${venue}:${variant}`,
   'rouge-racer:liveries': JSON.stringify({ [driver]: { unlocked: [livery], worn: livery } }),
+  ...(tour !== null && { 'rouge-racer:career': JSON.stringify(savedTour(tour, driver)) }),
 });
 await page.goto(query ? `${url}?${query}` : url);
 await page.click('body');
 const reach = (name) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: 120_000 });
-if (phase !== 'title') {
+if (tour !== null && phase !== 'title') {
+  // Going on with it is first on the menu.
+  await page.keyboard.press('Enter');
+  await reach('tour');
+  if (phase !== 'tour') await page.keyboard.press('Enter');
+} else if (phase === 'tour') {
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await reach('select');
+  await page.keyboard.press('Enter');
+} else if (phase !== 'title') {
   await page.keyboard.press('Enter');
   await reach('select');
   if (phase !== 'select') {
@@ -52,7 +68,7 @@ await reach(phase);
 for (const k of keys.split(',').filter(Boolean)) await page.keyboard.down(k);
 await page.waitForTimeout(Number(seconds) * 1000);
 // Not with an MC in mid-sentence, where there is time.
-if (phase === 'venue') await page.waitForFunction(() => !document.querySelector('.mc-talking'), null, { timeout: 20_000 });
+if (phase === 'venue' || phase === 'tour') await page.waitForFunction(() => !document.querySelector('.mc-talking'), null, { timeout: 20_000 });
 await page.screenshot({ path: out });
 await browser.close();
 await server.close();

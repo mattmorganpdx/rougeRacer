@@ -67,6 +67,8 @@ const IN_D_MINOR = {
   glamFull: { notes: run('bell', [86, 88, 93, 96, 100, 98], 0.045, 0.3, 0.55) },
   showtime: { notes: run('bell', [62, 69, 74, 81, 86, 93], 0.035, 0.5, 0.7) },
   lowTime: { notes: run('beep', [88, 88], 0.12, 0.08, 1), duck: 0.35 },
+  /** Somebody is up to something, and the player is who it is for. */
+  trickWarn: { notes: [...run('brass', [57, 63], 0.13, 0.11, 0.6), ...run('beep', [81, 87, 81, 87], 0.09, 0.06, 0.6, 0.26)], duck: 0.7 },
   win: { notes: win, duck: 2.4 },
   podium: { notes: podium, duck: 1.6 },
   finish: { notes: finish, duck: 1.3 },

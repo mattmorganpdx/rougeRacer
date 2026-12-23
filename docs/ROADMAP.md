@@ -90,6 +90,22 @@ lines (`mc/venues/`), the `venue` phase and `Game.selectVenue`, and the
 Career structure across tour stops; Misfires dirty tricks (Gearweasel
 gadgets); unlocks; Music Video bonus stages; the Zingers.
 
+The foundation lands first (#17), because the rest is written against its
+contracts: the tour (`race/tour.ts`, `race/glamour-prix.ts`), the trick registry
+(`race/tricks/`, with `render/tricks/` and `mc/tricks/`), the bonus stage seam
+(`bonus/`), the unlock table (`race/unlocks.ts`), a cast that can outnumber the
+grid (`race/drivers/`), the `tour` and `bonus` phases and the tour events. Then,
+in parallel:
+
+| Issue | Module | Summary |
+|---|---|---|
+| #17 Tour foundation | all | Tour structure, points, save, the trick contract and one trick, unlocks, plain screens |
+| #18 Music Video | `bonus/`, `render/`, `audio/`, `ui/`, `mc/` | The bonus stages between legs: drive to the beat |
+| #57 Dirty tricks | `race/tricks/`, `ai/`, `render/tricks/`, `audio/`, `mc/tricks/` | A signature gadget for each Misfire |
+| #58 The Zingers | `race/drivers/`, `car/`, `render/cars/`, `ui/`, `mc/` | A third band: three drivers, three cars, a song |
+| #59 Tour screens and story | `ui/`, `mc/`, `audio/` | The real hub, interstitials and endings |
+| #60 M5 playtest pass | all | Balance of whole tours, the ramp, the tricks and the twelve cars; save robustness |
+
 ## M6 — Polish & reach
 
 Touch controls, options menu, accessibility (reduced flashing, caption size,

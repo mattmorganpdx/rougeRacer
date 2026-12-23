@@ -1,16 +1,11 @@
 import type { KeyValueStore } from './records';
 import type { DriverDef, Livery, LiveryId } from './roster';
+import { type Feat, featFor, isEarned, type RaceFeat } from './unlocks';
 
 const KEY = 'rouge-racer:liveries';
 
-/** What a driver has to do in a race to be given a livery. */
-export type Feat = 'finish' | 'win';
-
-/** The feat each livery takes; null for the one everybody starts with. */
-export const EARNED_BY: Readonly<Record<LiveryId, Feat | null>> = { house: null, tour: 'finish', encore: 'win' };
-
 /** What the player did in a race they took the flag in. Nobody wins a race against nobody. */
-export const featsOf = ({ position, total }: { position: number; total: number }): Feat[] =>
+export const featsOf = ({ position, total }: { position: number; total: number }): RaceFeat[] =>
   position === 1 && total > 1 ? ['finish', 'win'] : ['finish'];
 
 interface Collection {
@@ -57,10 +52,7 @@ export class Wardrobe {
   award(driver: DriverDef, feats: readonly Feat[]): Livery[] {
     const own = this.collections.get(driver.id);
     if (!own) return [];
-    const earned = driver.liveries.filter(({ id }) => {
-      const feat = EARNED_BY[id];
-      return feat !== null && feats.includes(feat) && !own.unlocked.has(id);
-    });
+    const earned = driver.liveries.filter(({ id }) => !own.unlocked.has(id) && isEarned('livery', id, feats));
     for (const { id } of earned) own.unlocked.add(id);
     if (earned.length > 0) this.save();
     return earned;
@@ -97,6 +89,6 @@ export class Wardrobe {
 function readCollection(driver: DriverDef, saved: unknown): Collection {
   const { unlocked, worn } = Object(saved) as { unlocked?: unknown; worn?: unknown };
   const ids = Array.isArray(unlocked) ? unlocked : [];
-  const theirs = driver.liveries.map((l) => l.id).filter((id) => EARNED_BY[id] === null || ids.includes(id));
+  const theirs = driver.liveries.map((l) => l.id).filter((id) => featFor('livery', id) === null || ids.includes(id));
   return { unlocked: new Set(theirs), worn: theirs.find((id) => id === worn) ?? 'house' };
 }

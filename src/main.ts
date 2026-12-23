@@ -48,14 +48,21 @@ function begin(): void {
   startLoop(
     (dt) => {
       const { car, pressed } = input.read(dt);
-      if (pressed.confirm) game.confirm();
-      if (pressed.pause) game.togglePause();
-      if (pressed.retry) game.retry();
-      if (pressed.back) game.back();
-      if (pressed.next) game.next();
-      if (pressed.transmission) game.toggleTransmission();
+      // First, so that Confirm in the same step is about where the highlight has gone.
       if (pressed.left !== pressed.right) ui.moveAcross(pressed.left ? -1 : 1);
       if (pressed.up !== pressed.down) ui.moveDown(pressed.up ? -1 : 1);
+      if (pressed.confirm) ui.confirm();
+      if (pressed.pause) game.togglePause();
+      if (pressed.retry) ui.retry();
+      if (pressed.back) game.back();
+      if (pressed.next) {
+        game.cycleDifficulty();
+        game.next();
+      }
+      if (pressed.transmission) {
+        game.toggleTransmission();
+        game.toggleTricks();
+      }
       // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
       if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
       game.update(dt, car);
@@ -64,7 +71,7 @@ function begin(): void {
       if (game.phase !== 'paused') mc.update(dt);
     },
     () => {
-      renderer.render(game.racers, { brake });
+      renderer.render(game.racers, { brake }, game.hazards);
       ui.update(input.device);
       audio.update(game.racers);
     },

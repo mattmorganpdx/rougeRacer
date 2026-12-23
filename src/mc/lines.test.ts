@@ -164,8 +164,9 @@ describe('line bank', () => {
       if (slot === 'unlock') return ['driver', 'livery'];
       if (slot.startsWith('contact')) return ['rival', 'speed'];
       if (slot.startsWith('rivalWin')) return ['rival'];
+      if (slot === 'rivalNamed' || slot.startsWith('trick')) return ['rival'];
       if (slot === 'rivalHome' || slot === 'leadLost.misfires' || /^overtaken?\./.test(slot)) return ['rival', 'place'];
-      if (/^(overtake|overtaken|topThree|lead|leadLost|lastPlace|newRecord\.beaten)$|^(finish|timeUp)\./.test(slot)) return ['place'];
+      if (/^(overtake|overtaken|topThree|lead|leadLost|lastPlace|newRecord\.beaten)$|^(finish|timeUp)\.|^(standings|tourLost)/.test(slot)) return ['place'];
       return [];
     };
     for (const [slot, beats] of written) {

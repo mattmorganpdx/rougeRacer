@@ -1,21 +1,29 @@
 import { createDriver } from '../ai/driver';
-import type { Driver } from '../ai/types';
+import { GRUDGE, tuned } from '../ai/tuning';
+import type { AiProfile, Driver } from '../ai/types';
+import { type BonusStage, createBonus } from '../bonus';
 import { resolveContacts } from '../car/contact';
 import { stepCar } from '../car/physics';
 import type { CarInput, CarState } from '../car/types';
+import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import { DriverPick } from '../race/pick';
 import { Race, type RaceResult, type RaceState } from '../race/race';
 import { createRacers, type Racer } from '../race/racers';
 import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
 import { type DriverDef, type LiveryId, rivalsOf } from '../race/roster';
-import { type TourMarks, TourLog } from '../race/tour-log';
+import { legOf, raceSeed, recordBonus, recordStop, rivalsAt, stopResult, takeBack, type TourDef, type TourDifficulty, type TourState, type TourView, useEncore, viewTour } from '../race/tour';
+import { TourBook } from '../race/tour-book';
+import { type Hazard, TrickDirector, type TrickLevel, TRICKS } from '../race/tricks';
+import { isEarned, UNLOCKS, type UnlockRule } from '../race/unlocks';
+import { VenueLog, type VenueMarks } from '../race/venue-log';
 import { nextVenue, VenuePick } from '../race/venue-pick';
 import { featsOf, Wardrobe } from '../race/wardrobe';
-import { venues as tour } from '../track/tracks';
+import { venues as allVenues } from '../track/tracks';
 import type { Track, VariantId, VenueDef } from '../track/types';
-import { trackId, variantsOf } from '../track/variants';
-import type { EventBus, GamePhase } from './events';
+import { trackId, variantsOf, withLaps } from '../track/variants';
+import type { EventBus, GameMode, GamePhase } from './events';
 import { type Transmission, TransmissionPick } from './transmission';
+import { TrickSwitch } from './trick-switch';
 
 const COUNTDOWN_FROM = 3;
 /** Seconds between leaving the venue screen and the 3, for the driver's title card. */
@@ -30,6 +38,9 @@ const CONTACT_HIT_SPEED = 1.5;
 const CONTACT_COOLDOWN = 0.5;
 /** Rivals who have taken the flag roll round at about this, m/s. Too slow to drift. */
 const COOLDOWN_SPEED = 18;
+/** In Free Race, when they are switched on. */
+const FREE_TRICKS: TrickLevel = 2;
+const NO_HAZARDS: readonly Hazard[] = [];
 
 /**
  * Read-only view for presentation modules. Read it afresh every frame:
@@ -37,20 +48,24 @@ const COOLDOWN_SPEED = 18;
  */
 export interface GameView {
   readonly phase: GamePhase;
+  /** `free` on the title. */
+  readonly mode: GameMode;
   /** 3, 2, 1 during the countdown, 0 ("GO") for the first second of racing, otherwise null, which includes the title card. */
   readonly countdown: number | null;
-  /** The tour, in order. */
+  /** Every venue, in order. */
   readonly venues: readonly VenueDef[];
   /** Where the race is, in every phase. */
   readonly venue: VenueDef;
   readonly variant: VariantId;
   /** Of that venue and variant. Another object after `venueSelected`. */
   readonly track: Track;
-  /** False while what it takes to show `track` is still on its way. The venue screen does not go on to a race until then. */
+  /** False while what it takes to show `track` is still on its way. Neither the venue screen nor the tour hub goes on to a race until then. */
   readonly ready: boolean;
-  /** Everyone there is to pick from, in the order to show them. All of them race. */
+  /** Everyone there is, in the order to show them, whether they can be picked yet or not. For who is in the race, see `racers`. */
   readonly roster: readonly DriverDef[];
-  /** The player's pick, in the colours of `livery`. The same as `player.driver`, in every phase. */
+  /** Whether this driver can be picked. */
+  isDriverUnlocked(id: string): boolean;
+  /** The player's pick, or whoever the tour is being driven as, in the colours of `livery`. The same as `player.driver`, in every phase. */
   readonly driver: DriverDef;
   /** What the player's car is wearing. On the select screen it can be one that is still locked. */
   readonly livery: LiveryId;
@@ -68,23 +83,41 @@ export interface GameView {
   readonly lastResult: Readonly<RaceResult> | null;
   /** All-time bests for `track`, already including `lastResult` if that was here. */
   readonly records: Readonly<TrackRecords>;
-  /** What the player has done on every track of the tour, already including `lastResult`. Another object after a change. */
-  readonly tour: TourMarks;
+  /** What the player has done on every track in Free Race, already including `lastResult`. Another object after a change. */
+  readonly venueLog: VenueMarks;
+  /**
+   * The tour under way, already including `lastResult` if that was part of it. Also there on the title and in Free Race,
+   * for as long as there is one to go back to. One that is over stays for its closing screen. Another object after a change.
+   */
+  readonly tour: TourView | null;
+  /** For the next tour, picked on the select screen. The one under way has its own. */
+  readonly difficulty: TourDifficulty;
+  /** The stage being played; null in every other phase. */
+  readonly bonus: BonusStage | null;
+  /** Whether Retry does anything: on tour that takes an encore. */
+  readonly canRetry: boolean;
+  /** The dirty tricks on the road right now. Empty without tricks and outside a race. */
+  readonly hazards: readonly Readonly<Hazard>[];
+  /** Whether Free Race has them. */
+  readonly tricksOn: boolean;
 }
 
 export interface GameOptions {
-  /** Where there is to race. Default the whole tour. */
+  /** Where there is to race. Default everywhere. */
   venues?: readonly VenueDef[];
   /** Id of the track to be on until another is selected. One remembered in `store` comes first. Default the first venue's standard one. */
   track?: string;
-  /** Everyone in the race, player included. They line up by `DriverDef.grid` with the player last; one alone is a solo race. */
+  /** Everyone there is. The player and the first eight of the others race, lined up by `DriverDef.grid` with the player last; one alone is a solo race. */
   roster: readonly DriverDef[];
   /** Id of the player's driver until another is selected. A pick remembered in `store` comes first. Default the first of the roster. */
   pick?: string;
   bus: EventBus;
   /** Until it is toggled. One remembered in `store` comes first. Default automatic. */
   transmission?: Transmission;
-  /** Keeps the records, the last driver and venue, the liveries and the transmission. */
+  /** Default the Glamour Prix. */
+  tour?: TourDef;
+  unlocks?: readonly UnlockRule[];
+  /** Keeps the records, the last driver and venue, the liveries, the tour under way and the options. */
   store?: KeyValueStore | null;
   /** Whether everything needed to show a track is there. Default always. */
   isReady?: (track: Track) => boolean;
@@ -92,24 +125,44 @@ export interface GameOptions {
   step?: typeof stepCar;
 }
 
-/** The phase machine: title → select → venue → countdown → racing → results → select, venue or title, with pause. */
+/**
+ * The phase machine, with pause. Free Race: title → select → venue → countdown → racing → results → select, venue or title.
+ * A tour: title → select → tour → countdown → racing → results → tour, by way of `bonus` between legs, or title → tour.
+ */
 export class Game implements GameView {
   readonly venues: readonly VenueDef[];
   readonly roster: readonly DriverDef[];
   phase: GamePhase = 'title';
+  mode: GameMode = 'free';
+  tour: TourView | null = null;
+  difficulty: TourDifficulty = 'headliner';
+  bonus: BonusStage | null = null;
   racers: readonly Racer[] = [];
   lastResult: RaceResult | null = null;
   private currentRace!: Race;
-  private book!: RecordBook;
+  private times!: RecordBook;
   private store: KeyValueStore | null;
+  /** Where Free Race was left. */
+  private free: VenuePick;
   private place: VenuePick;
+  /** `place`'s, for as many laps as the stop is. */
+  private here: Track;
   private pick: DriverPick;
   private wardrobe: Wardrobe;
-  private log: TourLog;
+  private log: VenueLog;
+  private tourDef: TourDef;
+  private book: TourBook;
+  private unlocks: readonly UnlockRule[];
+  /** In the tour rather than looking at who to take on one: `mode` is `tour` for both. */
+  private touring = false;
+  private trickSwitch: TrickSwitch;
+  private tricks: TrickDirector | null = null;
+  /** Races started, for the luck in the tricks of Free Race. */
+  private starts = 0;
   /** The locked livery being tried on, if any. */
   private trying: LiveryId | null = null;
   private gearbox: TransmissionPick;
-  /** For everyone in the roster, by id; the player's own sits idle. */
+  /** By id, for everyone who might be a rival here. */
   private drivers!: ReadonlyMap<string, Driver>;
   /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
   private contactAgain = new Map<string, number>();
@@ -122,19 +175,27 @@ export class Game implements GameView {
   private phaseTime = 0;
   private resumeTo: GamePhase = 'racing';
 
-  constructor({ venues = tour, track, roster, pick, transmission, bus, store = null, isReady = () => true, step = stepCar }: GameOptions) {
+  constructor({ venues = allVenues, track, roster, pick, transmission, bus, tour = GLAMOUR_PRIX, unlocks = UNLOCKS, store = null, isReady = () => true, step = stepCar }: GameOptions) {
     this.venues = venues;
     this.roster = roster;
     this.store = store;
-    this.place = new VenuePick(venues, track, store);
+    this.place = this.free = new VenuePick(venues, track, store);
+    this.here = this.place.track;
+    this.tourDef = tour;
+    this.unlocks = unlocks;
+    this.book = new TourBook(tour, roster, store);
+    this.showTour(this.book.current);
     this.pick = new DriverPick(roster, pick, store);
+    // A save from somewhere it was open to them.
+    if (!this.isDriverUnlocked(this.pick.current.id)) this.pick.current = roster.find((d) => this.isDriverUnlocked(d.id)) ?? roster[0];
     this.wardrobe = new Wardrobe(roster, store);
-    this.log = new TourLog(venues.flatMap((v) => variantsOf(v).map((variant) => trackId(v.id, variant))), store);
+    this.log = new VenueLog(venues.flatMap((v) => variantsOf(v).map((variant) => trackId(v.id, variant))), store);
     this.gearbox = new TransmissionPick(transmission, store);
+    this.trickSwitch = new TrickSwitch(store);
     this.bus = bus;
     this.isReady = isReady;
     this.step = step;
-    this.moveIn();
+    this.moveIn(this.here);
     this.resetRace();
   }
 
@@ -147,23 +208,32 @@ export class Game implements GameView {
   }
 
   get track(): Track {
-    return this.place.track;
+    return this.here;
   }
 
   get ready(): boolean {
     return this.isReady(this.track);
   }
 
+  /** As in the roster. */
+  private get who(): DriverDef {
+    return (this.touring && this.roster.find((d) => d.id === this.tour?.state.driver)) || this.pick.current;
+  }
+
   get driver(): DriverDef {
-    return this.wardrobe.dress(this.pick.current, this.livery);
+    return this.wardrobe.dress(this.who, this.livery);
   }
 
   get livery(): LiveryId {
-    return this.trying ?? this.wardrobe.worn(this.pick.current);
+    return this.trying ?? this.wardrobe.worn(this.who);
   }
 
   isUnlocked(livery: LiveryId): boolean {
-    return this.wardrobe.isUnlocked(this.pick.current, livery);
+    return this.wardrobe.isUnlocked(this.who, livery);
+  }
+
+  isDriverUnlocked(id: string): boolean {
+    return isEarned('driver', id, this.book.feats, this.unlocks);
   }
 
   get transmission(): Transmission {
@@ -183,11 +253,19 @@ export class Game implements GameView {
   }
 
   get records(): Readonly<TrackRecords> {
-    return this.book.current;
+    return this.times.current;
   }
 
-  get tour(): TourMarks {
+  get venueLog(): VenueMarks {
     return this.log.marks;
+  }
+
+  get hazards(): readonly Readonly<Hazard>[] {
+    return this.tricks?.hazards ?? NO_HAZARDS;
+  }
+
+  get tricksOn(): boolean {
+    return this.trickSwitch.on;
   }
 
   get countdown(): number | null {
@@ -196,19 +274,20 @@ export class Game implements GameView {
     return phase === 'racing' && this.timer > -1 ? 0 : null;
   }
 
-  /** Go to the select screen, from the title or the results, or back to it from the venue screen. */
-  openSelect(): void {
-    if (this.phase !== 'title' && this.phase !== 'results' && this.phase !== 'venue') return;
+  /** Go to the select screen: from the title, for Free Race or a new tour, or in Free Race from the results and back from the venue screen. */
+  openSelect(mode: GameMode = 'free'): void {
+    if (this.touring || (this.phase !== 'title' && this.phase !== 'results' && this.phase !== 'venue')) return;
+    if (this.phase === 'title') this.mode = mode;
     if (this.phase === 'results') this.resetRace();
     this.setPhase('select');
   }
 
   /**
    * Make this driver the player and put them on a new grid, on the select screen only. Remembered from now on, through
-   * retries and across visits. Ignores an id that is not in the roster or is the pick already.
+   * retries and across visits. Ignores an id that is not in the roster, is still locked or is the pick already.
    */
   selectDriver(id: string): void {
-    if (this.phase !== 'select' || !this.pick.choose(id)) return;
+    if (this.phase !== 'select' || !this.isDriverUnlocked(id) || !this.pick.choose(id)) return;
     this.resetRace();
     this.bus.emit('driverSelected', { id });
   }
@@ -220,33 +299,33 @@ export class Game implements GameView {
   selectLivery(livery: LiveryId): void {
     if (this.phase !== 'select' || livery === this.livery) return;
     const locked = !this.isUnlocked(livery);
-    if (!locked) this.wardrobe.wear(this.pick.current, livery);
+    if (!locked) this.wardrobe.wear(this.who, livery);
     this.resetRace(locked ? livery : null);
     this.bus.emit('liverySelected', { driver: this.driver.id, livery, locked });
   }
 
   /** Go on to the venue screen, from the select screen. */
   openVenue(): void {
-    if (this.phase === 'select') this.setPhase('venue');
+    if (this.phase === 'select' && this.mode === 'free') this.setPhase('venue');
   }
 
-  /** From the results to the venue screen, with the pick moved on to the next stop of the tour. If there is only one, it stays. */
+  /** From the results of Free Race to the venue screen, with the pick moved on to the next venue. If there is only one, it stays. */
   openNextVenue(): void {
-    if (this.phase !== 'results') return;
+    if (this.phase !== 'results' || this.touring) return;
     const moved = this.place.choose(...nextVenue(this.venues, this, 1));
-    if (moved) this.moveIn();
+    if (moved) this.moveIn(this.place.track);
     this.resetRace();
     this.setPhase('venue');
     if (moved) this.announceVenue();
   }
 
   /**
-   * Move the race to this venue and variant, on the venue screen only. Remembered like the driver. Ignores one that is
-   * not on the tour, a variant the venue does not have, and the pick already made.
+   * Move the race to this venue and variant, on the venue screen only. Remembered like the driver. Ignores one there is
+   * not, a variant the venue does not have, and the pick already made.
    */
   selectVenue(id: string, variant: VariantId = 'standard'): void {
     if (this.phase !== 'venue' || !this.place.choose(id, variant)) return;
-    this.moveIn();
+    this.moveIn(this.place.track);
     this.resetRace();
     this.announceVenue();
   }
@@ -260,22 +339,140 @@ export class Game implements GameView {
     if (this.phase === 'select') this.gearbox.toggle();
   }
 
-  /** Start a race with the current driver and venue, once it is `ready`: from the venue screen, or again from results or pause. Bots start straight from the title. */
+  /** Dirty tricks in Free Race or not, on the venue screen only. Remembered like the driver. */
+  toggleTricks(): void {
+    if (this.phase === 'venue') this.trickSwitch.toggle();
+  }
+
+  /** The next difficulty for a new tour, round the end, on the select screen only. */
+  cycleDifficulty(): void {
+    if (this.phase !== 'select' || this.mode !== 'tour') return;
+    const all = Object.keys(this.tourDef.difficulties) as TourDifficulty[];
+    this.difficulty = all[(all.indexOf(this.difficulty) + 1) % all.length];
+  }
+
+  /** Go on tour, from the select screen or straight from the title, in place of the one under way if there is one. Ignores a driver who is not in the roster or still locked. */
+  startTour(driver: string, difficulty: TourDifficulty): void {
+    if (this.touring || (this.phase !== 'select' && this.phase !== 'title')) return;
+    if (!this.roster.some((d) => d.id === driver) || !this.isDriverUnlocked(driver)) return;
+    this.joinTour(this.book.begin(driver, difficulty), false);
+  }
+
+  /** Go on with the tour under way, from the title: on to whatever comes next in it. */
+  resumeTour(): void {
+    if (this.phase === 'title' && this.book.current) this.joinTour(this.book.current, true);
+  }
+
+  /** From the hub to the grid of the next stop, once it is `ready`. */
+  nextStop(): void {
+    if (this.phase === 'tour' && this.tour?.next?.kind === 'stop' && this.ready) this.lineUp(true);
+  }
+
+  /** From the results of a stop to whatever comes next: a bonus stage, the hub or the closing screen. */
+  openHub(): void {
+    if (this.phase === 'results' && this.touring) this.goOn();
+  }
+
+  /** Give up the tour and forget about it, from the hub. */
+  abandonTour(): void {
+    if (this.phase !== 'tour' || !this.tour?.next) return;
+    this.book.close(null);
+    this.quit();
+  }
+
+  private joinTour(state: TourState, resumed: boolean): void {
+    this.mode = 'tour';
+    this.touring = true;
+    this.trying = null;
+    this.showTour(state);
+    this.bus.emit('tourStarted', { driver: state.driver, difficulty: state.difficulty, resumed });
+    this.goOn();
+  }
+
+  private showTour(state: TourState | null): void {
+    this.tour = state && viewTour(this.tourDef, state, this.roster);
+  }
+
+  private saveTour(state: TourState): void {
+    this.book.save(state);
+    this.showTour(state);
+  }
+
+  /** To whatever comes next in the tour. */
+  private goOn(): void {
+    const { next } = this.tour!;
+    if (next?.kind === 'bonus') {
+      this.bonus = createBonus(next.stage, this.driver);
+      this.setPhase('bonus');
+      return;
+    }
+    if (!next) return this.closeTour();
+    const { stop, index } = next;
+    this.place = new VenuePick(this.venues, trackId(stop.venue, stop.variant));
+    const moved = this.moveIn(withLaps(this.place.track, stop.laps));
+    this.resetRace();
+    this.setPhase('tour');
+    if (moved) this.announceVenue();
+    this.bus.emit('stopAnnounced', { stop: index, rival: this.tour!.rival });
+  }
+
+  private closeTour(): void {
+    const { state, outcome } = this.tour!;
+    const { driver, difficulty } = state;
+    const { place, bandPlace, cut } = outcome!;
+    const locked = this.roster.filter((d) => !this.isDriverUnlocked(d.id));
+    this.book.close(cut ? null : { driver, difficulty, place });
+    this.resetRace();
+    this.setPhase('tour');
+    this.bus.emit('tourFinished', { place, bandPlace, cut });
+    if (cut) return;
+    for (const { id } of this.wardrobe.award(this.who, place === 1 ? ['tourFinish', 'tourWin'] : ['tourFinish'])) this.bus.emit('unlock', { driver, livery: id });
+    for (const { id } of locked) if (this.isDriverUnlocked(id)) this.bus.emit('driverUnlocked', { id });
+  }
+
+  /** Back to where Free Race was left. Returns whether that is somewhere else. */
+  private leaveTour(): boolean {
+    this.touring = false;
+    this.bonus = null;
+    this.place = this.free;
+    this.showTour(this.book.current);
+    return this.moveIn(this.place.track);
+  }
+
+  /** Start a race with the current driver and venue, once it is `ready`: from the venue screen or the tour hub, or in Free Race again from results or pause. Bots start straight from the title. */
   start(): void {
-    if (this.phase === 'countdown' || this.phase === 'racing' || !this.ready) return;
-    const card = this.phase === 'venue';
+    if (this.touring) this.nextStop();
+    else if (this.phase !== 'countdown' && this.phase !== 'racing' && this.ready) this.lineUp(this.phase === 'venue');
+  }
+
+  /** To the countdown, with or without the driver's title card in front of it. */
+  private lineUp(card: boolean): void {
+    this.starts++;
     this.resetRace();
     if (card) this.timer += TITLE_CARD;
     this.setPhase('countdown');
     if (!card) this.bus.emit('countdown', { n: COUNTDOWN_FROM });
   }
 
-  /** The Retry button: another go, from results or pause. */
-  retry(): void {
-    if ((this.phase === 'results' || this.phase === 'paused') && this.phaseTime >= MENU_DELAY) this.start();
+  /** Whether there is another go to be had at this race, from results or pause. On tour it takes an encore, and only the clock running out can be taken back. */
+  get canRetry(): boolean {
+    if (this.phase !== 'results' && this.phase !== 'paused') return false;
+    if (!this.touring) return true;
+    return this.tour!.state.encores > 0 && (this.phase === 'paused' || this.lastResult?.outcome === 'timeUp');
   }
 
-  /** The Next button: on along the tour, from the results. */
+  /** The Retry button: another go, if there is one to be had. */
+  retry(): void {
+    if (!this.canRetry || !this.ready || this.phaseTime < MENU_DELAY) return;
+    if (this.touring) {
+      const { state } = this.tour!;
+      this.saveTour(useEncore(this.phase === 'results' ? takeBack(state) : state));
+      this.bus.emit('encoreUsed', { left: this.tour!.state.encores });
+    }
+    this.lineUp(false);
+  }
+
+  /** The Next button: on to the next venue, from the results of Free Race. */
   next(): void {
     if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.openNextVenue();
   }
@@ -287,19 +484,23 @@ export class Game implements GameView {
     else this.quit();
   }
 
-  /** Back to the title from any menu, or abandon a paused race. */
+  /** Back to the title from any menu, or abandon a paused race. A tour can be gone on with from there, from the stop it had got to. */
   quit(): void {
     if (this.phase === 'title' || this.phase === 'countdown' || this.phase === 'racing') return;
+    const moved = this.touring && this.leaveTour();
+    this.mode = 'free';
     this.resetRace();
     this.setPhase('title');
+    if (moved) this.announceVenue();
   }
 
-  /** The single "advance" button: title → select → venue → race, results → select. */
+  /** The single "advance" button: title → select → venue → race, results → select. On tour, select → hub → race, results → hub. */
   confirm(): void {
     if (this.phase === 'title') this.openSelect();
-    else if (this.phase === 'select') this.openVenue();
+    else if (this.phase === 'select') this.mode === 'tour' ? this.startTour(this.who.id, this.difficulty) : this.openVenue();
     else if (this.phase === 'venue') this.start();
-    else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.openSelect();
+    else if (this.phase === 'tour') this.tour?.next ? this.nextStop() : this.quit();
+    else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.touring ? this.openHub() : this.openSelect();
   }
 
   togglePause(): void {
@@ -328,9 +529,16 @@ export class Game implements GameView {
         if (this.currentRace.result) {
           this.lastResult = this.currentRace.result;
           this.endEffects();
-          if (this.lastResult.outcome === 'finish') this.log.add(this.track.def.id, featsOf(this.lastResult));
-          this.setPhase('results');
-          this.awardLiveries(this.lastResult);
+          if (this.touring) this.finishStop(this.lastResult);
+          else this.finishFreeRace(this.lastResult);
+        }
+        break;
+      case 'bonus':
+        this.bonus!.update(dt, input);
+        if (this.bonus!.result) {
+          this.saveTour(recordBonus(this.tour!.state, this.bonus!.result));
+          this.bonus = null;
+          this.goOn();
         }
         break;
       case 'results':
@@ -341,11 +549,27 @@ export class Game implements GameView {
     }
   }
 
+  private finishFreeRace(result: RaceResult): void {
+    if (result.outcome === 'finish') this.log.add(this.track.def.id, featsOf(result));
+    this.setPhase('results');
+    this.awardLiveries(result);
+  }
+
+  private finishStop(result: RaceResult): void {
+    const mine = () => this.tour!.standings.find((s) => s.id === this.who.id)!;
+    const before = mine();
+    this.saveTour(recordStop(this.tour!.state, stopResult(result, this.racers)));
+    const after = mine();
+    this.setPhase('results');
+    this.awardLiveries(result);
+    this.bus.emit('stopFinished', { points: after.points - before.points, standingsBefore: before.position, standingsAfter: after.position });
+  }
+
   /** Rivals are always stepped without the bus: its car events are about the player. */
   private moveCars(dt: number, input: CarInput, bus?: EventBus): void {
-    const { racers, track } = this;
+    const { racers, track, hazards } = this;
     const inputs = racers.slice(1).map((self) => {
-      const wanted = this.drivers.get(self.id)!.update({ self, racers, dt });
+      const wanted = this.drivers.get(self.id)!.update({ self, racers, hazards, dt });
       return self.finished ? coolDown(wanted, self.car) : wanted;
     });
     this.player.input = input;
@@ -357,6 +581,7 @@ export class Game implements GameView {
 
     const contacts = resolveContacts(racers, track);
     if (!bus) return;
+    this.tricks?.update(dt);
     for (const { a, b, speed, by } of contacts) {
       const ids = { a: racers[a].id, b: racers[b].id };
       const pair = `${ids.a} ${ids.b}`;
@@ -383,37 +608,67 @@ export class Game implements GameView {
     return { throttle: 0, brake: this.car.speed > 1 ? 0.6 : 0, steer: 0, showtime: false };
   }
 
-  /** Close off a drift or Showtime that the end of the race cuts short, so that subscribers see it end. */
+  /** Close off a drift, Showtime or trick that the end of the race cuts short, so that subscribers see it end. */
   private endEffects(): void {
     const { car } = this;
     if (car.drifting) this.bus.emit('driftEnd', { duration: car.driftTime });
     if (car.showtime > 0) this.bus.emit('showtimeEnd', {});
     Object.assign(car, { drifting: false, driftSide: 0, driftTime: 0, showtime: 0 });
+    this.tricks?.clear();
   }
 
   private awardLiveries(result: RaceResult): void {
     if (result.outcome !== 'finish') return;
     const { id } = this.driver;
-    for (const livery of this.wardrobe.award(this.pick.current, featsOf(result))) this.bus.emit('unlock', { driver: id, livery: livery.id });
+    for (const livery of this.wardrobe.award(this.who, featsOf(result))) this.bus.emit('unlock', { driver: id, livery: livery.id });
   }
 
-  /** Everything that belongs to a track. */
-  private moveIn(): void {
-    const { track } = this;
-    this.drivers = new Map(this.roster.map((d) => [d.id, createDriver(d.ai, d.spec, track)]));
-    this.book = new RecordBook(track, this.store);
+  /** Everything that belongs to a track, and to a stop of the tour. Returns whether the track is another one. */
+  private moveIn(track: Track): boolean {
+    const moved = track !== this.here;
+    this.here = track;
+    this.drivers = new Map((this.touring ? this.rivals() : this.roster).map((d) => [d.id, createDriver(this.profileOf(d), d.spec, track)]));
+    this.times = new RecordBook(track, this.store);
+    return moved;
+  }
+
+  private get stop() {
+    const next = this.touring ? this.tour?.next : null;
+    return next?.kind === 'stop' ? next : null;
+  }
+
+  private rivals(): DriverDef[] {
+    const { stop } = this;
+    return stop ? rivalsAt(stop.stop, this.who.id, this.roster) : rivalsOf(this.who.id, this.roster);
+  }
+
+  /** How they race: on tour that depends on the difficulty, the leg, and whether they are the one to beat. */
+  private profileOf({ id, ai }: DriverDef): AiProfile {
+    const { stop, tour } = this;
+    if (!stop || !tour) return ai;
+    const { def, state, rival } = tour;
+    const profile = tuned(ai, [def.difficulties[state.difficulty], def.legs[legOf(def, stop.index)].rivals]);
+    return id === rival ? { ...profile, grudge: GRUDGE } : profile;
+  }
+
+  private startTricks(): TrickDirector | null {
+    const level = this.touring ? (this.stop?.stop.tricks ?? 0) : this.tricksOn ? FREE_TRICKS : 0;
+    if (level === 0) return null;
+    const seed = this.touring ? raceSeed(this.tour!.state) : this.starts;
+    return new TrickDirector({ tricks: TRICKS, track: this.track, racers: this.racers, level, seed, bus: this.bus });
   }
 
   private resetRace(trying: LiveryId | null = null): void {
     this.trying = trying;
     const replacing = this.racers.length > 0;
     if (replacing) this.endEffects();
-    this.racers = createRacers(this.track, this.driver, rivalsOf(this.driver.id, this.roster), this.transmission === 'manual');
+    this.racers = createRacers(this.track, this.driver, this.rivals(), this.transmission === 'manual');
     for (const driver of this.drivers.values()) driver.reset();
     this.contactAgain.clear();
-    this.currentRace = new Race(this.track, this.bus, this.book, this.racers);
+    this.tricks = this.startTricks();
+    this.currentRace = new Race(this.track, this.bus, this.times, this.racers);
     this.timer = COUNTDOWN_FROM;
-    if (replacing) this.bus.emit('gridReset', { player: this.driver.id });
+    if (replacing) this.bus.emit('gridReset', { player: this.driver.id, rivals: this.racers.slice(1).map((r) => r.id) });
   }
 
   private setPhase(phase: GamePhase): void {

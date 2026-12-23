@@ -1,16 +1,18 @@
 // Lays the venue screen out with a full tour of stand-ins (src/dev/fake-tour.ts), in every shape of window, and checks that
 // nothing on it runs into the MC cards, the edge of the window or each other: `node scripts/venue-screens.mjs [shotDir]`
-// The title gets the same check.
+// The title gets the same check, and so do the tour hub and its closing screen, on the real tour: `--tour` for only those.
 // The cards are filled with a line as long as the line bank allows. Then the same for the prompts of the results, which
 // takes a minute more, because somebody has to run out of time first. `--no-results` leaves that out, and `--title` everything but the title.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { savedTour } from './saved-tour.mjs';
 
 const args = process.argv.slice(2);
 const results = !args.includes('--no-results');
 const titleOnly = args.includes('--title');
+const tourOnly = args.includes('--tour');
 const shotDir = args.find((a) => !a.startsWith('--')) ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
@@ -18,7 +20,7 @@ const SIZES = [[1920, 1080], [1280, 720], [960, 540], [854, 480], [800, 600], [1
 const LINE = 'Neon Boardwalk! Somebody told the seagulls about the chips!!';
 const PLAYED = {
   'rouge-racer:driver': 'glim',
-  'rouge-racer:tour': JSON.stringify({ 'neon-boardwalk': ['finish', 'win'], 'neon-boardwalk:reverse': ['finish'], 'fake-thin:night': ['finish'], 'fake-tall': ['finish', 'win'] }),
+  'rouge-racer:venue-log': JSON.stringify({ 'neon-boardwalk': ['finish', 'win'], 'neon-boardwalk:reverse': ['finish'], 'fake-thin:night': ['finish'], 'fake-tall': ['finish', 'win'] }),
 };
 
 /** Adds the stand-ins to the tour, for whoever imports it. */
@@ -47,6 +49,15 @@ async function recordsFor(page, venue, variant) {
 }
 
 const reach = (page, phase, timeout = 120_000) => page.waitForSelector(`#ui[data-phase=${phase}]`, { state: 'attached', timeout });
+
+/** The tour goes to venues that the stand-ins have taken the place of. */
+async function realTour() {
+  const real = await (await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' })).listen();
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
+  page.on('pageerror', (e) => problems.push(`page error: ${e}`));
+  await page.goto(real.resolvedUrls.local[0]);
+  return { page, stop: () => Promise.all([page.close(), real.close()]) };
+}
 
 async function open(venue, variant, records) {
   // Without motion everything is where it ends up.
@@ -107,9 +118,12 @@ async function check(page, label, parts) {
   }
 }
 
-{
+if (!tourOnly) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
   await page.goto(server.resolvedUrls.local[0]);
+  // With as much on the menu as there can be.
+  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(5)));
+  await page.reload();
   await reach(page, 'title');
   // Past the first idle remark.
   await page.waitForTimeout(9000);
@@ -117,8 +131,20 @@ async function check(page, label, parts) {
   await page.close();
 }
 
+const TOUR = { hub: ['.rr-hub .rr-tour-head', '.rr-hub-bill', '.rr-hub .rr-tour-table', '.rr-hub .rr-prompt'], end: ['.rr-tour-end .rr-results-head', '.rr-tour-end .rr-tour-table', '.rr-end-band', '.rr-tour-end .rr-prompt', '.rr-tour-end .rr-prize'] };
+for (const [name, stops] of titleOnly ? [] : [['hub', 5], ['end', 12]]) {
+  const { page, stop } = await realTour();
+  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(stops, 'cortina')));
+  await page.reload();
+  await page.keyboard.press('Enter');
+  await reach(page, 'tour');
+  await page.waitForTimeout(12_000);
+  await check(page, name, TOUR[name]);
+  await stop();
+}
+
 const SCREEN = ['.rr-tour-head', '.rr-stop', '.rr-poster', '.rr-venue-foot .rr-prompt'];
-for (const [venue, variant, records] of titleOnly ? [] : [['neon-boardwalk', 'standard', true], ['fake-compact', 'extended', false], ['fake-thin', 'reverse', true], ['fake-tall', 'night', true]]) {
+for (const [venue, variant, records] of titleOnly || tourOnly ? [] : [['neon-boardwalk', 'standard', true], ['fake-compact', 'extended', false], ['fake-thin', 'reverse', true], ['fake-tall', 'night', true]]) {
   const page = await open(venue, variant, records);
   // Until the introduction is over, or the MCs would type over the lines put on their cards.
   await page.waitForTimeout(9000);

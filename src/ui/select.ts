@@ -1,11 +1,13 @@
 import type { CarRatings } from '../car/ratings';
 import type { GameView } from '../core/game';
 import type { DriverDef, LiveryId } from '../race/roster';
+import { featFor } from '../race/unlocks';
 import { CAST } from './cast';
 import { button, CAPS, type Caps, el, keyCaps, prompt, Readout, replay } from './dom';
 import { BANDS, cssColor } from './field';
-import { LiveryPicker, LockNotice } from './livery';
+import { FEATS, LiveryPicker, LockNotice, PADLOCK } from './livery';
 import { portrait } from './portraits';
+import { DIFFICULTIES } from './tour-table';
 
 const MAX_RATING = 5;
 const AXES: [axis: keyof CarRatings, label: string][] = [
@@ -36,6 +38,8 @@ export interface SelectActions {
   dress(livery: LiveryId): void;
   next(): void;
   back(): void;
+  /** The next difficulty, for a tour. */
+  harder(): void;
 }
 
 /**
@@ -56,6 +60,9 @@ export interface SelectOption {
  */
 export class SelectScreen {
   private screen: HTMLElement;
+  private event: Readout;
+  private go: Readout;
+  private difficulty: Readout;
   private cards = new Map<string, HTMLElement>();
   private face: HTMLElement;
   private name: Readout;
@@ -69,13 +76,13 @@ export class SelectScreen {
   private lock: LockNotice;
   private shown: DriverDef['id'] | null = null;
 
-  constructor(root: HTMLElement, game: GameView, { select, dress, next, back }: SelectActions, options: readonly SelectOption[] = []) {
+  constructor(root: HTMLElement, game: GameView, { select, dress, next, back, harder }: SelectActions, options: readonly SelectOption[] = []) {
     const { roster } = game;
     const screen = (this.screen = el('rr-screen rr-select', root));
     const bill = el('rr-bill', screen);
     el('rr-live', bill, 'LIVE');
     el('rr-headline', bill, "TONIGHT'S LINE-UP");
-    el('rr-venue', bill, 'THE GLAMOUR PRIX');
+    this.event = new Readout('rr-venue', bill);
 
     const lineup = el('rr-cast', screen);
     const bands = Object.entries(BANDS)
@@ -92,6 +99,7 @@ export class SelectScreen {
         card.style.setProperty('--accent', cssColor(colors.accent));
         el('rr-cast-face', card).innerHTML = portrait(id, true);
         el('rr-cast-name', card, name.toUpperCase());
+        el('rr-cast-lock', card, FEATS[featFor('driver', id) ?? 'finish']).insertAdjacentHTML('afterbegin', PADLOCK);
         this.cards.set(id, card);
       }
     });
@@ -129,8 +137,9 @@ export class SelectScreen {
     this.liveries = new LiveryPicker(slots, game, dress);
 
     const foot = el('rr-select-foot', screen);
-    prompt(el('rr-prompt-main', foot), CAPS.confirm, 'CHOOSE VENUE', next);
+    this.go = prompt(el('rr-prompt-main', foot), CAPS.confirm, '', next);
     const prompts = el('rr-prompts', foot);
+    this.difficulty = prompt(prompts, CAPS.next, '', harder);
     const choose = el('rr-prompt', prompts);
     keyCaps(choose, CAPS.steer);
     el('rr-prompt-label', choose, 'CHOOSE');
@@ -141,6 +150,13 @@ export class SelectScreen {
     for (const { option, value } of this.options) value.set(option.value(game));
     this.liveries.update(game);
     this.lock.update(game);
+    const onTour = game.mode === 'tour';
+    this.event.set(onTour ? 'THE GLAMOUR PRIX' : 'FREE RACE');
+    this.go.set(onTour ? 'START THE TOUR' : 'CHOOSE VENUE');
+    this.difficulty.el.parentElement!.hidden = !onTour;
+    this.difficulty.set(DIFFICULTIES[game.difficulty]);
+    // Nobody but a silhouette until they can be picked.
+    for (const [id, card] of this.cards) card.classList.toggle('rr-locked', !game.isDriverUnlocked(id));
     const { driver } = game;
     if (driver.id === this.shown) return;
     this.shown = driver.id;

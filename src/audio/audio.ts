@@ -13,6 +13,8 @@ import { type StingerName, finishStinger } from './stingers';
 
 const PUMP_MS = 30;
 const WALL_HIT_GAP = 0.12;
+/** A trick that lands on the player sounds like a wall hit at this speed, m/s. */
+const TRICK_THUMP = 7;
 /** Seconds between knocks: the player's own, and those overheard from the pack. */
 const CONTACT_GAP = { own: 0.12, others: 0.3 };
 /** How long a browser may take to start the sound after a gesture. */
@@ -96,6 +98,12 @@ export class GameAudio {
       if (now - this.lastContact[whose] < CONTACT_GAP[whose]) return;
       this.lastContact[whose] = now;
       this.rig?.contact(now, hit);
+    });
+    bus.on('trick', ({ target, phase }) => {
+      if (phase === 'warn' && target === this.racers[0]?.id) this.sting('trickWarn');
+    });
+    bus.on('trickResult', ({ who, result }) => {
+      if (this.listening && result === 'hit' && who === this.racers[0]?.id) this.rig?.wallHit(this.now(), TRICK_THUMP);
     });
     bus.on('wallHit', ({ speed }) => {
       const now = this.now();
@@ -204,7 +212,7 @@ export class GameAudio {
       this.raceOverAt = this.now();
     }
     if (phase === 'paused') this.sting('pause');
-    else if (previous !== 'countdown' && previous !== 'racing') this.sting('confirm');
+    else if (previous !== 'countdown' && previous !== 'racing' && previous !== 'bonus') this.sting('confirm');
 
     if (phase === 'countdown') this.rig?.stopMusic();
     // A pause during the countdown stays silent; every other phase has music.

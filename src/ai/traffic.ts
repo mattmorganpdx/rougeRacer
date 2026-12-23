@@ -1,5 +1,7 @@
 import type { CarSpec } from '../car/types';
 import type { Racer } from '../race/racers';
+import { gapAlong } from '../race/tricks/road';
+import type { Hazard } from '../race/tricks/types';
 import type { Track } from '../track/types';
 import type { RacingLine } from './line';
 import type { AiProfile } from './types';
@@ -18,6 +20,7 @@ export interface TrafficPlan {
 /** Another car as seen from this one. */
 interface Neighbour {
   id: string;
+  isPlayer: boolean;
   /** Metres along the road from this car's middle to theirs. */
   gap: number;
   /** Metres right of the centreline. */
@@ -50,6 +53,9 @@ const LOYALTY = 2.5;
 /** Metres behind a car it follows at, and m/s of closing speed it allows itself per metre more than that. */
 const FOLLOW_GAP = 1.5;
 const FOLLOW_CLOSING = 0.9;
+/** Seconds ahead that a hazard on the road is steered round, and the metres left beside it. */
+const HAZARD_TIME = 1.6;
+const HAZARD_ROOM = 0.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -83,7 +89,8 @@ export class Traffic {
   private shift = 0;
   /** The side each car near by is being passed on. */
   private sides = new Map<string, Side>();
-  private room: number;
+  /** Metres left beside anybody, and beside the player. */
+  private room: { usual: number; player: number };
 
   constructor(
     private profile: AiProfile,
@@ -91,7 +98,8 @@ export class Traffic {
     private track: Track,
     private line: RacingLine,
   ) {
-    this.room = ROOM[0] + (ROOM[1] - ROOM[0]) * profile.aggression;
+    const room = (aggression: number) => ROOM[0] + (ROOM[1] - ROOM[0]) * aggression;
+    this.room = { usual: room(profile.aggression), player: room(Math.min(1, profile.aggression + (profile.grudge ?? 0))) };
   }
 
   reset(): void {
@@ -100,7 +108,7 @@ export class Traffic {
     this.sides.clear();
   }
 
-  plan(self: Readonly<Racer>, racers: readonly Readonly<Racer>[], dt: number): TrafficPlan {
+  plan(self: Readonly<Racer>, racers: readonly Readonly<Racer>[], dt: number, hazards: readonly Readonly<Hazard>[] = []): TrafficPlan {
     const { car } = self;
     const { samples, sampleSpacing } = this.track;
     const at = (s: number) => Math.floor(s / sampleSpacing) % samples.length;
@@ -113,9 +121,20 @@ export class Traffic {
     let speed = Infinity;
     let want = line;
 
+    for (const { id, by, s, lateral, halfLength, halfWidth } of hazards) {
+      const gap = gapAlong(car.s, s, this.track.length);
+      if (by === self.id || gap < -halfLength - this.spec.halfLength || gap > SIGHT + v * HAZARD_TIME) continue;
+      const berth = this.spec.halfWidth + halfWidth + HAZARD_ROOM;
+      const side = passingSide(lateral, berth, road, want, this.sides.get(id));
+      if (side === null) continue;
+      this.sides.set(id, side);
+      if (side === 1) road.lo = Math.max(road.lo, lateral + berth);
+      else road.hi = Math.min(road.hi, lateral - berth);
+    }
+
     for (const other of this.near(self, racers, v)) {
       const { gap, id, length } = other;
-      const berth = this.spec.halfWidth + other.halfWidth + this.room;
+      const berth = this.spec.halfWidth + other.halfWidth + (other.isPlayer ? this.room.player : this.room.usual);
       const beside = Math.abs(gap) < length + 0.8;
       const apart = other.lateral - car.lateral;
       if (gap < -length - 0.8) {
@@ -169,14 +188,14 @@ export class Traffic {
       const { tangent } = samples[Math.floor(r.car.s / sampleSpacing) % samples.length];
       const speed = r.car.vx * tangent.x + r.car.vz * tangent.z;
       if (gap > SIGHT + Math.max(0, v - speed) * CLOSING_TIME) continue;
-      found.push({ id: r.id, gap, lateral: r.car.lateral, speed, halfWidth: r.spec.halfWidth, length: self.spec.halfLength + r.spec.halfLength });
+      found.push({ id: r.id, isPlayer: r.isPlayer, gap, lateral: r.car.lateral, speed, halfWidth: r.spec.halfWidth, length: self.spec.halfLength + r.spec.halfLength });
     }
     return found.sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap));
   }
 
   /** Where to be with `behind` about to come past. */
   private blocked(behind: Neighbour, v: number, want: number): number {
-    const { defend } = this.profile;
+    const defend = Math.min(1, this.profile.defend + (behind.isPlayer ? (this.profile.grudge ?? 0) : 0));
     if (defend === 0 || behind.speed < v + 0.5) return want;
     return want + clamp(behind.lateral - want, -4, 4) * defend;
   }

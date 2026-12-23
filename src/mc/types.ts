@@ -1,3 +1,4 @@
+import type { TrickId } from '../race/tricks';
 import type { VariantId } from '../track/types';
 
 export type McSpeaker = 'rex' | 'synthia';
@@ -38,7 +39,16 @@ export type McCategory =
   | 'contact'
   | 'rivalWin'
   | 'rivalHome'
-  | 'unlock';
+  | 'unlock'
+  | 'tourHub'
+  | 'rivalNamed'
+  | 'standings'
+  | 'tourWon'
+  | 'tourLost'
+  | TrickCategory;
+
+/** For tricks aimed at the player. */
+export type TrickCategory = 'trickWarn' | 'trickHit' | 'trickDodged';
 
 type Misfire = 'razz' | 'moxie' | 'squall' | 'cortina';
 type Lumigram = 'glim' | 'kit' | 'azure' | 'shay' | 'rev';
@@ -52,6 +62,7 @@ export type McSlot =
   | 'countdown.pick'
   | 'countdown.grid'
   | 'countdown.retry'
+  | 'countdown.encore'
   | 'raceStart.field'
   | `overtake.${Misfire | Lumigram}`
   | `overtaken.${Misfire | Lumigram}`
@@ -69,7 +80,11 @@ export type McSlot =
   | 'newRecord.beaten'
   | 'timeUp.podium'
   | 'timeUp.midfield'
-  | 'timeUp.last';
+  | 'timeUp.last'
+  | 'standings.up'
+  | 'standings.down'
+  | 'tourLost.cut'
+  | `${TrickCategory}.${TrickId}`;
 
 /** Beats about any rival in a band, which join the set of each of them. */
 export type McPool = `${'overtake' | 'overtaken'}.${'lumigrams' | 'misfires'}` | 'contact.misfires';
