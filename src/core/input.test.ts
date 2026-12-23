@@ -360,7 +360,7 @@ describe('last-used device', () => {
 describe('drifting from the keyboard', () => {
   const track = buildTrack({
     id: 'test',
-    name: 'Test',
+    name: 'Test', theme: '', song: '',
     laps: 1,
     defaultWidth: 1600,
     startTime: 60,

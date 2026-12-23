@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inTunnel, mixFor } from './mix';
+import { isIndoors, mixFor } from './mix';
 import { parseSettings } from './settings';
 
 describe('mixFor', () => {
@@ -22,7 +22,7 @@ describe('mixFor', () => {
     expect(mixFor('racing', false, false)).toMatchObject({ rivals: 1, shimmer: 1, contact: 1 });
     expect(mixFor('countdown', false, false).rivals).toBeGreaterThan(0);
     expect(mixFor('results', false, false).rivals).toBeLessThan(mixFor('results', false, false).car);
-    for (const phase of ['title', 'select', 'paused'] as const) {
+    for (const phase of ['title', 'select', 'venue', 'paused'] as const) {
       expect(mixFor(phase, false, false)).toMatchObject({ rivals: 0, shimmer: 0, contact: 0 });
     }
   });
@@ -33,7 +33,7 @@ describe('mixFor', () => {
     expect(own.shimmer).toBe(0);
   });
 
-  it('dulls and lowers the music in a tunnel', () => {
+  it('dulls and lowers the music indoors', () => {
     const open = mixFor('racing', false, false);
     const tunnel = mixFor('racing', true, false);
     expect(tunnel.cutoff).toBeLessThan(open.cutoff);
@@ -41,15 +41,15 @@ describe('mixFor', () => {
   });
 });
 
-describe('inTunnel', () => {
-  it('matches tunnel zones only, including one that wraps the start line', () => {
+describe('isIndoors', () => {
+  it('matches zones with a roof only, including one that wraps the start line', () => {
     const zones = [
       { kind: 'beach', from: 0.1, to: 0.3 },
-      { kind: 'tunnel', from: 0.4, to: 0.5 },
-      { kind: 'tunnel', from: 0.95, to: 1.05 },
+      { kind: 'tunnel', from: 0.4, to: 0.5, indoors: true },
+      { kind: 'hall', from: 0.95, to: 1.05, indoors: true },
     ] as const;
-    expect([0.02, 0.2, 0.45, 0.5, 0.7, 0.97].map((f) => inTunnel(zones, f))).toEqual([true, false, true, false, false, true]);
-    expect(inTunnel(undefined, 0.5)).toBe(false);
+    expect([0.02, 0.2, 0.45, 0.5, 0.7, 0.97].map((f) => isIndoors(zones, f))).toEqual([true, false, true, false, false, true]);
+    expect(isIndoors(undefined, 0.5)).toBe(false);
   });
 });
 

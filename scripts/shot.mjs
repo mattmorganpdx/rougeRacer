@@ -1,6 +1,7 @@
 // Headless smoke shot of the built game: `pnpm shot [out.png] [seconds] [keys] [phase] [WxH] [query] [driver] [transmission] [livery]`
+// --venue <id> and --variant standard|reverse|night|extended, anywhere among those, say where. Default Neon Boardwalk, standard.
 // keys: comma-separated KeyboardEvent codes held for the whole run, e.g. ArrowUp,ArrowRight
-// phase: title | select | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
+// phase: title | select | venue | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
 // results is the time-up version: the car waits on the grid until the clock runs out, which takes over half a minute.
 // WxH: viewport, default 960x540
 // driver: who to be, by id, default glim
@@ -9,8 +10,10 @@
 // query: dev-only URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
+import { venueArgs } from './venue-args.mjs';
 
-const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = '', driver = 'glim', transmission = 'automatic', livery = 'house'] = process.argv.slice(2);
+const { args, venue = 'neon-boardwalk', variant } = venueArgs();
+const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = '', driver = 'glim', transmission = 'automatic', livery = 'house'] = args;
 const [width, height] = size.split('x').map(Number);
 // The switches are compiled out of the build, so those shots come from the dev server.
 const server = query
@@ -26,6 +29,7 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 await page.addInitScript((picks) => Object.assign(localStorage, picks), {
   'rouge-racer:driver': driver,
   'rouge-racer:transmission': transmission,
+  'rouge-racer:venue': variant === 'standard' ? venue : `${venue}:${variant}`,
   'rouge-racer:liveries': JSON.stringify({ [driver]: { unlocked: [livery], worn: livery } }),
 });
 await page.goto(query ? `${url}?${query}` : url);
@@ -34,7 +38,11 @@ const reach = (name) => page.waitForSelector(`#ui[data-phase=${name}]`, { state:
 if (phase !== 'title') {
   await page.keyboard.press('Enter');
   await reach('select');
-  if (phase !== 'select') await page.keyboard.press('Enter');
+  if (phase !== 'select') {
+    await page.keyboard.press('Enter');
+    await reach('venue');
+    if (phase !== 'venue') await page.keyboard.press('Enter');
+  }
 }
 if (phase === 'paused') {
   await reach('racing');

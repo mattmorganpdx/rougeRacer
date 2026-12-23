@@ -1,10 +1,8 @@
 /**
- * "Neon Tide" — the original Neon Boardwalk theme, as data. D minor, 124 bpm, 32 bars (about one lap):
- * verse, lift, verse again, breakdown. Pure: `songStep` says which notes begin on a step, nothing here makes sound.
+ * What a song is, and how to write one as patterns. Pure: a `Song` says which notes begin on a step, nothing here makes
+ * sound. The songs themselves are in `songs/`.
  */
-export const BPM = 124;
 export const STEPS_PER_BAR = 16;
-export const STEP_SECONDS = 60 / BPM / 4;
 
 export type Voice = 'kick' | 'snare' | 'hat' | 'openHat' | 'tom' | 'bass' | 'arp' | 'pad' | 'lead' | 'clap' | 'tambourine';
 
@@ -27,7 +25,8 @@ export interface Chord {
   tones: readonly number[];
 }
 
-interface Section {
+/** A stretch of the song, one bar per chord. Patterns are 16 steps, one character each: `X` loud, `x` softer, `.` nothing. */
+export interface Section {
   name: string;
   chords: readonly Chord[];
   /** One bar per entry: space-separated `step:note:length`. */
@@ -44,6 +43,26 @@ interface Section {
   fill: { snare: string; tom: string };
 }
 
+/** Major or natural minor on a tonic such as 'D' or 'Bb'. */
+export interface Key {
+  tonic: string;
+  mode: 'major' | 'minor';
+}
+
+export interface Song {
+  title: string;
+  bpm: number;
+  /** Seconds per sixteenth note. */
+  stepSeconds: number;
+  /** Length in sixteenths, after which it loops. */
+  steps: number;
+  /** The one it starts in. Stingers are played in it. */
+  key: Key;
+  /** Every note that begins on `step`, which can be any integer. */
+  notesAt(step: number): SongNote[];
+  chordAt(step: number): Chord;
+}
+
 const NOTE_OFFSETS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** 'A4' → 69, 'C#5' → 73, 'Bb3' → 58. */
@@ -57,104 +76,18 @@ export function midiToHz(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
 }
 
-const chord = (bass: string, tones: string): Chord => ({ bass: noteToMidi(bass), tones: tones.split(' ').map(noteToMidi) });
+export const chord = (bass: string, tones: string): Chord => ({ bass: noteToMidi(bass), tones: tones.split(' ').map(noteToMidi) });
 
-const Dm9 = chord('D2', 'F3 A3 C4 E4');
-const Bbmaj7 = chord('Bb1', 'F3 A3 D4 F4');
-const Bbmaj9 = chord('Bb1', 'F3 A3 C4 D4');
-const Cadd9 = chord('C2', 'E3 G3 C4 D4');
-const Gm9 = chord('G1', 'F3 Bb3 D4 A4');
-const Gm7 = chord('G1', 'F3 G3 Bb3 D4');
-const Asus = chord('A1', 'E3 G3 A3 D4');
-const A7 = chord('A1', 'E3 G3 A3 C#4');
-const Fadd9 = chord('F2', 'F3 A3 C4 G4');
-const CoverE = chord('E2', 'E3 G3 C4 G4');
-const AoverCs = chord('C#2', 'E3 G3 A3 C#4');
+export interface SongPatterns {
+  title: string;
+  key: Key;
+  bpm: number;
+  sections: readonly Section[];
+  /** Extra percussion for the chorus layer, a bar of each. */
+  clap: string;
+  tambourine: string;
+}
 
-const verse: Section = {
-  name: 'verse',
-  chords: [Dm9, Dm9, Bbmaj7, Cadd9, Gm9, Gm9, Asus, A7],
-  lead: [
-    '0:D5:3 3:E5:3 6:F5:4 10:A5:2 12:G5:4',
-    '0:E5:6 6:C5:2 8:D5:6 14:C5:2',
-    '0:D5:3 3:F5:3 6:A5:4 10:Bb5:2 12:A5:4',
-    '0:G5:6 6:E5:2 8:C5:4 12:D5:2 14:E5:2',
-    '0:F5:3 3:D5:3 6:Bb4:2 8:D5:4 12:F5:2 14:G5:2',
-    '0:A5:6 6:G5:2 8:F5:4 12:D5:4',
-    '0:E5:3 3:D5:3 6:E5:2 8:G5:4 12:A5:4',
-    '0:A5:4 4:G5:2 6:E5:2 8:C#5:4 12:E5:4',
-  ],
-  bass: 'R..RO.R.R.5.O.R.',
-  arp: '0123213202132312',
-  kick: 'X...x...x...x.x.',
-  snare: '....X.......X...',
-  hat: 'x.xxx.xxx.xxx.xx',
-  openHat: '..............x.',
-  fill: { snare: '....X.......X.xx', tom: '........3.32.21.' },
-};
-
-const lift: Section = {
-  name: 'lift',
-  chords: [Fadd9, CoverE, Gm7, Bbmaj7, Fadd9, AoverCs, Dm9, Cadd9],
-  lead: [
-    '0:C6:6 6:A5:2 8:G5:4 12:A5:4',
-    '0:G5:3 3:E5:3 6:G5:2 8:C6:6 14:D6:2',
-    '0:D6:4 4:C6:2 6:Bb5:4 10:G5:2 12:Bb5:4',
-    '0:A5:6 6:F5:2 8:D5:4 12:F5:2 14:G5:2',
-    '0:A5:3 3:C6:3 6:F6:4 10:E6:2 12:C6:4',
-    '0:C#6:6 6:A5:2 8:G5:4 12:E5:4',
-    '0:F5:3 3:A5:3 6:D6:4 10:C6:2 12:A5:4',
-    '0:G5:4 4:A5:2 6:G5:2 8:E5:4 12:D5:2 14:E5:2',
-  ],
-  bass: 'R.O.R.O.R.O.R.OO',
-  arp: '0.12.3.45.3.4.32',
-  kick: 'X...x...x..xx...',
-  snare: '....X.......X..x',
-  hat: 'x...x...x...x...',
-  openHat: '..x...x...x...x.',
-  fill: { snare: '....X..xX.x.XxXx', tom: '................' },
-};
-
-const verseAgain: Section = {
-  ...verse,
-  name: 'verse again',
-  lead: [
-    ...verse.lead.slice(0, 6),
-    '0:D5:3 3:E5:3 6:G5:2 8:A5:4 12:D6:4',
-    '0:C#6:4 4:A5:2 6:G5:2 8:E5:4 12:A5:4',
-  ],
-  bass: 'R.RRO.R.R.R5O.5.',
-  arp: '3210.1234.3210.2',
-};
-
-const breakdown: Section = {
-  name: 'breakdown',
-  chords: [Bbmaj9, Bbmaj9, Cadd9, Cadd9, Dm9, Dm9, Gm7, A7],
-  lead: [
-    '0:D5:2 2:F5:2 4:A5:4 8:C6:4 12:A5:4',
-    '0:D6:6 6:C6:2 8:A5:4 12:F5:4',
-    '0:E5:2 2:G5:2 4:C6:4 8:D6:4 12:C6:4',
-    '0:G5:6 6:E5:2 8:D5:4 12:E5:4',
-    '0:F5:2 2:A5:2 4:D6:4 8:E6:4 12:D6:4',
-    '0:C6:6 6:A5:2 8:F5:4 12:E5:4',
-    '0:D5:2 2:F5:2 4:G5:2 6:Bb5:2 8:D6:4 12:F6:4',
-    '0:E6:4 4:C#6:2 6:A5:2 8:G5:4 12:E5:2 14:C#5:2',
-  ],
-  bass: 'R.....R...5.R...',
-  arp: '0.2.4.3.5.4.3.2.',
-  kick: 'X.........x.....',
-  snare: '........X.......',
-  hat: '..x...x...x...x.',
-  openHat: '................',
-  fill: { snare: 'x...x...x.x.xxXX', tom: '..3...2...1.....' },
-};
-
-export const SECTIONS: readonly Section[] = [verse, lift, verseAgain, breakdown];
-export const SONG_BARS = SECTIONS.reduce((n, s) => n + s.chords.length, 0);
-export const SONG_STEPS = SONG_BARS * STEPS_PER_BAR;
-
-const CLAP = '....X.......X.x.';
-const TAMBOURINE = 'x.xXx.xXx.xXx.xX';
 const TOMS: Record<string, number> = { '3': 52, '2': 47, '1': 41 };
 
 function parseLead(bar: string): { at: number; midi: number; steps: number }[] {
@@ -164,70 +97,96 @@ function parseLead(bar: string): { at: number; midi: number; steps: number }[] {
   });
 }
 
-interface Bar {
-  section: Section;
-  chord: Chord;
-  lead: ReturnType<typeof parseLead>;
-  isFill: boolean;
-}
+/**
+ * The usual band: drums, bass, arp and pads throughout, and the lead with extra percussion as the chorus layer. Throws if
+ * a pattern is not a bar long or a chord has no bar of lead.
+ */
+export function compose({ title, key, bpm, sections, clap, tambourine }: SongPatterns): Song {
+  for (const s of sections) {
+    const patterns = [s.bass, s.arp, s.kick, s.snare, s.hat, s.openHat, s.fill.snare, s.fill.tom, clap, tambourine];
+    if (patterns.some((p) => p.length !== STEPS_PER_BAR)) throw new Error(`${title}, ${s.name}: every pattern has to be ${STEPS_PER_BAR} steps`);
+    if (s.lead.length !== s.chords.length) throw new Error(`${title}, ${s.name}: ${s.lead.length} bars of lead for ${s.chords.length} chords`);
+  }
+  const bars = sections.flatMap((section) =>
+    section.chords.map((c, i) => ({
+      section,
+      chord: c,
+      lead: parseLead(section.lead[i]),
+      isFill: i === section.chords.length - 1,
+    })),
+  );
+  const steps = bars.length * STEPS_PER_BAR;
+  const barAt = (step: number) => bars[Math.floor(wrap(step, steps) / STEPS_PER_BAR)];
 
-const BARS: readonly Bar[] = SECTIONS.flatMap((section) =>
-  section.chords.map((c, i) => ({
-    section,
-    chord: c,
-    lead: parseLead(section.lead[i]),
-    isFill: i === section.chords.length - 1,
-  })),
-);
+  const notesAt = (step: number): SongNote[] => {
+    const { section, chord: c, lead, isFill } = barAt(step);
+    const i = wrap(step, STEPS_PER_BAR);
+    const out: SongNote[] = [];
 
-export function chordAt(step: number): Chord {
-  return BARS[Math.floor(wrapStep(step) / STEPS_PER_BAR)].chord;
-}
+    const drum = (voice: Voice, pattern: string, layer: SongNote['layer'] = 'base') => {
+      const ch = pattern[i];
+      if (ch !== '.') out.push({ voice, layer, midi: 0, steps: 1, velocity: ch === 'X' ? 1 : 0.6 });
+    };
+    drum('kick', section.kick);
+    drum('snare', isFill ? section.fill.snare : section.snare);
+    drum('hat', section.hat);
+    drum('openHat', section.openHat);
+    drum('clap', clap, 'chorus');
+    drum('tambourine', tambourine, 'chorus');
 
-function wrapStep(step: number): number {
-  return ((step % SONG_STEPS) + SONG_STEPS) % SONG_STEPS;
-}
+    const tom = isFill ? TOMS[section.fill.tom[i]] : undefined;
+    if (tom !== undefined) out.push({ voice: 'tom', layer: 'base', midi: tom, steps: 2, velocity: 0.9 });
 
-/** Every note that begins on `step`. The song loops, so any integer is valid. */
-export function songStep(step: number): SongNote[] {
-  const at = wrapStep(step);
-  const { section, chord: c, lead, isFill } = BARS[Math.floor(at / STEPS_PER_BAR)];
-  const i = at % STEPS_PER_BAR;
-  const out: SongNote[] = [];
+    const b = section.bass[i];
+    if (b !== '.') {
+      const interval = b === 'O' ? 12 : b === '5' ? 7 : 0;
+      out.push({ voice: 'bass', layer: 'base', midi: c.bass + interval, steps: 1.6, velocity: i % 4 === 0 ? 1 : 0.8 });
+    }
 
-  const drum = (voice: Voice, pattern: string, layer: SongNote['layer'] = 'base') => {
-    const ch = pattern[i];
-    if (ch !== '.') out.push({ voice, layer, midi: 0, steps: 1, velocity: ch === 'X' ? 1 : 0.6 });
+    const a = section.arp[i];
+    if (a !== '.') {
+      const n = Number(a);
+      const octave = 12 * (1 + Math.floor(n / c.tones.length));
+      out.push({ voice: 'arp', layer: 'base', midi: c.tones[n % c.tones.length] + octave, steps: 1, velocity: i % 4 === 0 ? 0.9 : 0.65 });
+    }
+
+    if (i === 0) {
+      for (const midi of c.tones) out.push({ voice: 'pad', layer: 'base', midi, steps: STEPS_PER_BAR, velocity: 0.8 });
+    }
+
+    for (const n of lead) {
+      if (n.at === i) out.push({ voice: 'lead', layer: 'chorus', midi: n.midi, steps: n.steps, velocity: 0.9 });
+    }
+    return out;
   };
-  drum('kick', section.kick);
-  drum('snare', isFill ? section.fill.snare : section.snare);
-  drum('hat', section.hat);
-  drum('openHat', section.openHat);
-  drum('clap', CLAP, 'chorus');
-  drum('tambourine', TAMBOURINE, 'chorus');
 
-  const tom = isFill ? TOMS[section.fill.tom[i]] : undefined;
-  if (tom !== undefined) out.push({ voice: 'tom', layer: 'base', midi: tom, steps: 2, velocity: 0.9 });
-
-  const b = section.bass[i];
-  if (b !== '.') {
-    const interval = b === 'O' ? 12 : b === '5' ? 7 : 0;
-    out.push({ voice: 'bass', layer: 'base', midi: c.bass + interval, steps: 1.6, velocity: i % 4 === 0 ? 1 : 0.8 });
-  }
-
-  const a = section.arp[i];
-  if (a !== '.') {
-    const n = Number(a);
-    const octave = 12 * (1 + Math.floor(n / c.tones.length));
-    out.push({ voice: 'arp', layer: 'base', midi: c.tones[n % c.tones.length] + octave, steps: 1, velocity: i % 4 === 0 ? 0.9 : 0.65 });
-  }
-
-  if (i === 0) {
-    for (const midi of c.tones) out.push({ voice: 'pad', layer: 'base', midi, steps: STEPS_PER_BAR, velocity: 0.8 });
-  }
-
-  for (const n of lead) {
-    if (n.at === i) out.push({ voice: 'lead', layer: 'chorus', midi: n.midi, steps: n.steps, velocity: 0.9 });
-  }
-  return out;
+  return { title, bpm, key, steps, stepSeconds: 60 / bpm / 4, notesAt, chordAt: (step) => barAt(step).chord };
 }
+
+const wrap = (step: number, length: number) => ((step % length) + length) % length;
+
+/** Semitones a song drops by after dark, and how much softer its cymbals are. */
+const NIGHT = { shift: -2, cymbals: 0.55 };
+
+/** The same song for a night race: a tone lower, with the cymbals held back. */
+export function atNight(song: Song): Song {
+  const { shift, cymbals } = NIGHT;
+  const soften = ({ voice, velocity }: SongNote) => (voice === 'hat' || voice === 'openHat' ? velocity * cymbals : velocity);
+  return {
+    ...song,
+    key: { ...song.key, tonic: transposeName(song.key.tonic, shift) },
+    notesAt: (step) =>
+      song.notesAt(step).map((n) => ({ ...n, midi: n.midi && n.voice !== 'tom' ? n.midi + shift : n.midi, velocity: soften(n) })),
+    chordAt: (step) => {
+      const { bass, tones } = song.chordAt(step);
+      return { bass: bass + shift, tones: tones.map((t) => t + shift) };
+    },
+  };
+}
+
+const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+/** 0..11, C to B. */
+export const pitchClass = (tonic: string): number => noteToMidi(`${tonic}4`) % 12;
+
+const transposeName = (tonic: string, semitones: number): string => NAMES[wrap(pitchClass(tonic) + semitones, 12)];

@@ -45,16 +45,31 @@ export interface BoxOptions {
   unlit?: boolean;
 }
 
+/** Light on static scenery. The strengths are per channel, as multiples of the colour of whatever it falls on. */
+export interface Bake {
+  /** Unit direction towards the sun or moon. */
+  from: V3;
+  /** From all round. */
+  ambient: V3;
+  /** From the sky: in full on a surface facing up, not at all on one facing down. */
+  sky: V3;
+  /** Head on from `from`. */
+  direct: V3;
+}
+
+/** Violet bounce from below, neutral from above, warm key from a low sun. */
+export const sunset = (from: V3): Bake => ({ from, ambient: [0.5, 0.46, 0.66], sky: [0.24, 0.28, 0.24], direct: [0.62, 0.42, 0.22] });
+
 /**
- * Accumulates flat-coloured triangles. Sunset lighting is baked into the vertex colours, so all
+ * Accumulates flat-coloured triangles. The light is baked into the vertex colours, so all
  * static scenery shares one unlit material and merges into a handful of draw calls.
  */
 export class GeoBuilder {
   private pos: number[] = [];
   private col: number[] = [];
 
-  /** `sun` is the unit direction towards the sun; omit it to write colours as given. */
-  constructor(private sun?: V3) {}
+  /** Without a `light`, colours are written as given. */
+  constructor(private light?: Bake) {}
 
   get triangles(): number {
     return this.pos.length / 9;
@@ -64,15 +79,12 @@ export class GeoBuilder {
     const r = (hex >> 16) & 255;
     const g = (hex >> 8) & 255;
     const b = hex & 255;
-    if (!this.sun) return [r, g, b];
-    const d = Math.max(0, dot(n, this.sun));
-    const sky = 0.5 + 0.5 * n[1];
-    // Violet bounce from below, neutral from above, warm key from the low sun.
-    return [
-      Math.min(255, r * (0.5 + 0.24 * sky + 0.62 * d)),
-      Math.min(255, g * (0.46 + 0.28 * sky + 0.42 * d)),
-      Math.min(255, b * (0.66 + 0.24 * sky + 0.22 * d)),
-    ];
+    if (!this.light) return [r, g, b];
+    const { from, ambient, sky, direct } = this.light;
+    const d = Math.max(0, dot(n, from));
+    const up = 0.5 + 0.5 * n[1];
+    const lit = (channel: number, i: number) => Math.min(255, channel * (ambient[i] + sky[i] * up + direct[i] * d));
+    return [lit(r, 0), lit(g, 1), lit(b, 2)];
   }
 
   tri(a: V3, b: V3, c: V3, color: number, unlit = false): void {
@@ -172,9 +184,9 @@ export class SectorBuilder {
   constructor(
     private length: number,
     count: number,
-    sun: V3,
+    light: Bake,
   ) {
-    this.sectors = Array.from({ length: count }, () => new GeoBuilder(sun));
+    this.sectors = Array.from({ length: count }, () => new GeoBuilder(light));
   }
 
   at(s: number): GeoBuilder {

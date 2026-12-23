@@ -6,7 +6,7 @@ import { cssColor } from './field';
 import { portrait } from './portraits';
 
 /**
- * The flourish on leaving the select screen: a title card for the driver that covers the cut to the grid and is swept
+ * The flourish on leaving the venue screen: a title card for the driver that covers the cut to the grid and is swept
  * away as the count begins: `Game` holds the 3 back by `TITLE_CARD` for it, and the last of the bars leaves as it lands.
  */
 export class DriverWipe {
@@ -25,7 +25,7 @@ export class DriverWipe {
     this.role = new Readout('rr-tagline', words);
 
     bus.on('phase', ({ phase, previous }) => {
-      if (phase === 'countdown' && previous === 'select') this.play(game);
+      if (phase === 'countdown' && previous === 'venue') this.play(game);
       // Pausing hides it; without this it would start again on resuming.
       else this.root.classList.remove('rr-go');
     });

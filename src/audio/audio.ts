@@ -4,10 +4,11 @@ import type { Racer } from '../race/racers';
 import type { Track } from '../track/types';
 import { engineStyle, inferThrottle } from './car-tone';
 import { contactHit } from './contact-hit';
-import { inTunnel, mixFor } from './mix';
+import { isIndoors, mixFor } from './mix';
 import { PlaceCues } from './place-cues';
 import { AudioRig } from './rig';
 import { loadSettings, saveSettings } from './settings';
+import { songFor } from './songs';
 import { type StingerName, finishStinger } from './stingers';
 
 const PUMP_MS = 30;
@@ -25,7 +26,6 @@ export class GameAudio {
   /** null until the first `phase` event; then the car moving is what tells racing from the title screen. */
   private phase: GamePhase | null = null;
   private hasMoved = false;
-  private track: Track | null = null;
   private throttle: number | null = null;
   private inferredThrottle = 0;
   private lastSpeed = 0;
@@ -41,7 +41,11 @@ export class GameAudio {
   private gestureAt = -Infinity;
   private hasRun = false;
 
-  constructor(bus: EventBus) {
+  /** Takes its song from the track, and follows the player to other venues. */
+  constructor(
+    bus: EventBus,
+    private track: Track,
+  ) {
     // Browsers only allow sound after a gesture, and may take it away again, so keep listening.
     for (const type of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(type, () => this.wake(true), true);
     window.addEventListener('keydown', (e) => {
@@ -56,6 +60,10 @@ export class GameAudio {
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
     bus.on('countdown', ({ n }) => this.sting(n > 0 ? 'countdown' : 'go'));
     for (const moved of ['driverSelected', 'liverySelected'] as const) bus.on(moved, () => this.sting('move'));
+    bus.on('venueSelected', ({ track }) => {
+      this.setTrack(track);
+      this.sting('move');
+    });
     bus.on('raceStart', () => this.rig?.startMusic(this.now() + 0.03));
     bus.on('checkpoint', () => this.sting('checkpoint'));
     bus.on('lap', ({ best, final }) => {
@@ -97,9 +105,9 @@ export class GameAudio {
     });
   }
 
-  /** Optional: lets the music dull inside the track's tunnel zones. */
-  setTrack(track: Track): void {
+  private setTrack(track: Track): void {
     this.track = track;
+    this.rig?.setSong(this.now(), songFor(track.def));
   }
 
   /** Optional: the player's throttle, 0..1. Without it the engine note guesses from acceleration. */
@@ -142,8 +150,8 @@ export class GameAudio {
     }
 
     const phase = this.phase ?? (this.hasMoved ? 'racing' : 'title');
-    const tunnel = this.track !== null && inTunnel(this.track.def.zones, car.s / this.track.length);
-    this.rig.setMix(now, mixFor(phase, tunnel, car.showtime > 0));
+    const indoors = isIndoors(this.track.def.zones, car.s / this.track.length);
+    this.rig.setMix(now, mixFor(phase, indoors, car.showtime > 0));
     // Behind the results screen the car is rolling to a stop, whatever the player is still holding.
     const throttle = phase === 'results' ? 0 : (this.throttle ?? this.inferredThrottle);
     this.rig.updateCar(now, car, throttle, engineStyle(spec));
@@ -176,7 +184,7 @@ export class GameAudio {
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext());
       ctx.addEventListener('statechange', () => (this.hasRun ||= ctx.state === 'running'));
-      this.rig = new AudioRig(ctx);
+      this.rig = new AudioRig(ctx, songFor(this.track.def));
       this.rig.setMaster(0, this.masterLevel());
       if (this.phase !== 'countdown') this.rig.startMusic(0.1);
       setInterval(() => this.rig?.pump(this.now()), PUMP_MS);

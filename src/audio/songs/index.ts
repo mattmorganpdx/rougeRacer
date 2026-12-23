@@ -1,0 +1,19 @@
+import { atNight, type Song } from '../song';
+import { boardwalk } from './boardwalk';
+
+/** By `TrackDef.song`. */
+export const SONGS: Readonly<Record<string, Song>> = {
+  boardwalk,
+};
+
+const nights = new Map<string, Song>();
+
+/** The song for a track. Always the same object for the same track. */
+export function songFor({ song: id, night = false }: { song: string; night?: boolean }): Song {
+  const song = SONGS[id];
+  if (!song) throw new Error(`No song "${id}"`);
+  if (!night) return song;
+  const dark = nights.get(id) ?? atNight(song);
+  nights.set(id, dark);
+  return dark;
+}

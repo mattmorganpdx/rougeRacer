@@ -36,7 +36,7 @@ describe('a full field on Neon Boardwalk', () => {
   });
 
   it('runs the same way on a retry as from the title', () => {
-    const game = new Game({ track, roster: ROSTER, bus: new EventBus() });
+    const game = new Game({ roster: ROSTER, bus: new EventBus() });
     const race = () => {
       const player = createDriver(game.driver.ai, game.driver.spec, track);
       game.start();

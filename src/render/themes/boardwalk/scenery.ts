@@ -1,92 +1,12 @@
-import * as THREE from 'three';
-import { surfaceY, zoneAt } from '../track/query';
-import type { Track, TrackSample } from '../track/types';
-import { smoothstep, type TrackField } from './field';
-import { add, mixHex, mul, rng, scaleHex, UP, type GeoBuilder, type SectorBuilder, type V3 } from './geometry';
-import { PAL } from './palette';
-import { FOG_FAR } from './sky';
-import { forwardOf, onRoad, rightOf, VERGE } from './road';
-import { CITY_SIGNS, type SignBuilder } from './signs';
-
-const TERRAIN_CELL = 16;
-const TERRAIN_MARGIN = 620;
-
-/** Heightfield under and around the lap, with glowing grid lines out on the plain. */
-export function buildTerrain(field: TrackField, sun: V3): THREE.Mesh {
-  const S = field.track.samples;
-  const xs = S.map((c) => c.pos.x);
-  const zs = S.map((c) => c.pos.z);
-  const x0 = Math.min(...xs) - TERRAIN_MARGIN;
-  const z0 = Math.min(...zs) - TERRAIN_MARGIN;
-  const nx = Math.ceil((Math.max(...xs) + TERRAIN_MARGIN - x0) / TERRAIN_CELL);
-  const nz = Math.ceil((Math.max(...zs) + TERRAIN_MARGIN - z0) / TERRAIN_CELL);
-  const row = nx + 1;
-
-  const pos = new Float32Array(row * (nz + 1) * 3);
-  const col = new Uint8Array(row * (nz + 1) * 3);
-  const grid = new Float32Array(row * (nz + 1));
-  const tints: number[] = [];
-  for (let j = 0; j <= nz; j++) {
-    for (let i = 0; i <= nx; i++) {
-      const k = j * row + i;
-      const [x, z] = [x0 + i * TERRAIN_CELL, z0 + j * TERRAIN_CELL];
-      const g = field.ground(x, z);
-      pos.set([x, g.y, z], k * 3);
-      const near = 1 - smoothstep(60, 150, g.distance);
-      let tint: number = mixHex(PAL.indigo, PAL.plaza, near);
-      const sandy = Math.max(g.shore > 0 ? smoothstep(0, 0.12, g.shore) : 0, g.zone === 'beach' ? near : 0);
-      tint = mixHex(tint, mixHex(PAL.grass, PAL.grassHigh, smoothstep(10, 55, g.y)), Math.min(1, g.hill * 1.6));
-      tint = mixHex(tint, mixHex(PAL.sand, PAL.sandWet, smoothstep(0.45, 0.8, g.shore)), sandy);
-      tints.push(tint);
-      grid[k] = (1 - sandy) * (1 - Math.min(1, g.hill * 1.6)) * smoothstep(20, 70, g.distance);
-    }
-  }
-  const at = (i: number, j: number) => pos[(Math.max(0, Math.min(nz, j)) * row + Math.max(0, Math.min(nx, i))) * 3 + 1];
-  for (let j = 0; j <= nz; j++) {
-    for (let i = 0; i <= nx; i++) {
-      const k = j * row + i;
-      const n: V3 = [at(i - 1, j) - at(i + 1, j), 2 * TERRAIN_CELL, at(i, j - 1) - at(i, j + 1)];
-      const len = Math.hypot(...n);
-      const d = Math.max(0, (n[0] * sun[0] + n[1] * sun[1] + n[2] * sun[2]) / len);
-      const c = tints[k];
-      col[k * 3] = Math.min(255, ((c >> 16) & 255) * (0.68 + 0.75 * d));
-      col[k * 3 + 1] = Math.min(255, ((c >> 8) & 255) * (0.68 + 0.55 * d));
-      col[k * 3 + 2] = Math.min(255, (c & 255) * (0.86 + 0.25 * d));
-    }
-  }
-  const index = new Uint32Array(nx * nz * 6);
-  let o = 0;
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
-      const k = j * row + i;
-      index.set([k, k + row, k + 1, k + 1, k + row, k + row + 1], o);
-      o += 6;
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-  geo.setAttribute('grid', new THREE.BufferAttribute(grid, 1));
-  geo.setIndex(new THREE.BufferAttribute(index, 1));
-
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float grid;\nvarying vec3 vGrid;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrid = vec3(position.xz / 32.0, grid);');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGrid;')
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        vec2 gw = fwidth(vGrid.xy);
-        vec2 gl = abs(fract(vGrid.xy - 0.5) - 0.5) / max(gw, vec2(0.012));
-        float gLine = (1.0 - min(min(gl.x, gl.y), 1.0)) * (1.0 - smoothstep(0.12, 0.4, max(gw.x, gw.y)));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.25, 0.75), gLine * vGrid.z * 0.8);`,
-      );
-  };
-  return new THREE.Mesh(geo, mat);
-}
+import { surfaceY } from '../../../track/query';
+import type { TrackSample } from '../../../track/types';
+import { smoothstep, type TrackField } from '../../field';
+import { add, type GeoBuilder, mul, rng, scaleHex, type SectorBuilder, UP, type V3 } from '../../geometry';
+import { PAL } from '../../palette';
+import { forwardOf, onRoad, rightOf, VERGE } from '../../road';
+import type { SignBuilder } from '../../signs';
+import { SEASIDE } from './palette';
+import { CITY_SIGNS } from './signs';
 
 function palm(g: GeoBuilder, base: V3, height: number, lean: V3, rand: () => number): void {
   let p: V3 = add(base, [0, -0.6, 0]);
@@ -94,7 +14,7 @@ function palm(g: GeoBuilder, base: V3, height: number, lean: V3, rand: () => num
   for (let i = 0; i < steps; i++) {
     const t = (i + 1) / steps;
     const q = add(base, add(mul(UP, height * t), mul(lean, t * t)));
-    g.tube(p, q, 0.24 - i * 0.03, 0.21 - i * 0.03, 5, i % 2 ? PAL.palmTrunk : scaleHex(PAL.palmTrunk, 1.2));
+    g.tube(p, q, 0.24 - i * 0.03, 0.21 - i * 0.03, 5, i % 2 ? SEASIDE.palmTrunk : scaleHex(SEASIDE.palmTrunk, 1.2));
     p = q;
   }
   const turn = rand() * Math.PI;
@@ -105,7 +25,7 @@ function palm(g: GeoBuilder, base: V3, height: number, lean: V3, rand: () => num
     const len = 2.5 + rand() * 0.8;
     const mid = add(p, add(mul(dir, len * 0.55), mul(UP, 0.55)));
     const tip = add(p, add(mul(dir, len), mul(UP, -1.1 - rand() * 0.5)));
-    const leaf = i % 2 ? PAL.palmLeaf : PAL.palmLeafDark;
+    const leaf = i % 2 ? SEASIDE.palmLeaf : SEASIDE.palmLeafDark;
     for (const s of [1, -1]) {
       const edge = add(mid, add(mul(side, s), mul(UP, -0.25)));
       doubleTri(g, p, mid, edge, leaf);
@@ -150,17 +70,17 @@ function beachHut(g: GeoBuilder, base: V3, forward: V3, color: number): void {
 }
 
 function pine(g: GeoBuilder, base: V3, height: number, shade: number): void {
-  g.tube(add(base, [0, -1.5, 0]), add(base, [0, height * 0.3, 0]), 0.3, 0.25, 4, PAL.palmTrunk);
+  g.tube(add(base, [0, -1.5, 0]), add(base, [0, height * 0.3, 0]), 0.3, 0.25, 4, SEASIDE.palmTrunk);
   for (let i = 0; i < 3; i++) {
     const y = height * (0.2 + i * 0.23);
-    g.tube(add(base, [0, y, 0]), add(base, [0, y + height * 0.38, 0]), height * (0.25 - i * 0.055), 0, 6, scaleHex(PAL.pine, shade + i * 0.14));
+    g.tube(add(base, [0, y, 0]), add(base, [0, y + height * 0.38, 0]), height * (0.25 - i * 0.055), 0, 6, scaleHex(SEASIDE.pine, shade + i * 0.14));
   }
 }
 
 /** Round-headed tree in pinks, for the top of the hill. */
 function blossom(g: GeoBuilder, base: V3, height: number, tone: number): void {
   const trunk = add(base, [0, height * 0.45, 0]);
-  g.tube(add(base, [0, -1.5, 0]), trunk, 0.32, 0.22, 4, PAL.palmTrunk);
+  g.tube(add(base, [0, -1.5, 0]), trunk, 0.32, 0.22, 4, SEASIDE.palmTrunk);
   const r = height * 0.36;
   const rows: [number, number, number][] = [[0, 0.55, 1], [0.45, 1, 1.1], [0.95, 1, 0.85], [1.4, 0.7, 0.75]];
   for (const [up, from, k] of rows) {
@@ -205,12 +125,6 @@ function mast(g: GeoBuilder, base: V3): void {
   }
   const top = add(base, [0, height + 1.5, 0]);
   for (const across of [[1, 0, 0], [0, 0, 1]] as const) g.star(top, across, UP, 3.2, 0.5, PAL.yellow);
-}
-
-/** How far through its zone `s` is, 0..1. */
-function zoneProgress(track: Track, s: number): number {
-  const z = zoneAt(track, s);
-  return z ? (s / track.length - z.from) / (z.to - z.from) : 0;
 }
 
 function lamp(g: GeoBuilder, c: TrackSample, side: 1 | -1, glow: number): void {
@@ -367,7 +281,7 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
 
       if (zone === 'hill') {
         // Pine woods on the climb, blossom over the top, then festival lights down to the stage.
-        const along = zoneProgress(track, c.s);
+        const along = field.zoneProgress(i);
         const summit = smoothstep(0.3, 0.42, along) * (1 - smoothstep(0.72, 0.8, along));
         if (every(7, i)) {
           for (const out of [9 + rand() * 8, 24 + rand() * 40]) {
@@ -389,7 +303,7 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
         if (every(31, i)) {
           const p = roadside(c, side, 12 + rand() * 6, -0.8);
           if (field.clearance(p[0], p[2]) > 8 && claim(p, 3)) {
-            g.tube(p, add(p, [0.4, 2.2 + rand() * 2, 0]), 2.6, 0, 5, PAL.rock);
+            g.tube(p, add(p, [0.4, 2.2 + rand() * 2, 0]), 2.6, 0, 5, SEASIDE.rock);
           }
         }
       }
@@ -414,19 +328,9 @@ function boats(field: TrackField, g: GeoBuilder, rand: () => number): void {
     const p: V3 = [c.pos.x + dir.x * out, field.seaLevel, c.pos.z + dir.z * out];
     const f: V3 = [dir.z, 0, -dir.x];
     const at = (x: number, y: number): V3 => add(p, add(mul(f, x), [0, y, 0]));
-    g.box(add(p, [0, -0.5, 0]), [2.4, 1.6, 7], PAL.white, { forward: f, top: PAL.boards });
+    g.box(add(p, [0, -0.5, 0]), [2.4, 1.6, 7], PAL.white, { forward: f, top: SEASIDE.boards });
     g.tube(at(0.2, 1), at(0.2, 11), 0.12, 0.08, 4, PAL.white);
     doubleTri(g, at(0, 1.8), at(-3.6, 1.8), at(0, 10.8), [PAL.pink, PAL.cyan, PAL.yellow][i % 3]);
     doubleTri(g, at(0.5, 1.8), at(3.2, 1.8), at(0.5, 9), PAL.white);
   }
-}
-
-/** Far plane under everything so gaps past the terrain edge read as haze. */
-export function buildFloor(y: number, centre: { x: number; z: number }): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(FOG_FAR * 8, FOG_FAR * 8).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: PAL.indigo }),
-  );
-  mesh.position.set(centre.x, y, centre.z);
-  return mesh;
 }

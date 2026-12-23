@@ -5,7 +5,7 @@ import type { Livery } from '../race/roster';
 import { FieldBoard } from './board';
 import { CAPS, el, prompt, Readout } from './dom';
 import { holder } from './field';
-import { formatTime } from './format';
+import { formatTime, placeName } from './format';
 import { paintSwatch } from './livery';
 import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
@@ -44,7 +44,9 @@ export class ResultsScreen {
   private records: { lap: RecordRow; total: RecordRow };
   private callout: Readout;
   private unlocks: HTMLElement;
-  private laps: { row: HTMLElement; time: Readout }[];
+  private place: Readout;
+  private lapList: HTMLElement;
+  private laps: { row: HTMLElement; time: Readout }[] = [];
 
   constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, drivers, title }: ResultsActions) {
     this.screen = el('rr-screen rr-results', root);
@@ -57,12 +59,8 @@ export class ResultsScreen {
     const boards = el('rr-boards', this.screen);
     this.field = new FieldBoard(boards, game.racers.length, 'TIME');
     const board = el('rr-plate rr-board', boards);
-    const list = el('rr-laps', board);
-    this.laps = Array.from({ length: game.race.laps }, (_, i) => {
-      const row = el('rr-row rr-lap-row', list);
-      el('rr-label', row, `LAP ${i + 1}`);
-      return { row, time: new Readout('rr-time', row) };
-    });
+    this.place = new Readout('rr-results-place', board);
+    this.lapList = el('rr-laps', board);
 
     const totals = el('rr-totals', board);
     this.totalLabel = new Readout('rr-label', totals);
@@ -90,6 +88,16 @@ export class ResultsScreen {
     });
   }
 
+  private listLaps(count: number): void {
+    if (this.laps.length === count) return;
+    this.lapList.replaceChildren();
+    this.laps = Array.from({ length: count }, (_, i) => {
+      const row = el('rr-row rr-lap-row', this.lapList);
+      el('rr-label', row, `LAP ${i + 1}`);
+      return { row, time: new Readout('rr-time', row) };
+    });
+  }
+
   /** Under the others from this race, if any. */
   private present({ name, colors }: Livery): void {
     const card = el('rr-prize', this.unlocks);
@@ -101,9 +109,11 @@ export class ResultsScreen {
   }
 
   private fill(game: GameView): void {
-    const { lastResult, race, records, roster, driver } = game;
+    const { lastResult, race, records, roster, driver, venue, variant } = game;
     if (!lastResult) return;
     this.unlocks.replaceChildren();
+    this.place.set(placeName(venue, variant));
+    this.listLaps(race.laps);
     this.field.fill(game, lastResult.standings, this.timing);
     const view = resultsView(lastResult, race.laps, driver);
     this.face.innerHTML = portrait(driver.id);

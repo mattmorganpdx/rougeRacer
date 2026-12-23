@@ -1,24 +1,21 @@
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
 import type { CameraPose } from './chase-camera';
+import type { Flight } from './themes/types';
 
 /** Seconds each shot is held. */
 const SHOT = 7;
 
-/** Camera flights along the road: where they start (lap fraction), how fast, how high and how far off-centre. */
-const FLIGHTS = [
-  { at: 0.12, speed: 16, height: 6, lateral: -3 },
-  { at: 0.335, speed: 14, height: 3.2, lateral: 2 },
-  { at: 0.42, speed: 12, height: 5, lateral: -4 },
-  { at: 0.55, speed: 13, height: 6.5, lateral: 3 },
-  { at: 0.78, speed: 15, height: 8, lateral: 0 },
-];
-
 /** The title screen's view: the field waiting on the grid, the player at `gridS`, then cuts to flights around the circuit. */
-export function attractPose(track: Track, time: number, gridS: number): CameraPose {
-  const shot = Math.floor(time / SHOT) % (FLIGHTS.length + 1);
+export function attractPose(track: Track, flights: readonly Flight[], time: number, gridS: number): CameraPose {
+  const shot = Math.floor(time / SHOT) % (flights.length + 1);
   const t = time % SHOT;
-  return shot === 0 ? gridShot(track, t, gridS) : flight(track, FLIGHTS[shot - 1], t);
+  return shot === 0 ? gridShot(track, t, gridS) : flight(track, flights[shot - 1], t);
+}
+
+/** The view behind the venue screen: the flights alone. */
+export function previewPose(track: Track, flights: readonly Flight[], time: number): CameraPose {
+  return flight(track, flights[Math.floor(time / SHOT) % flights.length], time % SHOT);
 }
 
 /**
@@ -41,8 +38,8 @@ function gridShot(track: Track, t: number, gridS: number): CameraPose {
   };
 }
 
-function flight(track: Track, { at, speed, height, lateral }: (typeof FLIGHTS)[number], t: number): CameraPose {
-  const s = at * track.length + speed * t;
+function flight(track: Track, { at, speed, height, lateral }: Flight, t: number): CameraPose {
+  const s = (track.def.reversed ? 1 - at : at) * track.length + speed * t;
   const from = track.sampleAt(s);
   const to = track.sampleAt(s + 34);
   return {

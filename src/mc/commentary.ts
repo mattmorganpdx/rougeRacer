@@ -1,6 +1,6 @@
 import type { EventBus, GamePhase } from '../core/events';
 import { findDriver } from '../race/roster';
-import { fillLine, linesFor, weightOf } from './lines';
+import { fillLine, linesFor, type McPlace, weightOf } from './lines';
 import { PlaceFight, type PlaceNews } from './place-fight';
 import type { McBeat, McCaption, McCard, McCategory, McFacts, McLine, McSlot, McSpeaker } from './types';
 
@@ -60,6 +60,8 @@ export const RULES: Record<McCategory, CueRule> = {
   longDrift: { priority: 20, ttl: 0.8, cooldown: 12, gap: CHATTER_GAP },
   // Follows whatever ending the race had.
   unlock: { priority: 100, ttl: 20, cooldown: 0 },
+  // Cuts off idle chatter.
+  venueIntro: { priority: 1, ttl: 1, cooldown: 0 },
   titleIdle: { priority: 0, ttl: 1, cooldown: 0 },
 };
 
@@ -83,6 +85,11 @@ const bandOf = (id: string | null) => findDriver(id)?.band;
 
 const TITLE_FIRST_IDLE = 3;
 const TITLE_IDLE_GAP = 9;
+/** Seconds the highlight has to rest on a venue before it is introduced. */
+const INTRO_AFTER = 1;
+
+/** Where there is no race to talk about yet. */
+const MENUS: readonly (GamePhase | null)[] = ['title', 'select', 'venue'];
 
 /** Seconds a line has the floor: typing it out, then time to finish reading. */
 export function lineDuration(line: McLine, last: boolean): number {
@@ -90,13 +97,13 @@ export function lineDuration(line: McLine, last: boolean): number {
   return typing + (last ? 1.1 + line.text.length * 0.012 : 0.7);
 }
 
-export interface CommentaryOptions {
+export interface CommentaryOptions extends Partial<McPlace> {
   random?: () => number;
-  /** Laps in the race, so the final lap can be called as it begins. Defaults to the GDD's 3. */
+  /** Laps in the race, so the final lap can be called as it begins. Defaults to the GDD's 3. Like the place, only until another venue is selected. */
   laps?: number;
   /** Cars in the race. Default 1: a solo race, called as a time trial. */
   total?: number;
-  /** Instead of the line bank, whoever the player is. */
+  /** Instead of the line bank, whoever the player is and wherever they are. */
   lines?: Record<McSlot, McBeat[]>;
 }
 
@@ -124,9 +131,11 @@ interface Playing {
 /** Decides who says what and when. No DOM; time only moves through `update`. */
 export class Commentary {
   private readonly random: () => number;
-  private readonly laps: number;
+  private laps: number;
   private readonly total: number;
-  /** What there is to say with this player. */
+  private readonly fixed: Record<McSlot, McBeat[]> | undefined;
+  private where: McPlace | undefined;
+  /** What there is to say with this player in this place. */
   private lines: Record<McSlot, McBeat[]>;
   /** Id of the player's driver, as of the last grid; null before the first. */
   private player: string | null = null;
@@ -142,6 +151,8 @@ export class Commentary {
   private nextId = 1;
   private silentSince = -Infinity;
   private idleAt = TITLE_FIRST_IDLE;
+  /** When to introduce the venue; null once that is done, and off the venue screen. */
+  private introAt: number | null = null;
   private readyAt = new Map<string, number>();
   /** How often each beat has been said, by player, so that a look along the line-up forgets nothing. */
   private said = new Map<string | null, Map<McBeat, number>>();
@@ -165,17 +176,26 @@ export class Commentary {
     this.laps = options.laps ?? 3;
     this.total = options.total ?? 1;
     const field = this.total > 1;
-    this.lines = options.lines ?? linesFor(null, field);
+    this.fixed = options.lines;
+    if (options.venue !== undefined) this.where = { venue: options.venue, variant: options.variant ?? 'standard' };
+    this.lines = this.gather();
     this.place = this.total;
 
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
     bus.on('gridReset', ({ player }) => {
-      if (player !== this.player && !options.lines) this.lines = linesFor(player, field);
+      const other = player !== this.player;
       this.player = player;
+      if (other) this.lines = this.gather();
       this.resetRace();
     });
-    // Moving along the line-up or the liveries cuts the chatter off each time, so let it settle before starting again.
-    for (const moved of ['driverSelected', 'liverySelected'] as const) bus.on(moved, () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
+    bus.on('venueSelected', ({ venue, variant, track }) => {
+      this.where = { venue, variant };
+      this.laps = track.def.laps;
+      this.lines = this.gather();
+      this.introAt = this.now + INTRO_AFTER;
+    });
+    // Moving along the line-up, the liveries or the tour cuts the chatter off each time, so let it settle before starting again.
+    for (const moved of ['driverSelected', 'liverySelected', 'venueSelected'] as const) bus.on(moved, () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
     bus.on('countdown', ({ n }) => {
       if (n !== 3) return;
       const known = field ? (this.retry ? 'retry' : 'grid') : undefined;
@@ -292,20 +312,27 @@ export class Commentary {
     const news = this.fight.update(dt);
     if (news) this.callPlace(news);
 
-    if (!this.playing && this.inMenus() && this.now >= this.idleAt) this.cue('titleIdle');
+    if (this.introAt !== null && this.now >= this.introAt) {
+      this.introAt = null;
+      this.cue('venueIntro');
+    } else if (!this.playing && this.inMenus() && this.now >= this.idleAt) this.cue('titleIdle');
 
     this.advance(dt);
     this.pump();
   }
 
-  /** Before a race: the title and select screens. */
+  private gather(): Record<McSlot, McBeat[]> {
+    return this.fixed ?? linesFor(this.player, this.total > 1, this.where);
+  }
+
   private inMenus(): boolean {
-    return this.phase === null || this.phase === 'title' || this.phase === 'select';
+    return this.phase === null || MENUS.includes(this.phase);
   }
 
   private onPhase(phase: GamePhase, previous: GamePhase): void {
     this.phase = phase;
-    if (phase === 'title' || phase === 'select') {
+    this.introAt = phase === 'venue' ? this.now + INTRO_AFTER : null;
+    if (MENUS.includes(phase)) {
       this.idleAt = this.now + TITLE_FIRST_IDLE;
     } else if (phase === 'countdown') {
       if (this.newGrid) this.retry = previous === 'results' || previous === 'paused';
@@ -350,14 +377,14 @@ export class Commentary {
   }
 
   private cueRace(category: McCategory, variant?: Variant, facts?: McFacts): void {
-    if (this.phase === 'title' || this.phase === 'select' || this.phase === 'results') return;
+    if (MENUS.includes(this.phase) || this.phase === 'results') return;
     this.phase ??= 'racing';
     this.cue(category, variant, facts);
   }
 
   /** Endings may arrive on either side of the switch to the results phase. */
   private cueEnding(category: McCategory, variant?: string, facts?: McFacts): void {
-    if (this.phase === 'title' || this.phase === 'select') return;
+    if (MENUS.includes(this.phase)) return;
     this.phase ??= 'racing';
     this.queue = [];
     this.fight.clear();
@@ -371,7 +398,7 @@ export class Commentary {
 
   private cue(category: McCategory, variant?: Variant, facts: McFacts = {}): void {
     const rule = RULES[category];
-    if (!this.ready(category)) return;
+    if (!this.ready(category) || this.lines[category].length === 0) return;
     if (this.queue.some((c) => c.category === category)) return;
     if (rule.supersedes) this.dropQueued(rule.supersedes);
     const own = [variant].flat().map((v) => `${category}.${v}` as McSlot);

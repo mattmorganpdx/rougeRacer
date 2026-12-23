@@ -6,11 +6,13 @@
 // --manual gives the bots a manual gearbox; without it they drive an automatic.
 // `pnpm playtest gears [--seeds N]` has the clean and grip bots drive each car alone in an automatic and in a manual, and
 // the clean one in a manual without ever changing gear.
+// --venue <id> and --variant standard|reverse|night|extended say where, default Neon Boardwalk, standard.
 // `pnpm playtest field [--seeds N]` races the AI drivers with one of them in the player's seat; each seed shuffles the grid.
 import { createServer } from 'vite';
 import { fieldTable } from './field-table.mjs';
+import { venueArgs } from './venue-args.mjs';
 
-const args = process.argv.slice(2);
+const { args, trackFrom } = venueArgs();
 const flag = (name) => args.includes(name);
 const seeds = flag('--seeds') ? Number(args[args.indexOf('--seeds') + 1]) : 1;
 
@@ -21,13 +23,11 @@ const { playtest } = await load('/src/dev/playtest.ts');
 const { raceField, shuffledGrid } = await load('/src/dev/field-race.ts');
 const { reseeded, soloLaps } = await load('/src/dev/field-watch.ts');
 const { ROSTER, findDriver, rivalsOf } = await load('/src/race/roster.ts');
-const { trackDefs } = await load('/src/track/tracks/index.ts');
-const { buildTrack } = await load('/src/track/build.ts');
+const track = trackFrom(await load('/src/track/tracks/index.ts'));
 const { findCorners } = await load('/src/track/inspect.ts');
 const { zoneAt } = await load('/src/track/query.ts');
 await vite.close();
 
-const track = buildTrack(trackDefs[0]);
 const me = findDriver(flag('--as') ? args[args.indexOf('--as') + 1] : 'glim');
 if (!me) throw new Error(`--as takes one of ${ROSTER.map((d) => d.id).join(', ')}`);
 const rivals = flag('--rivals') ? rivalsOf(me.id) : [];

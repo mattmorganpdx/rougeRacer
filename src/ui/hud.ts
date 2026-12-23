@@ -117,10 +117,10 @@ export class Hud {
     const lamps = el('rr-lamps', this.count);
     for (let i = 0; i < 3; i++) el('rr-lamp', lamps);
 
-    const { checkpoints } = game.track.def;
+    bus.on('venueSelected', ({ track }) => this.map.setTrack(track));
     bus.on('gridReset', () => this.clearFlashes());
     bus.on('position', ({ position, previous }) => this.onPosition(position, position < previous));
-    bus.on('checkpoint', ({ index, bonus }) => this.onCheckpoint(index === checkpoints.length, bonus));
+    bus.on('checkpoint', ({ index, bonus }) => this.onCheckpoint(index === game.track.def.checkpoints.length, bonus));
     bus.on('lap', ({ lap, lapTime, best }) => this.flash(`LAP ${lap}`, formatTime(lapTime), best ? 'NEW BEST!' : ''));
   }
 

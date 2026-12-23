@@ -11,7 +11,7 @@ const DT = 1 / 60;
 function makeTrack(defaultWidth: number, nodes: TrackNode[]): Track {
   return buildTrack({
     id: 'test',
-    name: 'Test',
+    name: 'Test', theme: '', song: '',
     laps: 1,
     defaultWidth,
     startTime: 60,

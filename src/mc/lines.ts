@@ -1,9 +1,11 @@
 import { findDriver, ROSTER } from '../race/roster';
+import type { VariantId } from '../track/types';
 import { both, rex, synthia } from './beats';
 import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
-import type { McBank, McBeat, McFacts, McSlot } from './types';
+import type { McBank, McBeat, McFacts, McSlot, VenueBank } from './types';
+import { ANYWHERE, VENUE_LINES } from './venues';
 
 export const MAX_LINE_LENGTH = 60;
 
@@ -25,7 +27,10 @@ export function fillLine(text: string, { rival, place, speed, driver, livery }: 
  * Voice guide. Rex: feelings first, facts never, always one thought away from Jess (or Glim).
  * SYNTHIA: exact, unhurried, no exclamation marks. She knows the secret and never says it.
  *
- * These have to be true whoever the player is, so they never call the player by name, by "she" or by what they drive,
+ * These have to be true wherever the race is, by day or by night, so they never mention the scenery, the weather or a
+ * particular corner: that is for `VENUE_LINES`.
+ *
+ * They also have to be true whoever the player is, so they never call the player by name, by "she" or by what they drive,
  * and Rex takes no side. Who is driving decides what is added: `BAND_LINES` has him cheer or suffer, `PLAYER_LINES` is
  * about one driver, and `PRESENCE_LINES` needs a driver to be in the race. Glim's name only comes up here off the track
  * and in the sets about her as a rival.
@@ -45,8 +50,9 @@ export const LINES: Record<McSlot, McBeat[]> = {
     both('Seventy thousand fans and one very nervous host!', 'Your pulse is also on the broadcast.'),
     synthia('The engine is warm. The hair is ready. Press start.'),
     synthia('I have simulated this race nine thousand times. Shall we?'),
-    rex('Sunset on the Boardwalk, folks. My hair can feel it.'),
   ],
+  // All of these are in `VENUE_LINES`. Said on the venue screen, about the venue the highlight is on.
+  venueIntro: [],
   // Singles only: these have to fit inside the three-second lights sequence.
   countdown: [
     rex('Engines up, hair up, here we go!'),
@@ -101,7 +107,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
     synthia('Time is short. I suggest the loud pedal.'),
   ],
   lapComplete: [
-    both('Past the stage, and the crowd goes up!', 'So did your voice. One full octave.'),
     rex('One more in the books! I need a bigger book!'),
     synthia('Lap recorded. The next one may be faster.'),
     synthia('Lap complete. Hair displacement: minimal.'),
@@ -117,7 +122,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
   finalLap: [
     both('Final lap! Everything louder!', 'I have adjusted everything.'),
-    both('Last one! Leave it all on the Boardwalk!', 'Except the paint, please.'),
     both("Last lap! I'm standing on my chair!", 'It is a swivel chair, Rex.'),
     synthia('One lap remains. Make it the encore.'),
     synthia('Final lap. Caution is no longer cost-effective.'),
@@ -169,7 +173,6 @@ export const LINES: Record<McSlot, McBeat[]> = {
     rex('Take two! Nobody saw take one! Everybody saw it!'),
     synthia('Once more. The grid remembers nothing. I do.'),
     synthia('Places, everyone. Rex, that one is not yours.'),
-    synthia('I have reset the sunset. Carry on.'),
   ],
   'raceStart.field': [
     both("Derek Payola's waving from the stewards' box!", 'He is not a steward. He has a key.'),
@@ -418,13 +421,15 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
 };
 
-/** How likely a beat is to be picked over its neighbours: the more it is about this driver, the more. */
+/** How likely a beat is to be picked over its neighbours: the more it is about this driver or this place, the more. */
 const WEIGHTS = new Map<McBeat, number>();
 const weigh = (banks: McBank[], weight: number) => {
   for (const beat of banks.flatMap((bank) => Object.values(bank)).flat()) WEIGHTS.set(beat, weight);
 };
-weigh([...Object.values(BAND_LINES), ...Object.values(PRESENCE_LINES)], 2);
-weigh(Object.values(PLAYER_LINES), 4);
+const venueBanks = [...Object.values(VENUE_LINES).flat(), ...ANYWHERE];
+const linesOf = (banks: readonly VenueBank[]) => banks.map((b) => b.lines);
+weigh([...Object.values(BAND_LINES), ...Object.values(PRESENCE_LINES), ...linesOf(venueBanks.filter((b) => !b.player))], 2);
+weigh([...Object.values(PLAYER_LINES), ...linesOf(venueBanks.filter((b) => b.player))], 4);
 
 export const weightOf = (beat: McBeat): number => WEIGHTS.get(beat) ?? 1;
 
@@ -436,11 +441,26 @@ function keysFor(slot: McSlot): (keyof McBank)[] {
   return band ? [slot, `${category}.${band}` as keyof McBank] : [slot];
 }
 
-/** Everything that can be said with this driver as the player, alone on the road or in a field of the whole roster. */
-export function linesFor(player: string | null, field = false): Record<McSlot, McBeat[]> {
+/** Where a race is, by venue id. */
+export interface McPlace {
+  venue: string;
+  variant: VariantId;
+}
+
+/** What can only be said here, with this driver. */
+function venueLines(player: string | null, { venue, variant }: McPlace): McBank[] {
+  const holds = (b: VenueBank) => (b.variants?.includes(variant) ?? true) && (b.player ?? player) === player;
+  return linesOf([...(VENUE_LINES[venue] ?? []), ...ANYWHERE].filter(holds));
+}
+
+/**
+ * Everything that can be said with this driver as the player, alone on the road or in a field of the whole roster.
+ * Without a `place`, only what holds anywhere.
+ */
+export function linesFor(player: string | null, field = false, place?: McPlace): Record<McSlot, McBeat[]> {
   const band = findDriver(player)?.band;
   const racing = field ? ROSTER.map((d) => d.id) : [player ?? ''];
-  const banks = [band && BAND_LINES[band], PLAYER_LINES[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id])];
+  const banks = [band && BAND_LINES[band], PLAYER_LINES[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
   const slots = Object.entries(LINES) as [McSlot, McBeat[]][];
   return Object.fromEntries(
     slots.map(([slot, beats]) => {

@@ -18,7 +18,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     raceStart: [
       both("And she's away! Glim is AWAY!", 'That is how starting works.'),
-      rex("Pink car, orange sky, I'm already crying!"),
+      both('Glim goes! I clapped so hard I lost a RING!', 'It is in your coffee, Rex.'),
       both('Go, Glim! Look at that HAIR go!', 'Thank you. I did the hair.'),
     ],
     firstDrift: [
@@ -49,9 +49,6 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       both("I'm telling Jess about that lap tonight!", 'She will act surprised.'),
       rex("She's never lapped that fast! I've never BREATHED that fast!"),
       synthia('Quicker than every lap she has ever driven. By a hair.'),
-    ],
-    'bestLap.fastest': [
-      rex("She's the fastest thing on the Boardwalk! In PINK!"),
     ],
     finalLap: [
       both("Last lap! If she wins, I'm telling her how I feel!", 'Which one, Rex?'),
@@ -140,7 +137,6 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     lead: [
       both("She's LEADING! Glim is LEADING!", 'Everyone else is behind her. I checked twice.'),
       both("First place! I'm proposing! To... to someone!", 'Do narrow that down first.'),
-      both('Nothing ahead of her but sunset!', 'And corners. Please mention the corners.'),
       both("She's in front! Jess, turn on a TELEVISION!", 'Jess has her eyes on the road. I am sure of it.'),
       synthia('Glim leads. I have moved the good lighting forward.'),
     ],
@@ -187,7 +183,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       synthia('That one was Glim, at {speed}. I may have blinked.'),
     ],
     rivalWin: [
-      both('{rival} takes the flag! Glim, hurry UP!', 'The race is won. The evening is not over.'),
+      both('{rival} takes the flag! Glim, hurry UP!', 'The race is won. Hers is not over.'),
       both('A Lumigram wins! The wrong one! I mean, yay!', 'I shall trim that for the repeat.'),
       synthia('{rival} has won. The headline slot stays in the band.'),
     ],
@@ -273,7 +269,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     'finish.podium': [
       both('Podium for Kit! Is she waving or wobbling?', 'Both, in {place}. Keep the step low.'),
-      both("She's on the podium! She's writing a LYRIC on it!", 'Verse two is about the chicane. It is bitter.'),
+      both('A podium! She asked me for a BUCKET! For the ice?', 'Let us say yes, Rex. For the ice.'),
       synthia('Kit, {place}. Applause, please. Softly, for her head.'),
     ],
     timeUp: [
@@ -340,7 +336,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       synthia('Shay confirmed. The gloves took longest.'),
     ],
     raceStart: [
-      both("Shay's away! The car matches the SUNSET!", 'The sunset was adjusted at rehearsal.'),
+      both("Shay's away! Is the car wearing a CAPE?", 'That is a spoiler. It is lined.'),
       both('Shay goes! Did you see that LAUNCH?', 'Shay asks how it looked from the left.'),
       synthia('Shay is away. Not a pleat out of place.'),
     ],
@@ -405,7 +401,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     lead: [
       both("The new one's in FRONT! Who hired her? GENIUS!", 'You had asked for a quieter drummer, Rex.'),
-      both('Rev leads! Look at that GRIN!', 'It is visible from the pier.'),
+      both("Rev leads! She's drumming on the DOOR!", 'In four-four. The door is coping.'),
       synthia('Rev sets the tempo. Eight cars are following it.'),
     ],
     lastPlace: [
@@ -545,7 +541,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       synthia('Squall confirmed. A thank-you note has arrived.'),
     ],
     raceStart: [
-      both('Squall is away! After checking the mirrors!', 'And wishing the lights a pleasant evening.'),
+      both('Squall is away! After checking the mirrors!', 'And wishing the lights a pleasant race.'),
       both("Squall's off! In a nice sensible car!", 'There is a blanket on the back seat. Folded.'),
       synthia('Squall has pulled away. The indicator is still on.'),
     ],

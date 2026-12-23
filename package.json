@@ -12,7 +12,8 @@
     "shot": "vite build && node scripts/shot.mjs",
     "e2e": "vite build && node scripts/e2e.mjs",
     "playtest": "node scripts/playtest.mjs",
-    "map": "node scripts/track-map.mjs"
+    "map": "node scripts/track-map.mjs",
+    "worlds": "node scripts/world-check.mjs"
   },
   "license": "UNLICENSED",
   "devEngines": {

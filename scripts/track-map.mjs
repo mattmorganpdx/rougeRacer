@@ -1,31 +1,28 @@
-// Review a track layout without running the game: `pnpm map [track-id] [out.svg]`
+// Review a track layout without running the game: `pnpm map [out.svg] [--venue id] [--variant standard|reverse|night|extended]`
 // Prints an ASCII map, stats, the corner list and any validation problems; also writes an SVG if a path is given.
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
+import { venueArgs } from './venue-args.mjs';
 
 const COLS = 110;
 const MARGIN = 60;
-const ZONE_COLOURS = { stage: '#ff3fa4', beach: '#ffd23f', tunnel: '#8a5cff', city: '#2de2e6', hill: '#6ddc6d' };
+/** For the zone kinds in the order they come up. */
+const COLOURS = ['#ff3fa4', '#ffd23f', '#8a5cff', '#2de2e6', '#6ddc6d', '#ff8a3c', '#f4e8ff', '#c98a86'];
 const PLAIN = '#999';
 
-const args = process.argv.slice(2);
+const { args, variant, trackFrom } = venueArgs();
 const out = args.find((a) => a.endsWith('.svg'));
-const id = args.find((a) => a !== out);
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
 const load = (path) => vite.ssrLoadModule(path);
-const { trackDefs } = await load('/src/track/tracks/index.ts');
-const { buildTrack } = await load('/src/track/build.ts');
+const track = trackFrom(await load('/src/track/tracks/index.ts'));
 const { trackStats, findCorners, validateTrack } = await load('/src/track/inspect.ts');
 const { zoneAt } = await load('/src/track/query.ts');
 await vite.close();
 
-const def = id ? trackDefs.find((d) => d.id === id) : trackDefs[0];
-if (!def) {
-  console.error(`Unknown track "${id}". Known: ${trackDefs.map((d) => d.id).join(', ')}`);
-  process.exit(1);
-}
-const track = buildTrack(def);
+const { def } = track;
+const kinds = [...new Set((def.zones ?? []).map((z) => z.kind))];
+const colourOf = (kind) => COLOURS[kinds.indexOf(kind) % COLOURS.length] ?? PLAIN;
 const stats = trackStats(track);
 
 // North (+z) up. With Y up that puts east at -x, so flip x to keep right-handers turning right on the page.
@@ -55,7 +52,7 @@ function svg() {
   const edge = (c, side) => `${X(c.pos.x + (c.right.x * c.width * side) / 2)},${Y(c.pos.z + (c.right.z * c.width * side) / 2)}`;
   const quads = track.samples.map((c, i) => {
     const d = track.samples[(i + 1) % n];
-    const fill = ZONE_COLOURS[zoneAt(track, c.s)?.kind] ?? PLAIN;
+    const fill = colourOf(zoneAt(track, c.s)?.kind);
     return `<polygon points="${edge(c, -1)} ${edge(c, 1)} ${edge(d, 1)} ${edge(d, -1)}" fill="${fill}" stroke="${fill}" stroke-width=".3"/>`;
   });
   const text = (c, offset, label, size) =>
@@ -70,16 +67,14 @@ function svg() {
     const [a, b] = [edge(c, -1.4).split(','), edge(c, 1.4).split(',')];
     return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#fff" stroke-width="4"/>${text(c, -26, m.label === 'S' ? 'START ↑' : `CP${m.label}`, 15)}`;
   });
-  const legend = Object.entries(ZONE_COLOURS).map(
-    ([kind, fill], i) => `<text x="${10 + i * 70}" y="20" font-size="15" fill="${fill}">${kind}</text>`,
-  );
+  const legend = kinds.map((kind, i) => `<text x="${10 + i * 80}" y="20" font-size="15" fill="${colourOf(kind)}">${kind}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${(w + MARGIN * 2).toFixed(0)} ${(h + MARGIN * 2).toFixed(0)}" font-family="sans-serif"><rect width="100%" height="100%" fill="#1a0a30"/>${[...quads, ...lines, ...distances, ...legend].join('\n')}</svg>\n`;
 }
 
 const m = (v, digits = 0) => `${v.toFixed(digits)} m`;
 console.log(ascii());
 console.log(`
-${def.name}
+${def.name}, ${variant}
   length      ${m(stats.length)}
   min radius  ${m(stats.minRadius, 1)} at s=${stats.minRadiusS.toFixed(0)}
   elevation   ${m(stats.minY, 1)} to ${m(stats.maxY, 1)} (range ${m(stats.maxY - stats.minY, 1)}), steepest ${(stats.maxGrade * 100).toFixed(1)}%

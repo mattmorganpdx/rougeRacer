@@ -34,28 +34,35 @@ function svg(tag: string, className: string, parent: Element, attributes: Record
 }
 
 export class MiniMap {
-  private project: (x: number, z: number) => MapPoint;
+  private project!: (x: number, z: number) => MapPoint;
   private root: SVGElement;
+  private road: SVGElement;
   private dots = new Map<string, { node: SVGElement; at: string }>();
   /** The field the dots were last drawn for. */
   private field: GameView['racers'] | null = null;
 
   constructor(parent: HTMLElement, track: Track) {
+    this.root = svg('svg', 'rr-map', parent, { viewBox: `0 0 ${SIZE} ${SIZE}` });
+    this.road = svg('g', '', this.root);
+    this.setTrack(track);
+  }
+
+  setTrack(track: Track): void {
     const centre = track.samples.map((s) => s.pos);
     this.project = mapProjection(centre, SIZE, MARGIN);
-    const root = (this.root = svg('svg', 'rr-map', parent, { viewBox: `0 0 ${SIZE} ${SIZE}` }));
+    this.road.replaceChildren();
     const outline = centre
       .filter((_, i) => i % STRIDE === 0)
       .map(({ x, z }) => this.project(x, z))
       .map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`)
       .join(' ');
-    svg('polygon', 'rr-map-edge', root, { points: outline });
-    svg('polygon', 'rr-map-road', root, { points: outline });
+    svg('polygon', 'rr-map-edge', this.road, { points: outline });
+    svg('polygon', 'rr-map-road', this.road, { points: outline });
 
     const { pos, right } = track.samples[0];
     const { x, y } = this.project(pos.x, pos.z);
     const [dx, dy] = [-right.x * 4, -right.z * 4];
-    svg('line', 'rr-map-start', root, { x1: x - dx, y1: y - dy, x2: x + dx, y2: y + dy });
+    svg('line', 'rr-map-start', this.road, { x1: x - dx, y1: y - dy, x2: x + dx, y2: y + dy });
   }
 
   private drawDots(racers: GameView['racers']): void {

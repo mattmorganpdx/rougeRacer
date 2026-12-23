@@ -1,4 +1,6 @@
-/** One-shot musical cues, as data. All in D minor or its relatives so they sit on top of the song. */
+import { type Key, pitchClass } from './song';
+
+/** One-shot musical cues, as data. Written in D minor and its relatives, and moved to the key of the song by `stingersFor`. */
 export interface StingerNote {
   /** Seconds after the cue starts. */
   at: number;
@@ -33,6 +35,15 @@ const win = [
   ...run('bell', [74, 78, 81, 86], 0.09, 0.5, 0.6, 0.8),
   ...run('bell', [78, 81, 86, 90], 0.09, 0.6, 0.55, 1.25),
 ];
+/** The same tune for a song in a major key: the usual cadence, home to F, the relative major of D minor. */
+const winMajor = [
+  ...stab('brass', [55, 62, 67, 70], 0, 0.14, 0.6),
+  ...stab('brass', [55, 62, 67, 74], 0.24, 0.1, 0.6),
+  ...stab('brass', [48, 60, 64, 70, 76], 0.36, 0.32, 0.6),
+  ...stab('brass', [53, 65, 69, 72, 77], 0.78, 1.7, 0.65),
+  ...run('bell', [77, 81, 84, 89], 0.09, 0.5, 0.6, 0.8),
+  ...run('bell', [81, 84, 89, 93], 0.09, 0.6, 0.55, 1.25),
+];
 /** The same opening, settling on the bright relative major instead. */
 const podium = [
   ...stab('brass', [55, 62, 67, 70], 0, 0.14, 0.55),
@@ -47,7 +58,7 @@ const finish = [
   ...run('bell', [74, 81], 0.12, 0.4, 0.45, 0.32),
 ];
 
-export const STINGERS = {
+const IN_D_MINOR = {
   countdown: { notes: run('beep', [69], 0, 0.16, 0.8) },
   go: { notes: [...run('beep', [81], 0, 0.5, 0.8), ...stab('brass', [50, 62, 69], 0, 0.4, 0.5)] },
   checkpoint: { notes: run('bell', [81, 86, 89], 0.07, 0.3, 0.8), duck: 0.3 },
@@ -59,7 +70,7 @@ export const STINGERS = {
   win: { notes: win, duck: 2.4 },
   podium: { notes: podium, duck: 1.6 },
   finish: { notes: finish, duck: 1.3 },
-  /** Follows one of the three above; only D and A, so that it fits them all. */
+  /** Follows one of the three above; only D and A, so that it fits them all, in either mode. */
   record: { notes: run('bell', [86, 93, 98, 105], 0.08, 0.6, 0.55, 1.75), duck: 2.6 },
   /** Comes after any of those, so only D and A again. */
   unlock: {
@@ -80,7 +91,23 @@ export const STINGERS = {
   pause: { notes: run('beep', [81, 74], 0.06, 0.07, 0.5) },
 } satisfies Record<string, Stinger>;
 
-export type StingerName = keyof typeof STINGERS;
+export type StingerName = keyof typeof IN_D_MINOR;
+export type Stingers = Readonly<Record<StingerName, Stinger>>;
+
+export const STINGER_NAMES = Object.keys(IN_D_MINOR) as StingerName[];
+
+const D = 2;
+const F = 5;
+
+/** The set for a song in this key. A major key takes the notes of its relative minor, and a win of its own. */
+export function stingersFor({ tonic, mode }: Key): Stingers {
+  const up = pitchClass(tonic) - (mode === 'minor' ? D : F);
+  // The nearest way there, so that the register stays about the same.
+  const shift = up > 6 ? up - 12 : up < -5 ? up + 12 : up;
+  const set: Stingers = mode === 'minor' ? IN_D_MINOR : { ...IN_D_MINOR, win: { ...IN_D_MINOR.win, notes: winMajor } };
+  const moved = (stinger: Stinger): Stinger => ({ ...stinger, notes: stinger.notes.map((n) => ({ ...n, midi: n.midi + shift })) });
+  return Object.fromEntries(STINGER_NAMES.map((name) => [name, moved(set[name])])) as Stingers;
+}
 
 /** What greets the player at the flag. Last of three is not a podium, and a solo race has no winner. */
 export function finishStinger(position: number, total: number): 'win' | 'podium' | 'finish' {

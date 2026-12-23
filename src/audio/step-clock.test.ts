@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { STEP_SECONDS } from './song';
+import { boardwalk } from './songs/boardwalk';
 import { StepClock } from './step-clock';
+
+const STEP_SECONDS = boardwalk.stepSeconds;
 
 describe('StepClock', () => {
   it('returns every step once, evenly spaced, however irregular the polling', () => {

@@ -12,6 +12,8 @@ const GLIM = findDriver('glim')!;
 const def: TrackDef = {
   id: 'test-oval',
   name: 'Test Oval',
+  theme: '',
+  song: '',
   laps: 3,
   defaultWidth: 12,
   startTime: 20,

@@ -1,7 +1,7 @@
 import type { GameView } from '../core/game';
 import { button, CAPS, type Caps, el, keyCaps, Readout } from './dom';
 import { holder } from './field';
-import { formatTime } from './format';
+import { formatTime, placeName } from './format';
 import { logo } from './logo';
 
 const CONTROLS: [caps: Caps, label: string][] = [
@@ -13,12 +13,14 @@ const CONTROLS: [caps: Caps, label: string][] = [
 ];
 
 export class TitleScreen {
+  private place: Readout;
+  private format: Readout;
   private bestLap: Readout;
   private bestTotal: Readout;
   private lapDriver: Readout;
   private totalDriver: Readout;
 
-  constructor(root: HTMLElement, { track, racers }: GameView, onStart: () => void) {
+  constructor(root: HTMLElement, onStart: () => void) {
     const screen = el('rr-screen rr-title', root);
     screen.appendChild(logo());
     el('rr-tagline', screen, 'BIG HAIR. BIGGER SLIDES.');
@@ -37,9 +39,8 @@ export class TitleScreen {
     el('rr-unlock', screen, 'CLICK OR PRESS A KEY FOR SOUND');
 
     const card = el('rr-plate rr-title-best', screen);
-    const { name, laps } = track.def;
-    el('rr-title-track', card, name.toUpperCase());
-    el('rr-title-format', card, `${racers.length > 1 ? `${racers.length} CARS · ` : ''}${laps} LAPS`);
+    this.place = new Readout('rr-title-track', card);
+    this.format = new Readout('rr-title-format', card);
     const lapRow = el('rr-row', card);
     el('rr-label', lapRow, 'BEST LAP');
     this.lapDriver = new Readout('rr-label rr-record-driver', lapRow);
@@ -50,7 +51,10 @@ export class TitleScreen {
     this.bestTotal = new Readout('rr-time', totalRow);
   }
 
-  update({ records, roster }: GameView): void {
+  /** The records are those of the venue last picked. */
+  update({ records, roster, venue, variant, track, racers }: GameView): void {
+    this.place.set(placeName(venue, variant));
+    this.format.set(`${racers.length > 1 ? `${racers.length} CARS · ` : ''}${track.def.laps} LAPS`);
     this.bestLap.set(formatTime(records.bestLap));
     this.lapDriver.set(holder(roster, records.bestLapDriver, records.bestLapManual));
     this.bestTotal.set(formatTime(records.bestTotal));

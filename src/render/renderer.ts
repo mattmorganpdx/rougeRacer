@@ -5,28 +5,21 @@ import type { EventBus, GamePhase } from '../core/events';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
-import { attractPose } from './attract-camera';
+import { attractPose, previewPose } from './attract-camera';
 import { CarFx, type FxCar } from './car-fx';
 import { carModel } from './car-models';
 import { CarView } from './car-view';
 import { ChaseCamera, type CameraPose } from './chase-camera';
 import { applyDebugView, lineupPose, readDebugView, type DebugView } from './debug';
-import { TrackField } from './field';
 import { Fleet, glowColor } from './fleet';
 import { Overlay, Particles } from './fx';
-import { norm, SectorBuilder, type V3 } from './geometry';
 import { gridPan } from './grid-pan';
-import { buildBillboard, buildStageArch, buildTunnelSigns, Crowd, FerrisWheel, HoloGate, StageLights } from './landmarks';
 import { NameTags } from './name-tags';
-import { PAL } from './palette';
-import { buildRoad } from './road';
-import { buildFloor, buildScenery, buildTerrain } from './scenery';
-import { Showcase } from './showcase';
-import { SignBuilder } from './signs';
-import { FOG_FAR, FOG_NEAR, Sea, Sky } from './sky';
+import { World } from './world';
 
 const INTERNAL_HEIGHT = 270;
-const SECTORS = 14;
+/** Seconds the venue screen's highlight has to rest on a venue before it is put up, so that going past one costs nothing. */
+const PREVIEW_DELAY = 0.25;
 
 // Palette hex in, same hex out: no linear-light round trip anywhere.
 THREE.ColorManagement.enabled = false;
@@ -36,8 +29,10 @@ export class Renderer {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.4, 3200);
-  private field: TrackField;
-  private chase: ChaseCamera;
+  private world!: World;
+  /** The next world's track and the seconds it has waited, while the old one is still up. */
+  private moving: { track: Track; waited: number } | null = null;
+  private chase!: ChaseCamera;
   /** One per racer, in the same order: player first. Rebuilt when the cast changes. */
   private views: CarView[] = [];
   private cast: DriverDef[] = [];
@@ -46,20 +41,12 @@ export class Renderer {
   /** The racers and views of the last frame, for events that name a racer. */
   private drawn = new Map<string, FxCar>();
   private particles = new Particles();
-  private fx: CarFx;
+  private fx!: CarFx;
   private overlay = new Overlay();
-  private sky: Sky;
-  private sea: Sea | null = null;
-  private crowd: Crowd;
-  private lights: StageLights;
-  private wheel: FerrisWheel | null;
-  private gates: HoloGate[];
-  private hemi = new THREE.HemisphereLight(0xffd8f4, 0xb884d4, 2.7);
-  private key = new THREE.DirectionalLight(0xffc48a, 2.2);
-  private showcase: Showcase;
-  private lightDir: V3;
-  private sunHeight: number;
-  private tunnel = 0;
+  private hemi = new THREE.HemisphereLight();
+  private key = new THREE.DirectionalLight();
+  /** 0..1, how far the light has gone over from the sun to that of the inside of a building. */
+  private indoors = 0;
   private debug: DebugView | null;
 
   private time = 0;
@@ -77,7 +64,7 @@ export class Renderer {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private track: Track,
+    track: Track,
     bus: EventBus,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -86,64 +73,20 @@ export class Renderer {
     this.renderer.info.autoReset = false;
     this.debug = import.meta.env.DEV ? readDebugView(window.location.search) : null;
 
-    const field = (this.field = new TrackField(track));
-    this.chase = new ChaseCamera(track);
-    this.fx = new CarFx(this.particles, track);
-    const sea = field.seaDir;
-    const sun: V3 = norm(sea ? [sea.x, 0.15, sea.z] : [-0.5, 0.15, 0.85]);
-    // Scenery is lit as if the sun were higher than it is drawn, so tops and sides both catch it.
-    const lightDir = (this.lightDir = norm([sun[0], 0.55, sun[2]]));
-    this.sunHeight = sun[1];
-
-    this.scene.fog = new THREE.Fog(PAL.fog, FOG_NEAR, FOG_FAR);
-    this.scene.add(this.hemi, this.key, this.key.target);
-
-    this.sky = new Sky(sun, sea !== null);
-    this.scene.add(this.sky.group);
-
-    const mid = track.samples.reduce((a, c) => ({ x: a.x + c.pos.x / track.samples.length, z: a.z + c.pos.z / track.samples.length }), { x: 0, z: 0 });
-    if (sea) {
-      this.sea = new Sea(field.seaLevel, mid, sun);
-      this.scene.add(this.sea.mesh);
-    } else {
-      this.scene.add(buildFloor(field.seaLevel, mid));
-    }
-
-    const sectors = new SectorBuilder(track.length, SECTORS, lightDir);
-    const signs = new SignBuilder();
-    buildRoad(field, sectors);
-    buildScenery(field, sectors, signs);
-    buildStageArch(field, sectors, signs);
-    buildTunnelSigns(field, sectors, signs);
-    buildBillboard(field, sectors, signs);
-    this.crowd = new Crowd(field, sectors);
-    this.lights = new StageLights(field);
-    this.wheel = FerrisWheel.create(field, lightDir);
-    this.gates = track.def.checkpoints.map((f) => new HoloGate(track.sampleAt(f * track.length)));
-
-    this.scene.add(
-      buildTerrain(field, lightDir),
-      sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })),
-      signs.build(),
-      this.crowd.group,
-      this.lights.mesh,
-      ...this.gates.map((g) => g.mesh),
-      this.particles.points,
-    );
-    if (this.wheel) this.scene.add(this.wheel.group);
-    this.showcase = new Showcase(field, sun);
-    this.scene.add(this.showcase.group);
+    this.scene.add(this.hemi, this.key, this.key.target, this.particles.points);
+    this.moveTo(track);
 
     bus.on('phase', ({ phase, previous }) => {
       this.phase = phase;
       this.pausedOnGrid = phase === 'paused' && previous === 'countdown';
       this.phaseTime = 0;
-      if (phase === 'select') this.showcase.restart();
+      if (phase === 'select') this.world.showcase.restart();
     });
     bus.on('gridReset', () => this.reset());
+    bus.on('venueSelected', ({ track }) => (this.moving = { track, waited: 0 }));
     // Keeps the pan across the grid in step with the clock when frames are slow.
     bus.on('countdown', ({ n }) => (this.gridTime = Math.max(this.gridTime ?? 0, 3 - n)));
-    bus.on('checkpoint', ({ index }) => this.gates[index]?.hit());
+    bus.on('checkpoint', ({ index }) => this.world.gates[index]?.hit());
     bus.on('wallHit', ({ speed }) => this.onWallHit(speed));
     bus.on('contact', ({ a, b, speed }) => this.onContact(a, b, speed));
 
@@ -151,10 +94,32 @@ export class Renderer {
     this.resize();
   }
 
-  /** Draw calls and triangles in the last frame. */
-  get stats(): { calls: number; triangles: number } {
-    const { calls, triangles } = this.renderer.info.render;
-    return { calls, triangles };
+  /** Draw calls and triangles in the last frame, and what the GPU is holding. */
+  get stats(): { calls: number; triangles: number; geometries: number; textures: number; programs: number } {
+    const { render, memory, programs } = this.renderer.info;
+    return { calls: render.calls, triangles: render.triangles, geometries: memory.geometries, textures: memory.textures, programs: programs?.length ?? 0 };
+  }
+
+  /** Takes down the venue that is up, if any, and puts up this one. */
+  private moveTo(track: Track): void {
+    const old = this.world as World | undefined;
+    this.moving = null;
+    const world = (this.world = new World(track));
+    const { key, hemi } = world.scenery.light;
+    this.key.color.setHex(key.color);
+    this.hemi.color.setHex(hemi.sky);
+    this.hemi.groundColor.setHex(hemi.ground);
+    this.scene.fog = world.fog;
+    this.scene.add(world.root);
+    this.chase = new ChaseCamera(track);
+    this.particles.clear();
+    this.fx = new CarFx(this.particles, track);
+    this.indoors = 0;
+    if (!old) return;
+    old.root.visible = false;
+    this.renderer.compile(this.scene, this.camera);
+    // Last, so that the shaders they share are never without a user and compiled again.
+    old.dispose();
   }
 
   private resize(): void {
@@ -173,7 +138,7 @@ export class Renderer {
     this.chase.snap();
     this.fx.reset();
     this.overlay.clear();
-    this.showcase.restart();
+    this.world.showcase.restart();
     this.tags?.reset();
     this.boosting = false;
     this.shake = 0;
@@ -195,7 +160,12 @@ export class Renderer {
   render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>): void {
     const dt = this.frameTime();
     this.time += dt;
-    const field = this.debug ? applyDebugView(this.debug, racers, this.track) : racers;
+    if (this.moving) {
+      this.moving.waited += dt;
+      if (this.phase !== 'venue' || this.moving.waited >= PREVIEW_DELAY) this.moveTo(this.moving.track);
+    }
+    const { world } = this;
+    const field = this.debug ? applyDebugView(this.debug, racers, world.track) : racers;
     const [player, ...rivals] = field;
     const { car } = player;
     const { fleet, tags } = this.build(field);
@@ -206,22 +176,24 @@ export class Renderer {
     if (this.debug?.fx === 'hit' && this.shake < 0.01) this.onWallHit(12);
     if (this.debug?.rivalFx === 'hit' && Math.random() < dt * 4) this.onContact(field[0].id, field[field.length - 1].id, 8);
 
-    const { showcase } = this;
+    const { showcase } = world;
     // Views asked for in the URL are of the track.
     showcase.group.visible = this.phase === 'select' && this.debug?.at == null && !this.debug?.lineup;
+    // Until the venue is up they are on the grid of a track that is not there.
+    fleet.group.visible = !this.moving;
     fleet.begin();
     field.forEach((racer, i) => {
       // Rivals feather the pedal to trim their speed, which is not braking.
       const { brake } = racer.input;
       const braking = i === 0 ? Math.max(brake, input?.brake ?? 0) > 0.05 : brake >= PEDAL_ON;
-      this.views[i].update(racer.car, this.track, braking, this.camera.position, dt);
+      this.views[i].update(racer.car, world.track, braking, this.camera.position, dt);
       if (i === 0 && showcase.group.visible) showcase.update(this.views[0].pose, racer.driver.band, dt);
       fleet.place(racer.id, this.views[i].pose, this.time, i > 0);
     });
     fleet.end();
     const { showtime } = this.views[0].pose;
-    this.lightTunnel(car, dt);
-    this.key.position.set(...(showcase.group.visible ? showcase.light : this.lightDir));
+    this.lightCars(car, dt);
+    this.key.position.set(...(showcase.group.visible ? showcase.light : world.scenery.light.from));
     if (showcase.group.visible) {
       this.key.intensity = showcase.brightness.key;
       this.hemi.intensity = showcase.brightness.hemi;
@@ -231,12 +203,8 @@ export class Renderer {
 
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
     this.particles.update(dt, focal);
-    this.sky.update(this.time, this.camera, showcase.group.visible ? showcase.sunHeight : this.sunHeight);
-    this.sea?.update(this.time);
-    this.crowd.update(this.time, showtime);
-    this.lights.update(this.time, this.camera.position);
-    this.wheel?.update(this.time);
-    for (const g of this.gates) g.update(this.time, dt);
+    world.scenery.update({ time: this.time, camera: this.camera, excitement: showtime, sunHeight: showcase.group.visible ? showcase.sunHeight : null });
+    for (const g of world.gates) g.update(this.time, dt);
     const racing = this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'paused';
     const tagged = rivals.map(({ driver, position }, i) => ({ driver, position, root: this.views[i + 1].pose.root }));
     tags.update(tagged, racing && !this.debug?.lineup, this.camera, this.renderer.getSize(this.size), this.time, dt);
@@ -257,14 +225,15 @@ export class Renderer {
    */
   private build(racers: readonly Readonly<Racer>[]): { fleet: Fleet; tags: NameTags } {
     const cast = racers.map((r) => r.driver);
+    const night = this.world.track.def.night ?? false;
     let { fleet, tags } = this;
     if (cast.length !== this.cast.length || cast.some((d, i) => d !== this.cast[i])) {
       this.cast = cast;
       this.views = cast.map((d) => new CarView(carModel(d.car.body)));
     }
-    if (!fleet || !tags || !fleet.dress(cast)) {
+    if (!fleet || !tags || fleet.night !== night || !fleet.dress(cast)) {
       const old = [fleet, tags];
-      this.fleet = fleet = new Fleet(cast);
+      this.fleet = fleet = new Fleet(cast, night);
       this.tags = tags = new NameTags(Math.max(1, cast.length - 1));
       this.scene.add(fleet.group, tags.mesh);
       // Brake flares, Showtime stars and tags are hidden at first; without this the first of each would drop a frame.
@@ -276,13 +245,14 @@ export class Renderer {
     return { fleet, tags };
   }
 
-  /** The tunnel swaps the sun for its own lights as the player's car passes through. */
-  private lightTunnel(car: CarState, dt: number): void {
-    const inside = this.field.zones[Math.floor(car.s / this.track.sampleSpacing) % this.field.zones.length] === 'tunnel' ? 1 : 0;
-    this.tunnel += (inside - this.tunnel) * (1 - Math.exp(-8 * dt));
-    const pulse = 0.5 + 0.5 * Math.cos((car.s / (8 * this.track.sampleSpacing)) * Math.PI * 2);
-    this.key.intensity = 2.2 * (1 - this.tunnel);
-    this.hemi.intensity = 2.7 * (1 - this.tunnel) + this.tunnel * (1.5 + 1.4 * pulse);
+  /** A roof swaps the sun for the lights inside as the player's car goes under it. */
+  private lightCars(car: CarState, dt: number): void {
+    const { field, track, scenery } = this.world;
+    const { key, hemi, indoors } = scenery.light;
+    const inside = field.indoors[Math.floor(car.s / track.sampleSpacing) % field.indoors.length] ? 1 : 0;
+    this.indoors += (inside - this.indoors) * (1 - Math.exp(-8 * dt));
+    this.key.intensity = key.intensity * (1 - this.indoors);
+    this.hemi.intensity = hemi.intensity * (1 - this.indoors) + this.indoors * indoors(car.s);
   }
 
   private placeCamera(player: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): void {
@@ -299,21 +269,23 @@ export class Renderer {
     this.camera.up.set(Math.sin(t * 1.3) * shake * 0.12, 1, 0);
     this.camera.lookAt(p.tx, p.ty, p.tz);
     // Narrow windows get a taller view so the road edges stay in frame.
-    const taller = this.showcase.group.visible ? 1 : Math.max(1, 1.25 / this.camera.aspect);
+    const taller = this.world.showcase.group.visible ? 1 : Math.max(1, 1.25 / this.camera.aspect);
     this.camera.fov = Math.min(100, p.fov * taller);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
   }
 
   private cameraPose({ car, spec }: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): CameraPose {
-    if (this.debug?.lineup) return lineupPose(this.debug, this.track);
+    const { track, flights } = this.world;
+    if (this.debug?.lineup) return lineupPose(this.debug, track);
     const parked = this.debug?.at != null;
-    if (this.phase === 'title' && !parked) return attractPose(this.track, this.phaseTime, car.s);
-    if (this.showcase.group.visible) return this.showcase.view(this.camera.aspect);
+    if (this.phase === 'title' && !parked) return attractPose(track, flights, this.phaseTime, car.s);
+    if (this.phase === 'venue' && !parked) return previewPose(track, flights, this.phaseTime);
+    if (this.world.showcase.group.visible) return this.world.showcase.view(this.camera.aspect);
     // A pause during the countdown must not end the grid view.
     const onGrid = this.phase === 'countdown' || this.pausedOnGrid;
     const chase = this.chase.update(car, spec.maxSpeed, showtime, dt, rivals.map((r) => r.car), onGrid && !parked);
-    return onGrid && !parked ? gridPan(this.track, this.gridTime ?? 0, car.s, chase) : chase;
+    return onGrid && !parked ? gridPan(track, this.gridTime ?? 0, car.s, chase) : chase;
   }
 
   private onWallHit(speed: number): void {

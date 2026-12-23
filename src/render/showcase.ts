@@ -3,7 +3,7 @@ import type { DriverDef } from '../race/roster';
 import type { CameraPose } from './chase-camera';
 import type { TrackField } from './field';
 import type { CarPose } from './fleet';
-import { add, GeoBuilder, mul, type V3 } from './geometry';
+import { add, GeoBuilder, mul, sunset, type V3 } from './geometry';
 import { PAL } from './palette';
 
 /** Metres past the outermost bend, beyond the boats. */
@@ -85,7 +85,7 @@ export class Showcase {
     const deck = new GeoBuilder();
     const lit = new GeoBuilder();
     // Shaded for the light over the camera's shoulder.
-    const foot = new GeoBuilder(this.light);
+    const foot = new GeoBuilder(sunset(this.light));
     deck.tube([0, -0.3, 0], [0, 0, 0], RADIUS, RADIUS, SIDES, DECK.top);
     deck.star([0, 0.004, 0], [1, 0, 0], [0, 0, 1], RADIUS * 0.94, 0.002, DECK.star);
     lit.tube([0, -0.12, 0], [0, -0.03, 0], RADIUS + 0.03, RADIUS + 0.03, SIDES, 0xffffff);
