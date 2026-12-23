@@ -1,10 +1,12 @@
 import type { Track, TrackDef, VariantId, VenueDef } from '../types';
 import { trackOf, VARIANTS, variantDef, variantsOf } from '../variants';
+import { laserPeakVenue } from './laser-peak';
 import { neonBoardwalkVenue } from './neon-boardwalk';
 
 /** The tour, in order. */
 export const venues: readonly VenueDef[] = [
   neonBoardwalkVenue,
+  laserPeakVenue,
 ];
 
 /** Every variant of every venue. Tests validate each one, and the dev tools can use any. */

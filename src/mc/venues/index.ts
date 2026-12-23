@@ -1,10 +1,12 @@
 import { both } from '../beats';
 import type { VenueBank } from '../types';
 import { boardwalk } from './boardwalk';
+import { laserPeak } from './laser-peak';
 
 /** By venue id. Each needs an introduction of three beats or more that holds in every variant. */
 export const VENUE_LINES: Readonly<Record<string, readonly VenueBank[]>> = {
   'neon-boardwalk': boardwalk,
+  'laser-peak': laserPeak,
 };
 
 /** For every venue. */

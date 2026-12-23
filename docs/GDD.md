@@ -247,10 +247,10 @@ The Glamour Prix is a tour. Each venue is a circuit with a look, a song and an i
 |---|---|
 | **Neon Boardwalk** | The seaside city of §4.1, at permanent sunset |
 | **Galleria Loop** | A shopping mall and its car park, at midday. Short, tight and technical |
-| **Laser Peak** | A mountain ski resort on a clear night. Long and flowing, with real elevation |
+| **Laser Peak** | A mountain ski resort on a clear night, with a laser show from the summit. Long and flowing, with real elevation: two laps. Extended goes through the snow bowl |
 | **Backlot Boulevard** | A television studio lot at dawn. Fast, with quick changes of scene |
 
-Neon Boardwalk is in the game; the others are M4 issues. Every venue comes in variants:
+Neon Boardwalk and Laser Peak are in the game; the others are M4 issues. Every venue comes in variants:
 
 - **Standard**: the layout as designed.
 - **Reverse**: the same road from the same start line, driven the other way. Landmarks stay where they are and signs face the traffic.
