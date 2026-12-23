@@ -658,6 +658,65 @@ describe('Game with a choice of venue', () => {
     expect(game.records.bestLap).toBeNull();
   });
 
+  it('goes on from the results to the next stop, round the end, in the same variant if it has it', () => {
+    const { game, log, openVenue, race } = setupTour();
+    game.openNextVenue();
+    expect(game.phase).toBe('title');
+    openVenue();
+    game.selectVenue('elsewhere', 'extended');
+    race();
+    log.length = 0;
+    game.openNextVenue();
+    expect(log).toEqual(['gridReset neon-boardwalk', 'venue', 'neon-boardwalk standard']);
+    game.selectVenue('neon-boardwalk', 'night');
+    race();
+    game.openNextVenue();
+    expect(game).toMatchObject({ phase: 'venue', venue: elsewhere, variant: 'night' });
+  });
+
+  it('goes back to the only stop there is', () => {
+    const { game, log, race } = setupTour(null, { venues: [neonBoardwalkVenue] });
+    race();
+    log.length = 0;
+    game.openNextVenue();
+    expect(log).toEqual(['gridReset neon-boardwalk', 'venue']);
+  });
+
+  it('does not let a late press of the brake skip the results', () => {
+    const { game, run, race } = setupTour();
+    game.next();
+    expect(game.phase).toBe('title');
+    game.start();
+    while (game.phase !== 'results') run(DT, go);
+    run(0.5);
+    game.next();
+    expect(game.phase).toBe('results');
+    run(0.6);
+    game.next();
+    expect(game.phase).toBe('venue');
+    race();
+  });
+
+  it('marks the tour with what was done where, in time for the results', () => {
+    const store = memory();
+    const { game, openVenue, race } = setupTour(store);
+    expect(game.tour).toEqual({});
+    openVenue();
+    game.selectVenue('elsewhere', 'night');
+    race();
+    expect(game.lastResult?.position).toBe(1);
+    expect(game.tour).toEqual({ 'elsewhere:night': ['finish', 'win'] });
+    expect(setupTour(store).game.tour).toEqual(game.tour);
+  });
+
+  it('marks nothing for running out of time', () => {
+    const { game, run } = setupTour();
+    game.start();
+    run(3.1 + 49);
+    expect(game.lastResult?.outcome).toBe('timeUp');
+    expect(game.tour).toEqual({});
+  });
+
   it('remembers the pick across visits, ahead of the one it is given, while it is on the tour', () => {
     const store = memory();
     const { game, openVenue } = setupTour(store);

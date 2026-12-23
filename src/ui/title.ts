@@ -3,6 +3,7 @@ import { button, CAPS, type Caps, el, keyCaps, Readout } from './dom';
 import { holder } from './field';
 import { formatTime, placeName } from './format';
 import { logo } from './logo';
+import { tally } from './tour';
 
 const CONTROLS: [caps: Caps, label: string][] = [
   [CAPS.steer, 'STEER'],
@@ -14,7 +15,9 @@ const CONTROLS: [caps: Caps, label: string][] = [
 
 export class TitleScreen {
   private place: Readout;
-  private format: Readout;
+  private progress: Readout;
+  /** What `progress` was last worked out from. */
+  private tour: GameView['tour'] | null = null;
   private bestLap: Readout;
   private bestTotal: Readout;
   private lapDriver: Readout;
@@ -39,8 +42,8 @@ export class TitleScreen {
     el('rr-unlock', screen, 'CLICK OR PRESS A KEY FOR SOUND');
 
     const card = el('rr-plate rr-title-best', screen);
+    el('rr-title-at', card, 'RECORDS AT');
     this.place = new Readout('rr-title-track', card);
-    this.format = new Readout('rr-title-format', card);
     const lapRow = el('rr-row', card);
     el('rr-label', lapRow, 'BEST LAP');
     this.lapDriver = new Readout('rr-label rr-record-driver', lapRow);
@@ -49,12 +52,17 @@ export class TitleScreen {
     el('rr-label', totalRow, 'BEST RACE');
     this.totalDriver = new Readout('rr-label rr-record-driver', totalRow);
     this.bestTotal = new Readout('rr-time', totalRow);
+    this.progress = new Readout('rr-title-tour', card);
   }
 
-  /** The records are those of the venue last picked. */
-  update({ records, roster, venue, variant, track, racers }: GameView): void {
+  /** The records are those of the venue last picked, and the last line is about the whole tour. */
+  update({ records, roster, venues, venue, variant, tour }: GameView): void {
     this.place.set(placeName(venue, variant));
-    this.format.set(`${racers.length > 1 ? `${racers.length} CARS · ` : ''}${track.def.laps} LAPS`);
+    if (tour !== this.tour) {
+      this.tour = tour;
+      const { finished, won, of } = tally(venues, tour);
+      this.progress.set(`TOUR: ${finished}/${of} PLAYED · ${won} WON`);
+    }
     this.bestLap.set(formatTime(records.bestLap));
     this.lapDriver.set(holder(roster, records.bestLapDriver, records.bestLapManual));
     this.bestTotal.set(formatTime(records.bestTotal));

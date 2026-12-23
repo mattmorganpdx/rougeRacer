@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { compactVenue, tallVenue, thinVenue } from '../dev/fake-tour';
 import type { Standing } from '../race/racers';
 import { ROSTER } from '../race/roster';
-import { buildTrack } from '../track/build';
-import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
+import { neonBoardwalkVenue } from '../track/tracks/neon-boardwalk';
+import type { VariantId, VenueDef } from '../track/types';
+import { trackOf } from '../track/variants';
 import { classification, holder, towerRows } from './field';
-import { mapProjection } from './minimap';
+import { fitMap, startArrow } from './minimap';
 import { RaceTiming, type Timed } from './timing';
 
 /** The first `total` of the roster, player first, with the player in `place` and the others in order around them. */
@@ -130,19 +132,52 @@ describe('classification', () => {
   });
 });
 
-describe('mapProjection', () => {
+describe('fitMap', () => {
   it('fits the points inside the margin, undistorted, north up and east (-x) to the right', () => {
-    const project = mapProjection([{ x: 0, z: 0 }, { x: -200, z: 100 }], 100, 10);
-    expect(project(0, 0)).toEqual({ x: 10, y: 70 });
-    expect(project(-200, 100)).toEqual({ x: 90, y: 30 });
+    const { width, height, project } = fitMap([{ x: 0, z: 0 }, { x: -200, z: 100 }], 100, 10);
+    expect([width, height]).toEqual([100, 60]);
+    expect(project(0, 0)).toEqual({ x: 10, y: 50 });
+    expect(project(-200, 100)).toEqual({ x: 90, y: 10 });
   });
 
-  it('keeps the whole of the real track on the map', () => {
-    const points = buildTrack(neonBoardwalk).samples.map((s) => s.pos);
-    const project = mapProjection(points, 100, 7);
-    for (const { x, y } of points.map((p) => project(p.x, p.z))) {
-      expect(Math.min(x, y)).toBeGreaterThan(6.99);
-      expect(Math.max(x, y)).toBeLessThan(93.01);
+  it.each([neonBoardwalkVenue, compactVenue, thinVenue, tallVenue])('keeps the whole of $name on the map, with no room to spare', (venue) => {
+    const points = trackOf(venue, 'standard')!.samples.map((s) => s.pos);
+    const { width, height, project } = fitMap(points, 100, 7);
+    const at = points.map((p) => project(p.x, p.z));
+    for (const [side, along] of [[width, at.map((p) => p.x)], [height, at.map((p) => p.y)]] as const) {
+      expect(Math.min(...along)).toBeCloseTo(7);
+      expect(Math.max(...along)).toBeCloseTo(side - 7);
+    }
+    expect(Math.max(width, height)).toBeCloseTo(100);
+  });
+});
+
+describe('startArrow', () => {
+  const arrow = (venue: VenueDef, variant: VariantId) => {
+    const track = trackOf(venue, variant)!;
+    const fit = fitMap(track.samples.map((s) => s.pos), 100, 7);
+    const start = fit.project(track.samples[0].pos.x, track.samples[0].pos.z);
+    const { x, y, turn } = startArrow(track, fit);
+    return { dx: x - start.x, dy: y - start.y, turn };
+  };
+
+  it('is a little past the start line, pointing the way the race goes', () => {
+    // Off to the north, which is up, and off to the east, which is right.
+    const north = arrow(tallVenue, 'standard');
+    expect(north.turn).toBeCloseTo(0, 0);
+    expect(north.dx).toBeCloseTo(0, 0);
+    expect(north.dy).toBeCloseTo(-9, 0);
+    const east = arrow(thinVenue, 'standard');
+    expect(east.turn).toBeCloseTo(90, 0);
+    expect(east.dx).toBeCloseTo(9, 0);
+  });
+
+  it('turns round in reverse, on the other side of the line', () => {
+    for (const venue of [thinVenue, tallVenue]) {
+      const [there, back] = [arrow(venue, 'standard'), arrow(venue, 'reverse')];
+      expect(Math.abs(there.turn - back.turn)).toBeCloseTo(180, 0);
+      expect(there.dx + back.dx).toBeCloseTo(0, 0);
+      expect(there.dy + back.dy).toBeCloseTo(0, 0);
     }
   });
 });

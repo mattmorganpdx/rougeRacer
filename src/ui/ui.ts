@@ -2,6 +2,7 @@ import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
 import type { InputDevice } from '../core/input';
 import type { DriverDef, LiveryId } from '../race/roster';
+import { nextVenue } from '../race/venue-pick';
 import { signature } from './cast';
 import { CAPS, el } from './dom';
 import { cssColor } from './field';
@@ -12,7 +13,7 @@ import { ResultsScreen } from './results';
 import { neighbour, SelectScreen } from './select';
 import { RaceTiming } from './timing';
 import { TitleScreen } from './title';
-import { nextVariant, nextVenue, VenueScreen } from './venue';
+import { nextVariant, VenueScreen } from './venue';
 import { DriverWipe } from './wipe';
 import './ui.css';
 
@@ -52,7 +53,7 @@ export class GameUi {
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
     ]);
     this.venue = new VenueScreen(ui, game, { select: (id, variant) => game.selectVenue(id, variant), race: start, back: openSelect });
-    new ResultsScreen(bus, ui, game, this.timing, { retry: start, drivers: openSelect, title: quit });
+    new ResultsScreen(bus, ui, game, this.timing, { retry: start, venue: () => game.openNextVenue(), drivers: openSelect, title: quit });
     this.pause = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),
       restart: start,

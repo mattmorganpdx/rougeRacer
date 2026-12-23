@@ -1,7 +1,7 @@
 /** For the car. Read continuously, but for the gear changes, which fire once per press. */
 export type DriveAction = 'left' | 'right' | 'throttle' | 'brake' | 'showtime' | 'shiftUp' | 'shiftDown';
 /** Fire once per press. */
-export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry' | 'up' | 'down' | 'transmission';
+export type MenuAction = 'confirm' | 'pause' | 'back' | 'retry' | 'up' | 'down' | 'transmission' | 'next';
 export type Action = DriveAction | MenuAction;
 /** What `InputFrame.pressed` reports: the menu actions, and steering for moving a highlight. */
 export type PressAction = MenuAction | 'left' | 'right';
@@ -69,4 +69,5 @@ export const DEFAULT_BINDINGS: Bindings = {
   down: { keys: ['ArrowDown', 'KeyS'], pad: [PAD.STICK_DOWN, PAD.DPAD_DOWN] },
   // Shares Y with Retry, which does nothing on the select screen.
   transmission: { keys: ['KeyT'], pad: [PAD.Y] },
+  next: { keys: ['KeyN'], pad: [PAD.X] },
 };

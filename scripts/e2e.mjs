@@ -1,6 +1,6 @@
 // Plays the built game in headless Chrome, start to finish and in real time (about nine minutes):
 //   title -> select -> venue -> race as Glim -> results -> retry, abandoned -> title -> select -> venue, in reverse -> race as Rev
-//   -> results -> select -> venue -> race as Moxie in a manual -> time up -> title
+//   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
 // `pnpm e2e [shotDir] [--venue id] [--variant v]`, by default at Neon Boardwalk, standard; the second race is always in reverse. The driving is recorded by the bots, faster than real time, and replayed step for step, first as key presses and
 // then on a pretend gamepad, so lap times on screen must match the recording. Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
@@ -221,13 +221,13 @@ async function choose(driver, press) {
 async function travel(to, { confirm, right, down }) {
   await confirm();
   await reach('venue');
-  const here = async () => [(await text('.rr-stop.rr-picked .rr-stop-name'))[0], (await text('.rr-variant.rr-picked'))[0]];
+  const here = async () => [(await text('.rr-stop.rr-picked .rr-stop-name'))[0], (await text('.rr-variant.rr-picked .rr-variant-name'))[0]];
   const wanted = [venue.name.toUpperCase(), to.toUpperCase()];
   const seek = async (which, press) => {
     for (let i = 0; i < 10 && (await here())[which] !== wanted[which]; i++) {
       const before = (await here()).join();
       await press();
-      await until((was) => ['.rr-stop.rr-picked .rr-stop-name', '.rr-variant.rr-picked'].map((q) => document.querySelector(q).textContent).join() !== was, before, 10);
+      await until((was) => ['.rr-stop.rr-picked .rr-stop-name', '.rr-variant.rr-picked .rr-variant-name'].map((q) => document.querySelector(q).textContent).join() !== was, before, 10);
     }
   };
   await seek(0, right);
@@ -298,6 +298,8 @@ await shot('02-select');
 await travel(variant, KEYS);
 await page.waitForTimeout(2500);
 expect('the MCs introduce the venue', (await page.evaluate(() => window.__e2e.captions)).some((c) => c.phase === 'venue'), true);
+// The first line of the introduction may be answered, so wait for that too.
+await until(() => [...document.querySelectorAll('.mc-up')].length > 0 && !document.querySelector('.mc-talking'), null, 20);
 await shot('02-venue');
 await page.keyboard.press('Enter');
 await reach('countdown');
@@ -387,7 +389,17 @@ await rest(1.2);
 await shot('15-results-sloppy');
 await checkResults('race 2', sloppy, REV, REVERSE.def, 'reverse');
 expect('liveries earned', await prizes(), earned(sloppy).map((id) => nameOf('Rev', id)).join(', '));
-await tap(0);
+await tap(2);
+await reach('venue');
+const onward = tracks.venues[(tracks.venues.indexOf(venue) + 1) % tracks.venues.length];
+expect('next venue', (await text('.rr-stop.rr-picked .rr-stop-name'))[0], onward.name.toUpperCase());
+const pips = () => page.evaluate((i) => [...document.querySelectorAll('.rr-stop')[i].querySelectorAll('.rr-mark')].map((n) => n.dataset.mark), tracks.venues.indexOf(venue));
+const markOf = (run) => (run.position === 1 ? 'win' : 'finish');
+expect('tour progress', (await pips())[1], variant === 'reverse' && clean.position === 1 ? 'win' : markOf(sloppy));
+if (variant === 'standard') expect('tour progress from race 1', (await pips())[0], markOf(clean));
+await rest(0.5);
+await shot('15-next-venue');
+await tap(8);
 await reach('select');
 expect('livery until asked', await livery(), nameOf('Rev', 'house'));
 expect('liveries still locked', await padlocks(), 2 - earned(sloppy).length);
@@ -460,7 +472,7 @@ expect('liveries earned remembered', await padlocks(), 2 - earned(clean).length)
 await page.keyboard.press('Enter');
 await reach('venue');
 expect('venue remembered', (await text('.rr-venue-name'))[0], venue.name.toUpperCase());
-expect('variant remembered', (await text('.rr-variant.rr-picked'))[0], variant.toUpperCase());
+expect('variant remembered', (await text('.rr-variant.rr-picked .rr-variant-name'))[0], variant.toUpperCase());
 
 await browser.close();
 await server.close();

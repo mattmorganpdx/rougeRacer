@@ -101,7 +101,7 @@ describe('default bindings', () => {
     ...(frame.car.showtime ? (['showtime'] as const) : []),
     ...(frame.car.shift === 1 ? (['shiftUp'] as const) : []),
     ...(frame.car.shift === -1 ? (['shiftDown'] as const) : []),
-    ...(['confirm', 'pause', 'back', 'retry', 'up', 'down', 'transmission'] as const).filter((action) => frame.pressed[action]),
+    ...(['confirm', 'pause', 'back', 'retry', 'up', 'down', 'transmission', 'next'] as const).filter((action) => frame.pressed[action]),
   ];
 
   it.each(keyboard)('key %s triggers %s', (code, action) => {
@@ -123,7 +123,7 @@ describe('default bindings', () => {
     ['RT', { buttons: { 7: 1 } }, ['throttle']],
     ['A', { buttons: { 0: 1 } }, ['throttle', 'confirm']],
     ['LT', { buttons: { 6: 1 } }, ['brake']],
-    ['X', { buttons: { 2: 1 } }, ['brake']],
+    ['X', { buttons: { 2: 1 } }, ['brake', 'next']],
     ['B', { buttons: { 1: 1 } }, ['showtime']],
     ['RB', { buttons: { 5: 1 } }, ['shiftUp']],
     ['LB', { buttons: { 4: 1 } }, ['shiftDown']],

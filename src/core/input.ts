@@ -108,6 +108,7 @@ export class Input {
         up: this.press(pads, 'up'),
         down: this.press(pads, 'down'),
         transmission: this.press(pads, 'transmission'),
+        next: this.press(pads, 'next'),
       },
     };
     for (const [code, count] of this.newKeys) {

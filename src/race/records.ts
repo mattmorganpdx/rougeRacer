@@ -21,7 +21,18 @@ export interface TrackRecords {
 
 const NONE: TrackRecords = { bestLap: null, bestTotal: null, bestLapDriver: null, bestTotalDriver: null, bestLapManual: false, bestTotalManual: false };
 
+const keyOf = (trackId: string): string => `rouge-racer:records:${trackId}`;
+
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/** Whether the store has a race time for this track, whatever layout it had then. */
+export function hasRaceTime(trackId: string, store: KeyValueStore | null): boolean {
+  try {
+    return isTime(JSON.parse(store?.getItem(keyOf(trackId)) ?? 'null')?.bestTotal);
+  } catch {
+    return false;
+  }
+}
 
 /** All-time bests for one track. Keeps working in memory if the store is missing, full or blocked. */
 export class RecordBook {
@@ -34,7 +45,7 @@ export class RecordBook {
     track: Track,
     private store: KeyValueStore | null = null,
   ) {
-    this.key = `rouge-racer:records:${track.def.id}`;
+    this.key = keyOf(track.def.id);
     this.layout = `${Math.round(track.length)}m x${track.def.laps}`;
     this.load();
   }

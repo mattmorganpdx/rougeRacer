@@ -138,9 +138,10 @@
 /* Only pad players can get here without having made the click or key press that browsers want before any sound. */
 .rr-unlock { margin-top: 0.6em; font-size: 0.75em; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); visibility: hidden; }
 [data-device='pad'][data-sound='locked'] .rr-unlock { visibility: visible; }
-.rr-title-best { position: absolute; bottom: 0.7em; width: 16.5em; padding: 0.35em 0.9em 0.4em; }
-.rr-title-track { text-align: center; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); }
-.rr-title-format { margin: 0.1em 0 0.2em; text-align: center; font-size: 1.15em; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-title-best { position: absolute; bottom: 0.7em; width: 18.5em; padding: 0.35em 0.9em 0.4em; }
+.rr-title-track { margin: 0.1em 0 0.2em; font-size: 0.8em; white-space: nowrap; text-align: center; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-title-at { text-align: center; font-size: 0.7em; letter-spacing: 0.06em; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-title-tour { margin-top: 0.3em; padding-top: 0.25em; border-top: 0.12em solid #35e6ff66; text-align: center; font-size: 0.8em; white-space: nowrap; text-shadow: 0.12em 0.12em 0 var(--ink); }
 .rr-title-best .rr-row { font-size: 0.9em; }
 .rr-record-driver { flex: 1; color: var(--yellow); }
 
@@ -332,30 +333,123 @@
 .rr-switch .rr-star-billing, .rr-switch .rr-star-bio { animation: rr-fade-in 0.3s 0.08s backwards; }
 .rr-switch .rr-stats-car { animation: rr-fade-in 0.2s; }
 
-/* The venue screen, plain for now: the tour along the top, and a plate about the stop picked. */
+/*
+ * The venue screen: a tour poster. The dates in a strip, below them the bill for the one picked, and the prompts between
+ * the MC cards. The sides are left to the renderer, which flies round the venue behind it.
+ */
 
-.rr-venues { box-sizing: border-box; padding-top: 0.6em; background: linear-gradient(#1a0833d0, #1a083340 40%, #1a083340 70%, #1a0833a6); }
-.rr-venues .rr-headline { font-size: 2.6em; }
-.rr-stops { display: flex; gap: 0.6em; margin-top: 0.7em; }
-.rr-stop, .rr-variant {
-  padding: 0.35em 0.8em;
+.rr-venues { box-sizing: border-box; padding: 0.75em 1em 0; background: linear-gradient(#1a0833d9, #1a083340 45%, #1a083340 70%, #1a0833a6); }
+.rr-tour-head { display: flex; align-items: center; gap: 1.2em; }
+.rr-venues .rr-headline { font-size: 2.1em; }
+.rr-tour-year {
+  padding: 0.1em 0.7em;
+  font-size: 1.15em;
+  color: var(--ink);
+  background: var(--cyan);
+  box-shadow: 0.2em 0.2em 0 var(--ink);
+  transform: skewX(-12deg) rotate(-3deg);
+  white-space: nowrap;
+}
+.rr-venue-keys { display: flex; align-items: center; gap: 0.3em; font-size: 0.8em; }
+
+.rr-stops { display: flex; align-items: center; justify-content: center; gap: 0.6em; margin-top: 0.55em; }
+.rr-stop {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25em 0.8em 0.3em 0.6em;
+  text-align: left;
   background: #1a0833d9;
   border: 0.14em solid #8f86c4;
   box-shadow: 0.2em 0.2em 0 var(--ink);
   transform: skewX(-9deg);
 }
-.rr-stop { display: flex; gap: 0.5em; font-size: 0.9em; }
-.rr-stop-number { color: var(--cyan); }
-.rr-stop.rr-picked, .rr-variant.rr-picked { color: var(--ink); background: var(--yellow); border-color: #fff; }
+.rr-stop-number { font-size: 1.7em; line-height: 1; color: var(--cyan); }
+.rr-stop-name { font-size: 0.8em; white-space: nowrap; }
+.rr-stop-marks { display: flex; gap: 0.3em; margin-top: 0.2em; }
+.rr-stop.rr-picked { color: var(--ink); background: var(--yellow); border-color: #fff; }
 .rr-stop.rr-picked .rr-stop-number { color: var(--ink); }
-.rr-venue-plate { display: flex; align-items: center; gap: 1.6em; width: 43em; margin: auto 0; padding: 0.9em 1.6em; }
-.rr-venue-plate .rr-map { flex: none; width: 13em; height: 13em; margin: 0; transform: skewX(9deg); }
-.rr-venue-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35em; }
-.rr-venue-name { font-size: 1.6em; line-height: 1; color: var(--yellow); text-shadow: 0.1em 0.1em 0 var(--ink); }
-.rr-venue-blurb { min-height: 3.6em; line-height: 1.2; text-shadow: 0.1em 0.1em 0 var(--ink); }
-.rr-variants { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.6em; }
-.rr-variant-list { display: flex; flex-direction: column; gap: 0.5em; font-size: 0.9em; }
-.rr-venue-keys { display: flex; align-items: center; gap: 0.3em; font-size: 0.8em; }
+
+/* How the player did in one variant: nothing yet, a chequered flag for a finish, a star for a win. */
+.rr-mark { position: relative; flex: none; width: 0.85em; height: 0.85em; box-shadow: inset 0 0 0 0.12em #8f86c4; }
+.rr-picked > .rr-stop-words .rr-mark:not([data-mark='finish'], [data-mark='win']) { box-shadow: inset 0 0 0 0.12em var(--ink); }
+.rr-mark[data-mark='finish'] { background: conic-gradient(#fff 25%, var(--ink) 0 50%, #fff 0 75%, var(--ink) 0) 0 0 / 0.42em 0.42em; box-shadow: 0 0 0 0.08em var(--ink); }
+.rr-mark[data-mark='win'] { background: var(--ink); box-shadow: none; }
+.rr-mark[data-mark='win']::before { content: ''; position: absolute; inset: 0.02em; background: var(--yellow); clip-path: polygon(50% 0, 63% 34%, 100% 37%, 71% 60%, 81% 97%, 50% 76%, 19% 97%, 29% 60%, 0 37%, 37% 34%); }
+.rr-mark.rr-here { outline: 0.14em solid var(--pink); outline-offset: 0.08em; }
+
+/* A sheet of printed paper: straight edges, solid ink and a white border, where the rest of the overlay is slanted holograms. */
+.rr-poster {
+  --paper: #e0218a;
+  --paper-2: #5a1fb0;
+  position: relative;
+  display: grid;
+  grid-template-columns: 13.5em 21.5em 9em;
+  align-items: center;
+  gap: 1.2em;
+  margin: auto 0;
+  padding: 0.8em 1em;
+  background:
+    repeating-conic-gradient(from 5deg at 24% 50%, #ffffff1c 0 8deg, transparent 0 20deg),
+    linear-gradient(115deg, var(--paper), var(--paper-2) 62%);
+  border: 0.3em solid #fff;
+  box-shadow: 0.4em 0.4em 0 var(--ink);
+  transform: rotate(-0.7deg);
+}
+.rr-poster[data-colours='1'] { --paper: #0f8fb8; --paper-2: #3a2ab0; }
+.rr-poster[data-colours='2'] { --paper: #2b55d8; --paper-2: #8a1f9e; }
+.rr-poster[data-colours='3'] { --paper: #d9552b; --paper-2: #8f1f6e; }
+.rr-poster[data-variant='night'] { --paper-2: #140a3d; }
+.rr-poster.rr-paste { animation: rr-paste 0.24s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+.rr-poster-map { box-sizing: border-box; width: 13.5em; height: 13.5em; padding: 0.5em; background: #1a0833d0; border: 0.16em solid #fff; }
+.rr-poster-map .rr-map { display: block; width: 100%; height: 100%; }
+.rr-map-flow { stroke: #fff; stroke-width: 1.1; stroke-dasharray: 3 9; animation: rr-map-flow 0.9s linear infinite; }
+.rr-map-arrow { fill: var(--yellow); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
+
+.rr-poster-words { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.45em; }
+.rr-poster-billing { padding: 0.1em 0.7em; font-size: 0.8em; color: var(--ink); background: #fff; transform: skewX(-12deg); }
+.rr-venue-name {
+  font-size: var(--size);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  color: var(--yellow);
+  -webkit-text-stroke: 0.12em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.05em 0.05em 0 var(--ink), 0.09em 0.09em 0 var(--ink);
+}
+.rr-venue-blurb { font-size: 0.85em; line-height: 1.2; text-wrap: pretty; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-facts { display: flex; gap: 0.6em; }
+.rr-fact { padding: 0.05em 0.6em; color: var(--ink); background: var(--cyan); transform: skewX(-12deg); white-space: nowrap; }
+
+.rr-holders { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; align-self: stretch; }
+.rr-holder { display: flex; align-items: center; gap: 0.5em; min-width: 0; padding: 0.25em 0.4em; background: #1a0833d0; }
+.rr-holder-face { flex: none; width: 3em; height: 3em; overflow: hidden; background: linear-gradient(#3b1a7a, #a02bb8); }
+.rr-holder-face.rr-nobody { display: grid; place-items: center; color: #8f86c4; background: #ffffff1c; }
+.rr-holder-words { min-width: 0; line-height: 1.1; }
+.rr-holder-name { font-size: 0.72em; color: var(--yellow); white-space: nowrap; }
+
+.rr-variants { display: flex; flex-direction: column; align-items: center; gap: 0.5em; }
+.rr-variant-list { align-self: stretch; display: flex; flex-direction: column; gap: 0.45em; }
+/* Admission tickets: a bite out of each end. */
+.rr-variant {
+  --bite: radial-gradient(circle at 0 50%, transparent 0.42em, #000 0.45em) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 0.42em, #000 0.45em) 100% 0 / 51% 100% no-repeat;
+  padding: 0.25em 0.8em 0.3em;
+  line-height: 1.15;
+  color: var(--ink);
+  background: #e9dcff;
+  -webkit-mask: var(--bite);
+  mask: var(--bite);
+}
+.rr-variant-stub { display: flex; align-items: center; justify-content: center; gap: 0.4em; font-size: 0.6em; letter-spacing: 0.05em; white-space: nowrap; }
+.rr-variant-stub .rr-mark { font-size: 1.2em; }
+.rr-variant.rr-picked { background: var(--yellow); transform: scale(1.1); }
+.rr-variant:disabled { cursor: default; color: #c9b8ff; background: #1a083399; }
+.rr-variant:disabled .rr-variant-name { text-decoration: line-through; }
+
+/* As tall as an MC card, like that of the driver select, so that the poster ends where they begin. */
+.rr-venue-foot { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7em; height: calc(2.6vh + clamp(96px, 10.8vw, 154px)); }
+.rr-venue-foot .rr-prompts { font-size: 0.72em; }
 
 /* The driver's title card between the venue screen and the grid. Out of sight unless it is playing. */
 
@@ -460,7 +554,7 @@
 }
 .rr-ticker.rr-flash { animation-duration: 3.5s; }
 
-.rr-map { width: 11em; height: 11em; overflow: visible; filter: drop-shadow(0.2em 0.2em 0 var(--ink)); }
+.rr-map { width: calc(var(--wide) * 11em); height: calc(var(--high) * 11em); overflow: visible; filter: drop-shadow(0.2em 0.2em 0 var(--ink)); }
 .rr-map polygon { fill: none; stroke-linejoin: round; }
 .rr-map-edge { stroke: var(--ink); stroke-width: 7; }
 .rr-map-road { stroke: var(--cyan); stroke-width: 2.6; }
@@ -690,6 +784,8 @@
 @keyframes rr-lost { 0% { transform: translateY(-0.8em); } 15%, 45% { transform: translate(-0.35em, 0.5em) rotate(7deg) scale(0.88); filter: saturate(0) brightness(0.75); } 30%, 60% { transform: translate(0.35em, 0.5em) rotate(7deg) scale(0.88); filter: saturate(0) brightness(0.75); } 100% { transform: none; } }
 @keyframes rr-wink { 0% { transform: none; } 95% { transform: scaleY(0.15); } }
 @keyframes rr-glint { 0%, 70%, 100% { transform: none; } 82% { transform: rotate(36deg) scale(1.35); } }
+@keyframes rr-paste { from { transform: rotate(2deg) scale(1.08); } }
+@keyframes rr-map-flow { to { stroke-dashoffset: -12; } }
 @keyframes rr-slam { from { transform: rotate(5deg) scale(1.16); } }
 @keyframes rr-name-in { from { transform: translateX(-2em) rotate(-4deg); opacity: 0; } }
 @keyframes rr-fade-in { from { opacity: 0; } }
@@ -718,6 +814,27 @@
   .rr-glam-head { white-space: nowrap; }
   .rr-results { padding-top: 0.4em; gap: 0.4em; }
   .rr-star { --frame: 7.8em; }
+}
+
+/* No room between the cards for the prompts of the venue screen, so those go up beside the title. */
+@media (max-width: 800px) and (min-aspect-ratio: 1/1) {
+  .rr-venues { padding-bottom: calc(2.6vh + 84px); }
+  .rr-tour-head { align-self: flex-start; }
+  .rr-venues .rr-headline { font-size: 1.6em; }
+  .rr-tour-year { font-size: 0.8em; }
+  .rr-venue-foot { position: absolute; top: 0.5em; right: 1em; flex-direction: row-reverse; height: auto; gap: 0.8em; }
+  .rr-venue-foot .rr-prompt-main { font-size: 1em; }
+  .rr-stops { margin-top: 0.9em; }
+}
+/* The cards take a good third of the height here, so the bill is cut to what there is to choose by. */
+@media (max-width: 800px) and (min-aspect-ratio: 1/1) and (max-height: 440px) {
+  .rr-poster { padding: 0.5em 1em; }
+  .rr-poster-billing, .rr-venue-blurb { display: none; }
+  .rr-poster-map { width: 12em; height: 12em; }
+  .rr-results .rr-headline { font-size: 2.6em; }
+  .rr-results-words { gap: 0.4em; }
+  .rr-results-face { width: 5.4em; height: 5.4em; }
+  .rr-results .rr-field-row:not(.rr-field-head) { height: 1.38em; }
 }
 
 /* ...and then reach it, so the meter goes above them. */
@@ -760,14 +877,20 @@
   .rr-stats-car, .rr-options { grid-column: 1 / -1; }
   .rr-stats-car { text-align: center; }
   .rr-pip { width: 1em; }
-  .rr-venues { padding-bottom: calc(2.6vh + 118px); }
-  .rr-stops { flex-wrap: wrap; justify-content: center; margin: 0.7em 1em 0; }
-  .rr-venue-plate { flex-wrap: wrap; justify-content: center; width: 30em; }
-  .rr-venue-words { flex: 1 0 24em; }
-  .rr-variants, .rr-variant-list { flex-direction: row; }
+  .rr-venues { font-size: min(1em, 1.75vh); padding-bottom: calc(2.6vh + 118px); }
+  .rr-stops { flex-wrap: wrap; width: 33em; }
+  .rr-stop { box-sizing: border-box; width: 16em; }
+  .rr-stops > .rr-venue-keys { flex-basis: 100%; justify-content: center; }
+  .rr-poster { grid-template-columns: 13.5em 19em; }
+  .rr-variants { grid-column: 1 / -1; align-self: stretch; }
+  .rr-variant-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8em; }
+  .rr-venue-name { font-size: calc(var(--size) * 0.88); }
+  .rr-holders { grid-template-columns: 1fr; }
+  .rr-venue-foot { height: auto; flex-direction: row; gap: 1em; }
   .rr-select-foot { height: auto; flex-direction: row; gap: 1em; }
   .rr-results-head { gap: 0.8em; }
   .rr-results-face { width: 6em; height: 6em; }
+  .rr-results .rr-prompts { font-size: 0.8em; white-space: nowrap; }
   .rr-results .rr-headline { font-size: 3em; }
   .rr-results .rr-tagline { padding: 0.25em 0.7em; font-size: 0.95em; }
   .rr-wipe-card { flex-direction: column; gap: 1em; }

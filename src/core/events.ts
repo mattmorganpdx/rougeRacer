@@ -15,9 +15,9 @@ export interface GameEvents {
    */
   phase: { phase: GamePhase; previous: GamePhase };
   /**
-   * New cars and a new race have replaced the old ones: on start, retry, quit and going back to select, just before the
-   * `phase` they lead to, and on every change of driver, livery or venue. Drop anything left over from the race before. An unfinished
-   * drift or Showtime has already been ended. `player` is the id of the player's driver, who may be somebody else than
+   * New cars and a new race have replaced the old ones: on start, retry, quit, going back to select and going on to the next
+   * venue, just before the `phase` they lead to, and on every change of driver, livery or venue. Drop anything left over
+   * from the race before. An unfinished drift or Showtime has already been ended. `player` is the id of the player's driver, who may be somebody else than
    * last time; the rest of the roster are the rivals.
    */
   gridReset: { player: string };
@@ -33,8 +33,8 @@ export interface GameEvents {
   liverySelected: { driver: string; livery: LiveryId; locked: boolean };
   /**
    * The highlight on the venue screen has moved to this venue and variant, and the field is on the grid there:
-   * `GameView` and `gridReset` have already caught up. `track` is `GameView.track`. The one remembered from the last visit
-   * is not announced.
+   * `GameView` and `gridReset` have already caught up. `track` is `GameView.track`. Going on to the next stop
+   * from the results is announced as well, just after the `phase`; the one remembered from the last visit is not.
    */
   venueSelected: { venue: string; variant: VariantId; track: Track };
   /** n = 3, 2, 1, then 0 for GO. From the venue screen the 3 comes `TITLE_CARD` seconds into the `countdown` phase, otherwise at once. */

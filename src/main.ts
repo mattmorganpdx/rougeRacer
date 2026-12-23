@@ -48,6 +48,7 @@ startLoop(
     if (pressed.pause) game.togglePause();
     if (pressed.retry) game.retry();
     if (pressed.back) game.back();
+    if (pressed.next) game.next();
     if (pressed.transmission) game.toggleTransmission();
     if (pressed.left !== pressed.right) ui.moveAcross(pressed.left ? -1 : 1);
     if (pressed.up !== pressed.down) ui.moveDown(pressed.up ? -1 : 1);
