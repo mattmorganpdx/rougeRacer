@@ -24,6 +24,12 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 |---|---|
 | ![Soft Focus](docs/screens/video.png) **Soft Focus**: three lanes through a pink evening full of keytars | ![Rewind Me](docs/screens/video-rewind.png) **Rewind Me**: five lanes, after midnight, with tape everywhere |
 
+## The Misfires cheat
+
+| | |
+|---|---|
+| ![Moxie's loophole](docs/screens/trick-loophole.png) Moxie has found a **loophole**. It is wide enough for two, if you are quick | ![Cortina's jammer](docs/screens/trick-feedback.png) Cortina's **feedback** gets into SYNTHIA's instruments. Do not sit behind her |
+
 ## Play
 
 ```
