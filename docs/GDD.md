@@ -301,8 +301,10 @@ A career in twelve races, about forty minutes of driving, with one driver from s
 - **It gets harder** from leg to leg, and there are three difficulties: Opening Act, Headliner and Legend. Both work by adding to what the rivals
   are like already: how fast they corner, how pushy they are, and how far up the road they mean to be (`ai/tuning.ts`), on top of
   what the track and the car call for. The numbers are in `race/glamour-prix.ts`.
+- **The clock is kinder to a beginner.** On Opening Act there are two seconds more at the start and at every checkpoint, and in the Sashay, the Duchess and the Manifesto, which
+  take the longest to learn, there is one more at any difficulty. That is only on tour, and makes no difference to anybody who knows the way.
 - What that should come to: a good player on Headliner is always in the top three and wins about half their tours; a first-timer gets to the end, in the middle
-  of the table. On Legend the good player wins about one in five. `pnpm playtest tour` measures it.
+  of the table. On Legend the good player wins about one in five. On Opening Act a first-timer is on the podium more often than not, and a good player wins. `pnpm playtest tour` measures it.
 - **Saved after every race.** There is one tour under way at a time. It can be left at any point and gone on with from the title, at the stop it had
   got to; a race left in the middle starts again, for an encore. Finished tours are remembered: who, how hard, and which place.
 - It leaves Free Race alone: the driver, venue and marks there are as they were. Lap records and liveries count in both.
@@ -315,7 +317,8 @@ The Misfires cheat. On every stop of the tour, a little more of it in each leg, 
   the moment it can touch anybody.
 - **Always avoidable.** What moves about never comes near the edge of the road, and has to be on somebody for most of a second before it takes hold.
   Getting out of the way of one that was meant for them is worth 15% of a Glam Meter to anybody.
-- **About a second**, for a good driver who is caught, and a second and a half for one who ends up in a wall on top of it. Never the race.
+- **Half a second to a second**, for a good driver who is caught, and a second and a half for one who ends up in a wall on top of it. Never the race: a good
+  player beats the best rival, or is beaten, by about a second, so one that cost three or four would decide every race it was in.
   `pnpm playtest tricks` measures it. Whoever did it is immune.
 - **Rivals steer round them too**, if they see them in time: nearly always, for a steady driver, and about every other time for an erratic one (`AiProfile.erratic`).
 - They are aimed at whoever is in the right place, the player or not. A race has at most three of them in the first leg, five in the second and

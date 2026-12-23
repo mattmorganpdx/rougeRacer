@@ -36,6 +36,7 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 | | |
 |---|---|
 | ![Moxie's loophole](docs/screens/trick-loophole.png) Moxie has found a **loophole**. It is wide enough for two, if you are quick | ![Cortina's jammer](docs/screens/trick-feedback.png) Cortina's **feedback** gets into SYNTHIA's instruments. Do not sit behind her |
+| ![Two bunches of flowers land in front of Velour](docs/screens/trick-bouquet.png) A Zinger never cheats. A Zinger sends **flowers**, to both sides | ![Derek Payola has a word with a steward](docs/screens/trick-inquiry.png) The last race of a tour, and somebody is looking into you being first. **Slide it off** |
 
 ## Play
 

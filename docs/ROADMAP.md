@@ -104,7 +104,7 @@ in parallel:
 | #57 Dirty tricks | `race/tricks/`, `ai/`, `render/tricks/`, `audio/`, `mc/tricks/` | A signature gadget for each Misfire |
 | #58 The Zingers | `race/drivers/`, `car/`, `render/cars/`, `ui/`, `mc/` | A third band: three drivers, three cars, a song |
 | #59 Tour screens and story | `ui/`, `mc/`, `audio/` | The real hub, interstitials and endings |
-| #60 M5 playtest pass | all | Balance of whole tours, the ramp, the tricks and the twelve cars; save robustness |
+| #60 M5 playtest pass | all | Balance of whole tours, the ramp, the tricks and the twelve cars; what an encore is for; save robustness; more of the game fetched later |
 
 ## M6 — Polish & reach
 
