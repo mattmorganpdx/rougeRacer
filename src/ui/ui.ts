@@ -16,6 +16,7 @@ import { neighbour, SelectScreen } from './select';
 import { RaceTiming } from './timing';
 import { TitleScreen } from './title';
 import { loadTourScreens } from './tour-now';
+import type { Prize } from './tour-end';
 import type { TourScreens } from './tour-screens';
 import { nextVariant, VenueScreen } from './venue';
 import { VideoScreen } from './video';
@@ -69,7 +70,13 @@ export class GameUi {
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
     ]);
     this.venue = new VenueScreen(ui, game, { select: (id, variant) => game.selectVenue(id, variant), race: start, back: openSelect, toggleTricks: () => game.toggleTricks() });
-    void loadTourScreens().then(({ TourScreens }) => (this.tour = new TourScreens(bus, ui, game, sound, () => this.confirm())));
+    // A tour can be gone on with, and over, before its screens are here.
+    const won: Prize[] = [];
+    const waiting = [bus.on('phase', () => (won.length = 0)), bus.on('unlock', (prize) => won.push(prize)), bus.on('driverUnlocked', (prize) => won.push(prize))];
+    void loadTourScreens().then(({ TourScreens }) => {
+      for (const stop of waiting) stop();
+      this.tour = new TourScreens(bus, ui, game, sound, () => this.confirm(), won);
+    });
     this.results = new ResultsScreen(bus, ui, game, this.timing, { retry, venue: () => game.openNextVenue(), drivers: openSelect, title: quit, onward: () => this.confirm() });
     this.pause = new PauseScreen(bus, ui, game, this.timing, {
       resume: () => game.togglePause(),

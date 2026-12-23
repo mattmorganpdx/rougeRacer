@@ -1,4 +1,4 @@
-import type { EventBus } from '../core/events';
+import type { EventBus, GameEvents } from '../core/events';
 import type { GameView } from '../core/game';
 import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
 import { championLine, endingFor } from '../mc/story';
@@ -14,6 +14,9 @@ const PAGES = ['ending', 'tables', 'credits'] as const;
 type Page = (typeof PAGES)[number];
 /** On the way on from each page. */
 const ONWARD: Record<Page, string> = { ending: 'FINAL STANDINGS', tables: 'ROLL CREDITS', credits: 'TITLE' };
+
+/** Something the end of a tour has unlocked. */
+export type Prize = GameEvents['unlock'] | GameEvents['driverUnlocked'];
 
 export interface EndActions {
   title(): void;
@@ -41,7 +44,8 @@ export class TourEnd {
   private page: Page = 'ending';
   private shown: GameView['tour'] = null;
 
-  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private actions: EndActions) {
+  /** `won` is what has been unlocked before this was there to show it. */
+  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private actions: EndActions, won: readonly Prize[]) {
     const screen = (this.screen = el('rr-screen rr-tour-end', root));
     screen.hidden = true;
     const head = el('rr-results-head', screen);
@@ -73,23 +77,30 @@ export class TourEnd {
       this.prizes.replaceChildren();
       this.newcomers = null;
     });
-    bus.on('unlock', ({ driver, livery }) => {
-      const earned = game.roster.find((d) => d.id === driver)?.liveries.find((l) => l.id === livery);
-      if (!earned || game.phase !== 'tour') return;
-      const card = this.prize(livery === 'gold' ? 'GOLD RECORD!' : 'NEW LIVERY!', earned.name);
+    bus.on('unlock', (prize) => this.present(prize));
+    bus.on('driverUnlocked', (prize) => this.present(prize));
+    for (const prize of won) this.present(prize);
+  }
+
+  private present(prize: Prize): void {
+    const { roster, phase } = this.game;
+    if (phase !== 'tour') return;
+    if ('livery' in prize) {
+      const earned = roster.find((d) => d.id === prize.driver)?.liveries.find((l) => l.id === prize.livery);
+      if (!earned) return;
+      const card = this.prize(prize.livery === 'gold' ? 'GOLD RECORD!' : 'NEW LIVERY!', earned.name);
       const swatch = el('rr-swatch', card);
       paintSwatch(swatch, earned.colors);
       card.prepend(swatch);
-    });
+      return;
+    }
     // A band comes all at once, on one card.
-    bus.on('driverUnlocked', ({ id }) => {
-      const name = (game.roster.find((d) => d.id === id)?.name ?? id).toUpperCase();
-      if (!this.newcomers) this.newcomers = this.prize('NEW DRIVER!', name);
-      else {
-        this.newcomers.querySelector('.rr-prize-title')!.textContent = 'NEW DRIVERS!';
-        this.newcomers.querySelector('.rr-prize-name')!.append(`, ${name}`);
-      }
-    });
+    const name = (roster.find((d) => d.id === prize.id)?.name ?? prize.id).toUpperCase();
+    if (!this.newcomers) this.newcomers = this.prize('NEW DRIVER!', name);
+    else {
+      this.newcomers.querySelector('.rr-prize-title')!.textContent = 'NEW DRIVERS!';
+      this.newcomers.querySelector('.rr-prize-name')!.append(`, ${name}`);
+    }
   }
 
   private prize(title: string, name: string): HTMLElement {

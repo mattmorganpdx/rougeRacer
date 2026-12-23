@@ -1,7 +1,7 @@
 import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
 import { StoryScreen } from './story';
-import { TourEnd } from './tour-end';
+import { type Prize, TourEnd } from './tour-end';
 import { TourHub } from './tour-hub';
 import type { SoundControl } from './ui';
 
@@ -11,11 +11,11 @@ export class TourScreens {
   private story: StoryScreen;
   private end: TourEnd;
 
-  constructor(bus: EventBus, root: HTMLElement, private game: Game, private sound: SoundControl, confirm: () => void) {
+  constructor(bus: EventBus, root: HTMLElement, private game: Game, private sound: SoundControl, confirm: () => void, won: readonly Prize[]) {
     const title = () => game.quit();
     this.hub = new TourHub(bus, root, { race: () => game.nextStop(), abandon: () => game.abandonTour(), title });
     this.story = new StoryScreen(bus, root, game, () => sound.cue('bulletin'));
-    this.end = new TourEnd(bus, root, game, { title, onward: confirm, rolling: (on) => sound.setCredits(on) });
+    this.end = new TourEnd(bus, root, game, { title, onward: confirm, rolling: (on) => sound.setCredits(on) }, won);
   }
 
   /** Whether a story is being told, over the hub. */
