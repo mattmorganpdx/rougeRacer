@@ -515,8 +515,9 @@ async function goOnTour() {
   await drive(firstStop.keys, 'keyboard');
   await KEYS.confirm();
   await reach('racing');
-  const stepAt = (type, test) => Math.round((firstStop.events.find((e) => e.type === type && test(e.payload))?.t ?? 0) * 60);
-  const tricks = [['warn', stepAt('trick', (e) => e.phase === 'warn') + 40], ['active', stepAt('trick', (e) => e.phase === 'active') + 20]];
+  // Each of them during the warning and on the road, wherever the player is by then.
+  const tricks = firstStop.events.filter((e) => e.type === 'trick' && e.payload.phase !== 'end').map(({ t, payload: { phase } }, i) => [`${Math.floor(i / 2) + 1}-${phase}`, Math.round((t + (phase === 'warn' ? 0.7 : 1.2)) * 60)]);
+  expect('tricks in the race', tricks.length, (n) => n > 0);
   for (const [name, step] of tricks) {
     await atStep(step);
     await shot(`31-trick-${name}`);

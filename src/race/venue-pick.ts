@@ -4,7 +4,7 @@ import type { KeyValueStore } from './records';
 
 const KEY = 'rouge-racer:venue';
 
-/** The venue `step` stops along the tour, wrapping round, in the same variant if it has it. */
+/** The venue `step` places along, wrapping round, in the same variant if it has it. */
 export function nextVenue(venues: readonly VenueDef[], { venue, variant }: { venue: VenueDef; variant: VariantId }, step: number): [id: string, variant: VariantId] {
   const to = venues[(venues.indexOf(venue) + step + venues.length) % venues.length];
   return [to.id, variantsOf(to).includes(variant) ? variant : 'standard'];
@@ -15,14 +15,14 @@ export class VenuePick {
   venue: VenueDef;
   variant: VariantId = 'standard';
 
-  /** Whatever is in the store, if it is still on the tour; otherwise `fallback`, which has to be, or the first stop. Both are track ids. */
+  /** Whatever is in the store, if it is still there; otherwise `fallback`, which has to be, or the first venue. Both are track ids. */
   constructor(
     private venues: readonly VenueDef[],
     fallback?: string,
     private store: KeyValueStore | null = null,
   ) {
     this.venue = venues[0];
-    if (fallback !== undefined && !this.find(fallback)) throw new Error(`No track "${fallback}" on the tour`);
+    if (fallback !== undefined && !this.find(fallback)) throw new Error(`There is no track "${fallback}"`);
     Object.assign(this, this.find(this.saved()) ?? this.find(fallback));
   }
 

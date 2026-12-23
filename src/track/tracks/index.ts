@@ -5,7 +5,7 @@ import { laserPeakVenue } from './laser-peak';
 import { backlotBoulevardVenue } from './backlot-boulevard';
 import { neonBoardwalkVenue } from './neon-boardwalk';
 
-/** The tour, in order. */
+/** Every venue, in order. */
 export const venues: readonly VenueDef[] = [
   neonBoardwalkVenue,
   galleriaLoopVenue,

@@ -77,7 +77,7 @@ function begin(): void {
     },
   );
 
-  // The rest of the tour, so that by the time anyone gets to it there is nothing left to wait for.
+  // The other venues, so that by the time anyone gets to it there is nothing left to wait for.
   for (const id of THEME_IDS) void loadTheme(id);
 }
 
