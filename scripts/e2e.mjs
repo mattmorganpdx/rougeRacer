@@ -1,4 +1,4 @@
-// Plays the built game in headless Chrome, start to finish and, but for the whole tour, in real time (about thirty-five minutes):
+// Plays the built game in headless Chrome, start to finish and, but for the whole tour, in real time (about forty minutes):
 //   title -> select -> venue -> race as Glim -> results -> retry, abandoned -> title -> select -> venue, in reverse -> race as Rev
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
 // then the first stop of a tour, what is said before it, tricks and all, saved and gone on with after a reload, the second out of time,
@@ -600,7 +600,7 @@ async function goOnTour() {
   expect('points gained', (await text('.rr-gain-points'))[0], `+${firstStop.points} POINTS`);
   expect('no going back', (await text('.rr-results .rr-prompt-label')).join(', '), 'STANDINGS, TITLE');
   await KEYS.confirm();
-  await until(() => document.querySelector('.rr-tally.rr-done'), null, 20);
+  await until(() => document.querySelector('.rr-tally.rr-done:not([hidden])'), null, 20);
   await shot('32-tour-standings');
   expect('phase behind the standings', await phase(), 'results');
   const standing = `${firstStop.standing} GLIM ${firstStop.points}`;
@@ -847,7 +847,7 @@ async function wholeTour() {
     await speed(1);
     await checkResults(`stop ${i + 1}`, run, squall, tracks.venueTrack(at.id, stop.variant).def, stop.variant, at);
     await KEYS.confirm();
-    await until(() => document.querySelector('.rr-tally.rr-done'), null, 20);
+    await until(() => document.querySelector('.rr-tally.rr-done:not([hidden])'), null, 20);
     expect(`stop ${i + 1} standings`, (await text('.rr-tally .rr-me > :not(.rr-tour-move)')).filter(Boolean).slice(0, 2).join(' '), `${run.standing} SQUALL`);
     await shot(`53-tour-stop-${String(i + 1).padStart(2, '0')}`);
     await rest(0.3);
