@@ -278,7 +278,7 @@
 .rr-star-bio { height: 2.4em; margin-top: 0.6em; font-size: 0.9em; line-height: 1.2; text-align: center; text-wrap: balance; text-shadow: 0.1em 0.1em 0 var(--ink), 0 0 0.3em var(--ink); }
 
 .rr-stats { width: 15em; margin-bottom: 0.5em; padding: 0.6em 1em 0.8em; border-color: var(--me); transform: skewX(-6deg); }
-.rr-stats-car { margin-bottom: 0.3em; font-size: 1.35em; line-height: 1.05; white-space: nowrap; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-stats-car { margin-bottom: 0.3em; font-size: 1.28em; line-height: 1.05; white-space: nowrap; text-shadow: 0.1em 0.1em 0 var(--ink); }
 .rr-stat { align-items: center; margin-top: 0.4em; }
 .rr-pips { display: flex; gap: 0.18em; }
 .rr-pip { position: relative; width: 1.3em; height: 0.95em; overflow: hidden; background: #1a0833; }

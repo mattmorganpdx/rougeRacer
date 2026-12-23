@@ -39,10 +39,10 @@ export function fillLine(text: string, { rival, place, speed, driver, livery }: 
  *
  * They also have to be true whoever the player is, so they never call the player by name, by "she" or by what they drive,
  * and Rex takes no side. Who is driving decides what is added: `BAND_LINES` has him cheer or suffer, `PLAYER_LINES` is
- * about one driver, `PRESENCE_LINES` needs a driver to be in the race, and `lines-field.ts` is about which bands are. Glim's name only comes up here off the track
- * and in the sets about her as a rival.
+ * about one driver, `PRESENCE_LINES` needs a driver to be in the race, and `lines-field.ts` is about which bands are. Glim's
+ * name only comes up here off the track and in the sets about her as a rival.
  *
- * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome`, `leadLost.misfires` and the sets about one rival;
+ * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome`, `leadLost.misfires`, `leadLost.zingers` and the sets about one rival;
  * `{speed}` for `contact`; `{place}` for changes of place and endings (the player's), and `rivalHome` (the rival's);
  * `{driver}` and `{livery}` for `unlock`. For the tour and the tricks, see `lines-tour.ts` and `tricks/`.
  * `contact.own` lines are for when the player did the hitting. The other `contact` sets also cover the bumps that were

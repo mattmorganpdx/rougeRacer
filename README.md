@@ -9,7 +9,7 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 
 ![Razz off the back of the grid on Neon Boardwalk, with Kit alongside and the pack ahead](docs/screens/field.png)
 
-![Tonight's line-up: Cortina and the Duchess on the turntable, in the Crown Jewels livery](docs/screens/select.png)
+![Tonight's line-up: Velour and the Metronome on the turntable, next to the rest of the Zingers](docs/screens/select.png)
 
 ## The venues
 

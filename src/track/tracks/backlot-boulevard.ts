@@ -95,7 +95,7 @@ export const backlotBoulevard: TrackDef = {
   // From `pnpm balance --tune`, like those of the other layouts
   rivals: {
     slideFrom: 0.85,
-    lead: { comet: -35, minuet: -55, bluenote: 5, sashay: -30, kickdrum: -20, tantrum: 20, knuckle: 5, drizzle: -30, duchess: -25, manifesto: -30, metronome: -65, seance: -35 },
+    lead: { comet: -35, minuet: -55, bluenote: 5, sashay: -30, kickdrum: -20, tantrum: 20, knuckle: 5, drizzle: -30, duchess: -25, manifesto: -20, metronome: -65, seance: -45 },
   },
   checkpoints: [0.365, 0.67],
   zones: zonesOf(standardNodes, ON_THE_LOT),
@@ -110,7 +110,7 @@ export const backlotBoulevardVenue: VenueDef = {
   reverse: {
     rivals: {
       slideFrom: 0.85,
-      lead: { comet: -10, minuet: -35, bluenote: 55, sashay: -30, kickdrum: 5, tantrum: 40, knuckle: 15, drizzle: -10, duchess: -5, manifesto: 15, metronome: -45, seance: -25 },
+      lead: { comet: -10, minuet: -35, bluenote: 55, sashay: -30, kickdrum: 5, tantrum: 40, knuckle: 15, drizzle: -10, duchess: -5, manifesto: 15, metronome: -55, seance: -25 },
     },
   },
   extended: {

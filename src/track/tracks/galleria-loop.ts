@@ -127,7 +127,7 @@ const extended: TrackDef = {
   checkpointBonus: 25,
   rivals: {
     slideFrom: 0.85,
-    lead: { comet: -35, minuet: 105, bluenote: -35, sashay: -25, kickdrum: -45, tantrum: -20, knuckle: -20, drizzle: -20, duchess: -45, manifesto: -35, metronome: -10, seance: 30 },
+    lead: { comet: -35, minuet: 105, bluenote: -35, sashay: -25, kickdrum: -45, tantrum: -20, knuckle: -20, drizzle: -20, duchess: -45, manifesto: -35, metronome: -20, seance: 40 },
   },
   checkpoints: [0.44, 0.705],
   zones: zonesOf(longNodes),
