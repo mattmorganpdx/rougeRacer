@@ -180,7 +180,7 @@ function gameShow(field: TrackField, sectors: SectorBuilder, signs: SignBuilder)
         g.box(at(5 + row * 2.1, -0.1), [3.7 * squeeze, y + 0.1, 2.1], row % 2 ? 0x5a22b0 : 0x7a34d8, { forward: inward, top: 0x9a5cf0 });
         for (const x of [-1, 0.6]) {
           if (rand() < 0.2) continue;
-          guest(g, add(at(5.1 + row * 2.1, y), mul(ahead, (x + rand() * 0.4) * squeeze)), inward, pick(rand, shirts), pick(rand, SKIN));
+          guest(row === 2 ? sectors.extra(c.s) : g, add(at(5.1 + row * 2.1, y), mul(ahead, (x + rand() * 0.4) * squeeze)), inward, pick(rand, shirts), pick(rand, SKIN));
         }
       }
     }

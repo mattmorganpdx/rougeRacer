@@ -4,26 +4,29 @@
 // then the options: every page, what is remembered of them, and a key and a pad button given something else to do and driven with,
 // then a race by touch from the title to the results, on a phone held sideways, and the start of one with real fingers on a phone held upright,
 // then a race of Time Attack against the staff's ghost, watched again, and the ghost of it sent to somebody else as a code,
+// then trouble from outside: the graphics card gone and back, another tab, another size and pixel ratio, and a browser that saves nothing,
 // then the first stop of a tour, what is said before it, tricks and all, saved and gone on with after a reload, the second out of time,
 // an encore, and giving up,
 // then the Music Video after the fourth stop, paused half way, its reward on the tour, and once more from the title,
 // then a whole tour, all twelve races and both Music Videos, at several times the speed, with one race left in the middle,
 // then the end of another tour, by way of the credits, the drivers that finishing a tour unlocks, ten times round the tour on the venue
 // screen, looking for leaks, a venue that is slow to arrive, and a race at each of the other venues, going from one to the next.
-// `pnpm e2e [shotDir] [--venue id] [--variant v]`, or `--tour` for the whole tour and nothing else, or `--comfort` for the options and the race by touch, or `--ghosts` for Time Attack; by default at Neon Boardwalk, standard; the second race is always in reverse.
+// `pnpm e2e [shotDir] [--venue id] [--variant v]`, or `--tour` for the whole tour and nothing else, or `--comfort` for the options and the race by touch, `--ghosts` for Time Attack, or `--trouble` for the trouble; by default at Neon Boardwalk, standard; the second race is always in reverse.
 // With --venue it leaves out the leaks and what follows them (about sixteen minutes). The driving is recorded by the bots, faster than real time, and
 // replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
+// BROWSER=firefox or webkit plays in Playwright's build of that instead of in Chrome (`node node_modules/playwright-core/cli.js install firefox webkit`), without the
+// leaks, the race by touch and whatever else only Chrome can be asked for.
 // Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
+import * as engines from 'playwright-core';
 import { createServer, preview } from 'vite';
 import { savedTour } from './saved-tour.mjs';
 import { venueArgs } from './venue-args.mjs';
 
 const { args, venue: only, variant, trackFrom } = venueArgs();
 const flag = (name) => args.includes(name) && args.splice(args.indexOf(name), 1).length > 0;
-const [tourOnly, comfortOnly, ghostsOnly] = [flag('--tour'), flag('--comfort'), flag('--ghosts')];
+const [tourOnly, comfortOnly, ghostsOnly, troubleOnly] = [flag('--tour'), flag('--comfort'), flag('--ghosts'), flag('--trouble')];
 const shotDir = args[0] ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
@@ -45,11 +48,14 @@ const track = trackFrom(tracks);
 const venue = tracks.venues.find((v) => v.name === track.def.name);
 const REVERSE = tracks.venueTrack(venue.id, 'reverse');
 /** Where the rest of the tour is raced, in its order: every variant comes up somewhere. */
-const TOUR = only || tourOnly || comfortOnly || ghostsOnly ? [] : tracks.venues.slice(1).map(({ id }, i) => ({ id, variant: ['standard', 'night', 'extended'][i % 3] }));
+const TOUR = only || tourOnly || comfortOnly || ghostsOnly || troubleOnly ? [] : tracks.venues.slice(1).map(({ id }, i) => ({ id, variant: ['standard', 'night', 'extended'][i % 3] }));
 const [GLIM, REV] = ['glim', 'rev'].map((id) => ROSTER.find((d) => d.id === id));
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
-const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const { BROWSER } = process.env;
+const browser = BROWSER
+  ? await engines[BROWSER].launch()
+  : await engines.chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 /**
  * In the same field as the built game, or the first bump would throw the replay off. Recorded in the browser that will
@@ -69,17 +75,20 @@ async function record() {
   await page.close();
   return reports;
 }
-const [firstStop, clean, sloppy, ...onTour] = tourOnly || ghostsOnly ? [] : await record();
+const [firstStop, clean, sloppy, ...onTour] = tourOnly || ghostsOnly || troubleOnly ? [] : await record();
 
 const problems = [];
-/** Software rendering grumbles. */
-const EXPECTED = /GPU stall|GL Driver/;
+/** Software rendering grumbles, and so does a card that has been taken away on purpose. The rest is Firefox and WebKit being wordier than Chrome. */
+const EXPECTED = /GPU stall|GL Driver|CONTEXT_LOST_WEBGL|WebGL context was lost|BiquadFilterNode channel count|WEBGL_multi_draw|orientation sensor is deprecated|preloaded using link preload/;
+
+/** Firefox reports every download that a reload breaks off. */
+const brokenOff = (text) => BROWSER === 'firefox' && /Navigated away from page|did not load; trying again|Loading failed for the module/.test(text);
 
 /** `phone` is the size of one, which has fingers for a mouse. */
-async function openGame({ soundNeedsKey = false, phone = null } = {}) {
+async function openGame({ soundNeedsKey = false, phone = null, blocked = false } = {}) {
   const page = await browser.newPage(phone ? { viewport: phone, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => problems.push(`page error: ${e}`));
-  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !EXPECTED.test(m.text()) && problems.push(`console: ${m.text()}`));
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !EXPECTED.test(m.text()) && !brokenOff(m.text()) && problems.push(`console: ${m.text()}`));
 
   await page.addInitScript(() => {
     // In the order of `KEYS` in src/dev/bot-keys.ts.
@@ -202,6 +211,7 @@ async function openGame({ soundNeedsKey = false, phone = null } = {}) {
         const samples = new Float32Array(meter.fftSize);
         connect.call(this, meter);
         e2e.audio.state = () => this.context.state;
+        e2e.audio.context = this.context;
         setInterval(() => {
           meter.getFloatTimeDomainData(samples);
           for (const v of samples) e2e.audio.peak = Math.max(e2e.audio.peak, Math.abs(v));
@@ -216,6 +226,11 @@ async function openGame({ soundNeedsKey = false, phone = null } = {}) {
       return target.call(this, value, at, constant);
     };
   });
+  if (blocked) {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+    });
+  }
   if (soundNeedsKey) {
     // Playwright's own calls count as user gestures, so a browser that refuses sound has to be acted out.
     await page.addInitScript(() => {
@@ -594,16 +609,18 @@ async function comfort() {
   expect('remembered', await root(), (r) => r.flashing === 'reduced' && r.motion === 'reduced' && r.contrast === 'high' && r.cues === 'shapes');
   expect('saved', (({ musicVolume, units, camera, version }) => ({ musicVolume, units, camera, version }))(await saved()), (o) => JSON.stringify(o) === '{"musicVolume":0.7,"units":"mph","camera":"far","version":2}');
 
-  const cdp = await page.context().newCDPSession(page);
-  const { errors, data } = await cdp.send('Page.getAppManifest');
-  expect('web manifest', [errors.length, JSON.parse(data).name].join(), '0,Rouge Racer');
-  // Pages opened by Playwright are private windows, which install nothing.
-  expect('what keeps it from being installed', (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map((e) => e.errorId).join(), 'in-incognito');
-  const pictures = await page.evaluate(async (icons) => Promise.all(icons.map(async ({ src, sizes }) => {
-    const picture = await createImageBitmap(await (await fetch(src)).blob());
-    return `${picture.width}x${picture.height}` === sizes;
-  })), JSON.parse(data).icons);
-  expect('icons of the size they say', pictures.join(), 'true,true,true');
+  if (!BROWSER) {
+    const cdp = await page.context().newCDPSession(page);
+    const { errors, data } = await cdp.send('Page.getAppManifest');
+    expect('web manifest', [errors.length, JSON.parse(data).name].join(), '0,Rouge Racer');
+    // Pages opened by Playwright are private windows, which install nothing.
+    expect('what keeps it from being installed', (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map((e) => e.errorId).join(), 'in-incognito');
+    const pictures = await page.evaluate(async (icons) => Promise.all(icons.map(async ({ src, sizes }) => {
+      const picture = await createImageBitmap(await (await fetch(src)).blob());
+      return `${picture.width}x${picture.height}` === sizes;
+    })), JSON.parse(data).icons);
+    expect('icons of the size they say', pictures.join(), 'true,true,true');
+  }
 
   console.log('\nTab, and the options by pad');
   await until(() => document.querySelector('.rr-settings'), null, 20);
@@ -704,6 +721,90 @@ async function comfort() {
 }
 
 /** On a phone: from the title to the results and back, steering with the pads on the screen, step for step as the bot did with keys. */
+/** What the game cannot help, and has to live with. */
+async function trouble() {
+  console.log('\nTrouble from outside');
+  await page.close();
+  page = await openGame();
+  const notice = async () => (await text('.rr-notice')).filter(Boolean).join();
+  expect('nothing to say', await notice(), '');
+  const race = async () => {
+    await page.keyboard.press('Enter');
+    await reach('select');
+    await page.keyboard.press('Enter');
+    await reach('venue');
+    await page.keyboard.press('Enter');
+    await reach('racing');
+  };
+  await race();
+  await page.keyboard.down('ArrowUp');
+  await rest(2);
+  /** Colours in the 3D picture. Read in the frame it is drawn in, as it is gone after that. */
+  const colours = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
+    const small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 });
+    const g = small.getContext('2d');
+    g.drawImage(document.getElementById('game'), 0, 0, 64, 36);
+    done(new Set(new Uint32Array(g.getImageData(0, 0, 64, 36).data.buffer)).size);
+  })));
+  const before = await colours();
+  expect('colours in the picture', before, (n) => n > 30);
+  await page.evaluate(() => (window.__e2e.card = document.getElementById('game').getContext('webgl2').getExtension('WEBGL_lose_context')).loseContext());
+  await reach('paused');
+  expect('without a graphics card the race waits, and says why', await notice(), (n) => /graphics card/.test(n));
+  await rest(0.5);
+  await page.evaluate(() => window.__e2e.card.restoreContext());
+  await until(() => !document.querySelector('.rr-notice').textContent, null, 20);
+  await rest(0.5);
+  expect('and with it back the picture is too', await colours(), (n) => n > before * 0.5);
+  await shot('70-card-back');
+  await page.keyboard.press('Escape');
+  await reach('racing');
+  await rest(1);
+  await shot('70-racing-on');
+
+  const show = (hidden) => page.evaluate((hidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await show(true);
+  await reach('paused');
+  await until(() => window.__e2e.audio.state() === 'suspended', null, 20);
+  await show(false);
+  await until(() => window.__e2e.audio.state() === 'running', null, 20);
+  expect('back from another tab', [await phase(), await page.evaluate(() => window.__e2e.audio.state())].join(), 'paused,running');
+  await page.evaluate(() => window.__e2e.audio.context.suspend());
+  await until(() => window.__e2e.audio.state() === 'running', null, 20);
+  expect('the sound comes back after a call', await page.evaluate(() => window.__e2e.audio.state()), 'running');
+
+  const size = () => page.evaluate(() => (({ width, height }) => `${width}x${height}`)(document.getElementById('game')));
+  const cdp = BROWSER ? null : await page.context().newCDPSession(page);
+  const screen = async (width, height, deviceScaleFactor) => {
+    if (BROWSER) await page.setViewportSize({ width, height });
+    else await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
+    await rest(0.3);
+    return size();
+  };
+  expect('the picture at 960x540', await size(), '480x270');
+  expect('at 700x700', await screen(700, 700, 1), '233x233');
+  expect('at 960x540', await screen(960, 540, 1), '480x270');
+  if (!BROWSER) expect('the same size on a screen with five pixels for every four', await screen(960, 540, 1.25), '400x225');
+  if (!BROWSER) expect('and with twice as many', await screen(960, 540, 2), '480x270');
+  await screen(960, 540, 1);
+  await page.keyboard.press('Escape');
+  await reach('racing');
+
+  await page.close();
+  page = await openGame({ blocked: true });
+  await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+  expect('a browser that saves nothing', await notice(), (n) => /saving/.test(n));
+  await shot('71-not-saved');
+  await page.keyboard.press('KeyM');
+  await race();
+  expect('can still be played in', await phase(), 'racing');
+  await until(() => !document.querySelector('.rr-notice').textContent, null, 30);
+  expect('and does not go on about it', await notice(), '');
+}
+
 async function byTouch() {
   console.log('\nBy touch, held sideways');
   await page.close();
@@ -1476,13 +1577,15 @@ if (tourOnly) await wholeTour();
 else if (ghostsOnly) await timeAttack();
 else if (comfortOnly) {
   await comfort();
-  await byTouch();
-} else {
+  if (!BROWSER) await byTouch();
+} else if (troubleOnly) await trouble();
+else {
   await freeRace();
-  if (!only) await leaks();
+  if (!only && !BROWSER) await leaks();
   await comfort();
-  await byTouch();
-  await timeAttack();
+  if (!BROWSER) await byTouch();
+  if (!BROWSER) await timeAttack();
+  await trouble();
   await goOnTour();
   await musicVideo();
   await meetTheZingers();

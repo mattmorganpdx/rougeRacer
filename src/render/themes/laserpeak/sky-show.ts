@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { TrackField } from '../../field';
 import { GeoBuilder, mul, rng, type V3 } from '../../geometry';
 import { PAL } from '../../palette';
+import type { Steps } from '../../steps';
 import type { Hour } from './palette';
 
 /** Drawn straight after the sky and before everything else, so it is behind the lot. */
@@ -163,7 +164,7 @@ export class LaserShow {
 }
 
 /** The towns on the plain, a long way down: strings of lights along streets, out beyond the edge of the land. */
-export function valleyLights(field: TrackField, middle: V3, level: number): THREE.Points {
+export function* valleyLights(field: TrackField, middle: V3, level: number): Steps<THREE.Points> {
   const rand = rng(1500);
   const tones = [0xffd890, 0xffd890, 0xffb45c, 0xff8fd0, 0x7ff0ff, 0xfff4e0].map((hex) => new THREE.Color(hex));
   const pos: number[] = [];
@@ -176,6 +177,7 @@ export function valleyLights(field: TrackField, middle: V3, level: number): THRE
     col.push(tone.r, tone.g, tone.b);
   };
   for (let town = 0; town < 40; town++) {
+    if (town % 8 === 0) yield;
     const a = rand() * Math.PI * 2;
     const r = 750 + rand() * 850;
     const [cx, cz] = [middle[0] + Math.sin(a) * r, middle[2] + Math.cos(a) * r];

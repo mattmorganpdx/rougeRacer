@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OVER_GLARE } from './light-show';
 import { PLAYER_SLOTS, RIVAL_SLOTS, SlotRing } from './fx-budget';
 import { PAL } from './palette';
+import type { Detail } from './quality';
 
 const MAX = PLAYER_SLOTS + RIVAL_SLOTS;
 
@@ -141,6 +142,8 @@ export class Overlay {
     glare: { value: 0 },
     dazzle: { value: 0 },
     calm: { value: 0 },
+    streaks: { value: 1 },
+    stars: { value: 12 },
     aspect: { value: 16 / 9 },
     cA: { value: new THREE.Color(PAL.hotPink) },
     cB: { value: new THREE.Color(PAL.cyan) },
@@ -161,7 +164,7 @@ export class Overlay {
           void main() { vP = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         fragmentShader: `
           varying vec2 vP;
-          uniform float time, show, burst, rush, aspect, glare, dazzle, calm;
+          uniform float time, show, burst, rush, aspect, glare, dazzle, calm, streaks, stars;
           uniform vec3 cA, cB, cC;
           ${STAR_GLSL}
           float hash(float n) { return fract(sin(n * 91.345) * 47453.5453); }
@@ -184,11 +187,12 @@ export class Overlay {
             float h = hash(id);
             float dash = fract(r * 0.55 - time * (1.6 + h * 1.5) + h * 7.0);
             float streak = step(0.74, h) * step(dash, 0.3) * smoothstep(0.62, 1.15, r);
-            c += mix(vec3(1.0), pick(hash(id + 3.0)), 0.25 + 0.6 * show) * streak * (rush * 0.3 + show * 0.8);
+            c += mix(vec3(1.0), pick(hash(id + 3.0)), 0.25 + 0.6 * show) * streak * (rush * 0.3 + show * 0.8) * streaks;
 
             if (show > 0.001) {
               for (int i = 0; i < 12; i++) {
                 float n = float(i);
+                if (n >= stars) break;
                 float t = fract(time * (0.55 + 0.35 * hash(n + 0.5)) + hash(n));
                 float lap = floor(time * (0.55 + 0.35 * hash(n + 0.5)) + hash(n));
                 float a = 6.2831853 * hash(n * 7.1 + lap);
@@ -227,6 +231,12 @@ export class Overlay {
     this.uniforms.glare.value = glare;
   }
 
+  /** How much of it there is. */
+  setDetail({ streaks, stars }: Pick<Detail, 'streaks' | 'stars'>): void {
+    this.uniforms.streaks.value = streaks ? 1 : 0;
+    this.uniforms.stars.value = stars;
+  }
+
   burst(): void {
     this.uniforms.burst.value = 1;
   }
@@ -247,9 +257,14 @@ export class Overlay {
     u.burst.value = Math.max(0, u.burst.value - dt * 1.6);
   }
 
+  /** Has its shader compiled, long before there is anything to see of it. */
+  prepare(renderer: THREE.WebGLRenderer): void {
+    renderer.compile(this.scene, this.camera);
+  }
+
   render(renderer: THREE.WebGLRenderer): void {
     const u = this.uniforms;
-    if (u.show.value < 0.001 && u.rush.value < 0.001 && u.dazzle.value < 0.001 && u.burst.value <= 0) return;
+    if (u.show.value < 0.001 && (u.rush.value < 0.001 || !u.streaks.value) && u.dazzle.value < 0.001 && u.burst.value <= 0) return;
     renderer.render(this.scene, this.camera);
   }
 }

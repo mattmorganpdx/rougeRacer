@@ -20,6 +20,16 @@ export interface CrowdLook {
   light: (from: V3) => Bake;
 }
 
+/** The numbers from 0 to `n`, mixed up: a stride that shares no divisor with `n`, near the golden section of it, lands on each once. */
+function spreadOut(n: number): number[] {
+  const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a);
+  let stride = Math.max(1, Math.round(n * 0.618));
+  while (divisor(stride, n) > 1) stride++;
+  const order = new Array<number>(n);
+  for (let k = 0; k < n; k++) order[(k * stride) % n] = k;
+  return order;
+}
+
 /** Grandstands beside the road, and the fans in them. */
 export class Crowd {
   readonly group = new THREE.Group();
@@ -73,7 +83,10 @@ export class Crowd {
     for (const list of spots) {
       if (!list.length) continue;
       const mesh = new THREE.InstancedMesh(geo, mat, list.length);
-      list.forEach(({ p, heading }, i) => {
+      // Far apart in the stands and next to each other in the mesh, so that any number of them from the first on fill the stands evenly.
+      const seat = spreadOut(list.length);
+      list.forEach(({ p, heading }, k) => {
+        const i = seat[k];
         dummy.position.set(...p);
         dummy.rotation.y = heading + (rand() - 0.5) * 0.6;
         dummy.scale.setScalar(0.9 + rand() * 0.25);
@@ -82,6 +95,7 @@ export class Crowd {
         mesh.setColorAt(i, new THREE.Color(shirts[Math.floor(rand() * shirts.length)]));
       });
       mesh.computeBoundingSphere();
+      mesh.userData.crowd = list.length;
       this.halves.push(mesh);
       this.group.add(mesh);
     }

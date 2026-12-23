@@ -8,6 +8,7 @@ import { SignBuilder } from '../../signs';
 import { Sky } from '../../sky';
 import { StageLights } from '../../stage-lights';
 import { buildFloor, buildTerrain, type TerrainLook } from '../../terrain';
+import type { Steps } from '../../steps';
 import type { Scenery, Theme } from '../types';
 import { buildIce } from './ice';
 import { buildIceGuitar, buildObservatory, buildPoster, buildSkiJump, buildSnowman, buildStartGate, buildTunnelSigns, placeIceGuitar, placeObservatory, SkyLift } from './landmarks';
@@ -33,7 +34,7 @@ const GROUND: Pick<TerrainLook, 'tint' | 'grid'> = {
   grid: { color: PAL.cyan, strength: ({ y, distance }) => 0.7 * smoothstep(-12, -40, y) * smoothstep(120, 260, distance) },
 };
 
-function build(field: TrackField): Scenery {
+function* build(field: TrackField): Steps<Scenery> {
   const { track } = field;
   const hour = track.def.night ? SMALL_HOURS : MOONRISE;
   const root = new THREE.Group();
@@ -57,27 +58,34 @@ function build(field: TrackField): Scenery {
     north.group,
     buildFloor(VALLEY, { x: middle[0], z: middle[2] }, mixHex(hour.fog.color, 0x000020, 0.45)),
     buildIce(hour.ice, lake, LAKE.radius, moon, hour.fog),
-    valleyLights(field, middle, VALLEY),
+    yield* valleyLights(field, middle, VALLEY),
   );
+
+  yield;
 
   const sectors = new SectorBuilder(track.length, SECTORS, light);
   const signs = new SignBuilder(SIGN_ATLAS);
-  buildRoad(field, sectors, roadLook(hour));
+  yield* buildRoad(field, sectors, roadLook(hour));
   buildStartGate(field, sectors, signs);
   buildTunnelSigns(field, sectors, signs);
+  yield;
   const lift = SkyLift.create(field, sectors, signs, light);
   const observatory = placeObservatory(field);
   if (observatory) buildObservatory(field, sectors, signs, observatory);
+  yield;
   const guitar = placeIceGuitar(field);
   if (guitar) buildIceGuitar(field, sectors, guitar, iceLevel);
+  yield;
   const [poster, jump, snowman] = [buildPoster(field, sectors, signs), buildSkiJump(field, sectors), buildSnowman(field, sectors)];
   const taken = [
     ...(lift?.feet ?? []),
     ...([[observatory?.spot, 34], [guitar, 24], [poster, 13], [jump, 30], [snowman, 12]] as const).flatMap(([spot, r]) => (spot ? [{ at: spot.base, r }] : [])),
   ];
-  buildScenery(field, sectors, signs, taken);
+  yield* buildScenery(field, sectors, signs, taken);
+  yield;
   buildLake(field, sectors, iceLevel, taken);
 
+  yield;
   const crowd = new Crowd(field, sectors, {
     zone: 'stage',
     risers: [PAL.cyan, PAL.violet],
@@ -89,11 +97,12 @@ function build(field: TrackField): Scenery {
     // Under the stage lights.
     light: (from) => ({ from, ambient: [0.7, 0.66, 0.8], sky: [0.15, 0.15, 0.15], direct: [0.3, 0.25, 0.2] }),
   });
+  yield;
   const lights = new StageLights(field, [PAL.cyan, PAL.mint, PAL.hotPink, PAL.violet]);
   const lasers = observatory && new LaserShow(observatory.slit);
   root.add(
-    buildTerrain(field, { ...GROUND, light: { from, ...hour.terrain } }),
-    sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })),
+    yield* buildTerrain(field, { ...GROUND, light: { from, ...hour.terrain } }),
+    yield* sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })),
     signs.build(),
     crowd.group,
     lights.mesh,

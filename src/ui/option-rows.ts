@@ -43,6 +43,7 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
       { kind: 'switch', name: 'reducedMotion', label: 'REDUCED MOTION', help: 'The camera does not shake, tilt or lunge, and screens fade instead of sliding.' },
       choice('camera', 'CAMERA', { standard: 'STANDARD', close: 'CLOSE', far: 'FAR' }, 'How far behind the car it is. There is a key for it in a race.'),
       choice('replayCamera', 'REPLAYS', { tv: 'TV CAMERAS', chase: 'FROM BEHIND' }, 'What you watch a race again from. The camera key changes it there.'),
+      choice('quality', 'DETAIL', { auto: 'AUTO', high: 'HIGH', medium: 'MEDIUM', low: 'LOW' }, 'Less of it is easier on an old machine: fewer fans, trees and sparks. Auto goes down by itself if the picture stutters.'),
       { kind: 'fullscreen', label: 'FULL SCREEN', help: 'Takes the browser out of the picture.' },
     ],
   },

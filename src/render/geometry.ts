@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Steps } from './steps';
 
 export type V3 = readonly [number, number, number];
 
@@ -60,39 +61,66 @@ export interface Bake {
 /** Violet bounce from below, neutral from above, warm key from a low sun. */
 export const sunset = (from: V3): Bake => ({ from, ambient: [0.5, 0.46, 0.66], sky: [0.24, 0.28, 0.24], direct: [0.62, 0.42, 0.22] });
 
+/** Triangles there is room for at first, in a single thing and in a sector of the lap. */
+const ROOM = { thing: 256, sector: 16_384 };
+
 /**
  * Accumulates flat-coloured triangles. The light is baked into the vertex colours, so all
  * static scenery shares one unlit material and merges into a handful of draw calls.
  */
 export class GeoBuilder {
-  private pos: number[] = [];
-  private col: number[] = [];
+  /** Nine numbers a triangle, with room to spare: `size` of them are in use. */
+  private pos: Float32Array;
+  private col: Uint8Array;
+  private size = 0;
 
-  /** Without a `light`, colours are written as given. */
-  constructor(private light?: Bake) {}
-
-  get triangles(): number {
-    return this.pos.length / 9;
+  /** Without a `light`, colours are written as given. `room` is how many triangles to expect; there can be more. */
+  constructor(
+    private light?: Bake,
+    room = ROOM.thing,
+  ) {
+    this.pos = new Float32Array(room * 9);
+    this.col = new Uint8Array(room * 9);
   }
 
-  private shade(hex: number, n: V3): V3 {
-    const r = (hex >> 16) & 255;
-    const g = (hex >> 8) & 255;
-    const b = hex & 255;
-    if (!this.light) return [r, g, b];
-    const { from, ambient, sky, direct } = this.light;
-    const d = Math.max(0, dot(n, from));
-    const up = 0.5 + 0.5 * n[1];
-    const lit = (channel: number, i: number) => Math.min(255, channel * (ambient[i] + sky[i] * up + direct[i] * d));
-    return [lit(r, 0), lit(g, 1), lit(b, 2)];
+  get triangles(): number {
+    return this.size / 9;
+  }
+
+  private grow(): void {
+    const { pos, col } = this;
+    this.pos = new Float32Array(pos.length * 2);
+    this.pos.set(pos);
+    this.col = new Uint8Array(col.length * 2);
+    this.col.set(col);
   }
 
   tri(a: V3, b: V3, c: V3, color: number, unlit = false): void {
-    const s = unlit
-      ? ([(color >> 16) & 255, (color >> 8) & 255, color & 255] as V3)
-      : this.shade(color, norm(cross(sub(b, a), sub(c, a))));
-    this.pos.push(...a, ...b, ...c);
-    this.col.push(...s, ...s, ...s);
+    if (this.size + 9 > this.pos.length) this.grow();
+    let red = (color >> 16) & 255;
+    let green = (color >> 8) & 255;
+    let blue = color & 255;
+    if (this.light && !unlit) {
+      const { from, ambient, sky, direct } = this.light;
+      const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+      const k = 1 / (Math.hypot(x, y, z) || 1);
+      const d = Math.max(0, x * k * from[0] + y * k * from[1] + z * k * from[2]);
+      const up = 0.5 + 0.5 * (y * k);
+      red = Math.min(255, red * (ambient[0] + sky[0] * up + direct[0] * d));
+      green = Math.min(255, green * (ambient[1] + sky[1] * up + direct[1] * d));
+      blue = Math.min(255, blue * (ambient[2] + sky[2] * up + direct[2] * d));
+    }
+    const { pos, col, size: o } = this;
+    for (let i = 0; i < 3; i++) {
+      pos[o + i] = a[i];
+      pos[o + 3 + i] = b[i];
+      pos[o + 6 + i] = c[i];
+      col[o + i * 3] = red;
+      col[o + i * 3 + 1] = green;
+      col[o + i * 3 + 2] = blue;
+    }
+    this.size += 9;
   }
 
   /** Corners in order round the quad. With `face`, the winding is flipped if needed so it faces that way. */
@@ -168,35 +196,68 @@ export class GeoBuilder {
     }
   }
 
-  build(): THREE.BufferGeometry {
+  /** With the triangles of `more`, if given, after its own. */
+  build(more?: GeoBuilder): THREE.BufferGeometry {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.col), 3, true));
+    const total = this.size + (more?.size ?? 0);
+    const pos = this.pos.slice(0, total);
+    const col = this.col.slice(0, total);
+    geo.setAttribute('position', new THREE.BufferAttribute(more ? joined(pos, this.size, more.pos, total) : pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(more ? joined(col, this.size, more.col, total) : col, 3, true));
     geo.computeBoundingSphere();
     return geo;
   }
 }
 
-/** Splits static geometry by lap position so off-screen sections are frustum-culled. */
+/** The first `size` of `own`, then as many of `more` as make `total`. */
+function joined<A extends Float32Array | Uint8Array>(own: A, size: number, more: A, total: number): A {
+  const all = (own.length === total ? own : new (own.constructor as new (length: number) => A)(total)) as A;
+  if (all !== own) all.set(own.subarray(0, size));
+  all.set(more.subarray(0, total - size), size);
+  return all;
+}
+
+/**
+ * Splits static geometry by lap position so off-screen sections are frustum-culled. What is only there to fill the place out goes in
+ * `extra`: it ends up at the back of the same mesh, where it can be left undrawn (`World.dress`).
+ */
 export class SectorBuilder {
   private sectors: GeoBuilder[];
+  private extras: GeoBuilder[];
 
   constructor(
     private length: number,
     count: number,
     light: Bake,
   ) {
-    this.sectors = Array.from({ length: count }, () => new GeoBuilder(light));
+    this.sectors = Array.from({ length: count }, () => new GeoBuilder(light, ROOM.sector));
+    this.extras = Array.from({ length: count }, () => new GeoBuilder(light));
   }
 
   at(s: number): GeoBuilder {
-    const u = (((s / this.length) % 1) + 1) % 1;
-    return this.sectors[Math.min(this.sectors.length - 1, Math.floor(u * this.sectors.length))];
+    return this.sectors[this.index(s)];
   }
 
-  build(material: THREE.Material): THREE.Group {
+  extra(s: number): GeoBuilder {
+    return this.extras[this.index(s)];
+  }
+
+  private index(s: number): number {
+    const u = (((s / this.length) % 1) + 1) % 1;
+    return Math.min(this.sectors.length - 1, Math.floor(u * this.sectors.length));
+  }
+
+  *build(material: THREE.Material): Steps<THREE.Group> {
     const group = new THREE.Group();
-    for (const b of this.sectors) if (b.triangles) group.add(new THREE.Mesh(b.build(), material));
+    for (const [i, b] of this.sectors.entries()) {
+      const extra = this.extras[i];
+      if (b.triangles || extra.triangles) {
+        const mesh = new THREE.Mesh(b.build(extra), material);
+        mesh.userData.plain = b.triangles * 3;
+        group.add(mesh);
+      }
+      yield;
+    }
     return group;
   }
 }

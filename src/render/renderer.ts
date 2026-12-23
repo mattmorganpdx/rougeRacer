@@ -4,6 +4,7 @@ import { PEDAL_ON } from '../car/physics';
 import type { CarInput, CarState } from '../car/types';
 import type { EventBus, GamePhase } from '../core/events';
 import type { GhostView } from '../core/ghosts';
+import { insist } from '../core/insist';
 import type { Options } from '../core/options';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
@@ -22,15 +23,21 @@ import { Overlay, Particles } from './fx';
 import { gridPan } from './grid-pan';
 import type { GhostCar } from './ghost-car';
 import { NameTags } from './name-tags';
+import { meetShaders, putUp } from './put-up';
+import { AutoQuality, type Detail, DETAIL, type QualityLevel } from './quality';
 import { stagePose } from './stage-camera';
+import { finish, type Steps, work } from './steps';
 import { loadTheme, themeNow } from './themes';
 import type { TrickLooks } from './tricks';
 import type { TvCamera } from './tv-camera';
-import { World } from './world';
+import type { World } from './world';
 
-const INTERNAL_HEIGHT = 270;
 /** Seconds the venue screen's highlight has to rest on a venue before it is put up, so that going past one costs nothing. */
 const PREVIEW_DELAY = 0.25;
+/** Milliseconds a frame that go into putting up the next venue: behind a screen with the old one moving in the background, and behind the driver's title card. */
+const BUILDING = { open: 5, covered: 16 };
+/** Seconds into the countdown when the title card starts to leave, and whatever is still missing is finished at once. */
+const CARD_LEAVES = 0.5;
 /** How fast the flights over a venue go for somebody who would rather have less of them. */
 const GENTLE_FLIGHT = 0.3;
 
@@ -45,8 +52,8 @@ export class Renderer {
   private world!: World;
   /** Where the race is, whatever is up. */
   private place: Track;
-  /** The next world's track and the seconds it has waited, while the old one is still up. */
-  private moving: { track: Track; waited: number } | null = null;
+  /** The next world, while the old one is still up: its track, the seconds it has waited, and how far it has got. */
+  private moving: { track: Track; waited: number; steps: Steps<World> | null; world: World | null } | null = null;
   private chase!: ChaseCamera;
   /** One per racer, in the same order: player first. Rebuilt when the cast changes. */
   private views: CarView[] = [];
@@ -85,7 +92,14 @@ export class Renderer {
   /** 0..1, how much of a searchlight the player has in their eyes. */
   private dazzle = 0;
   private shake = 0;
-  private internalHeight = INTERNAL_HEIGHT;
+  private internalHeight = 1;
+  /** The window has changed since the last frame. */
+  private resized = false;
+  private pixelRatio = 1;
+  /** The graphics card has gone away, and nothing can be drawn until it is back. */
+  private lost = false;
+  private auto = new AutoQuality();
+  private detail: Detail = DETAIL.high;
   private size = new THREE.Vector2();
 
   /** The theme of `track` has to have been loaded; those of later venues are fetched as they are selected. `options` as in `Options`. */
@@ -93,13 +107,17 @@ export class Renderer {
     private canvas: HTMLCanvasElement,
     track: Track,
     bus: EventBus,
-    private options: Pick<Options, 'reducedFlashing' | 'reducedMotion' | 'camera' | 'replayCamera'> = { reducedFlashing: false, reducedMotion: false, camera: 'standard', replayCamera: 'tv' },
+    private options: Pick<Options, 'reducedFlashing' | 'reducedMotion' | 'camera' | 'replayCamera' | 'quality'> = { reducedFlashing: false, reducedMotion: false, camera: 'standard', replayCamera: 'tv', quality: 'high' },
   ) {
     this.place = track;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;
+    // To look for mistakes in a shader takes another wait for each.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    this.overlay.prepare(this.renderer);
+    this.dissolve.prepare(this.renderer);
     if (import.meta.env.DEV) {
       void import('./debug').then((tools) => {
         this.tools = tools;
@@ -108,16 +126,16 @@ export class Renderer {
     }
 
     this.scene.add(this.hemi, this.key, this.key.target, this.particles.points);
-    this.moveTo(track);
-    void import('./tricks').then(({ TrickLooks }) => {
+    this.settle(finish(putUp(track, this.renderer)));
+    void insist('dirty tricks', () => import('./tricks')).then(({ TrickLooks }) => {
       this.tricks = new TrickLooks();
       this.scene.add(this.tricks.group);
     });
-    void import('./ghost-car').then(({ GhostCar }) => {
+    void insist('ghost', () => import('./ghost-car')).then(({ GhostCar }) => {
       this.ghost = new GhostCar();
       this.scene.add(this.ghost.group);
     });
-    void import('./tv-camera').then(({ TvCamera }) => {
+    void insist('TV cameras', () => import('./tv-camera')).then(({ TvCamera }) => {
       this.newTv = (at) => new TvCamera(at, (s) => this.isIndoors(s));
     });
 
@@ -130,7 +148,7 @@ export class Renderer {
     bus.on('gridReset', () => this.reset());
     bus.on('venueSelected', ({ track }) => {
       this.place = track;
-      this.moving = { track, waited: 0 };
+      this.moveTo(track);
       void loadTheme(track.def.theme);
     });
     // Keeps the pan across the grid in step with the clock when frames are slow.
@@ -141,11 +159,37 @@ export class Renderer {
       if (player && result !== 'miss') this.fx.gateStars(player, result === 'perfect');
     });
     // At once, or behind the pause screen there would be nothing to see of it.
-    bus.on('optionsChanged', ({ changed }) => (changed.includes('camera') || changed.includes('replayCamera')) && this.chase.snap());
+    bus.on('optionsChanged', ({ changed }) => {
+      if (changed.includes('camera') || changed.includes('replayCamera')) this.chase.snap();
+      if (!changed.includes('quality')) return;
+      // Asked for again, it starts all over.
+      this.auto = new AutoQuality();
+      this.applyQuality();
+    });
     bus.on('wallHit', ({ speed }) => this.onWallHit(speed));
     bus.on('contact', ({ a, b, speed }) => this.onContact(a, b, speed));
 
-    window.addEventListener('resize', () => this.resize());
+    // Not at once: that would wipe the picture after it has been drawn and before it is seen.
+    new ResizeObserver(() => (this.resized = true)).observe(canvas);
+    // Everything is sent again as it is drawn; what was on its way to the card is not worth saving.
+    canvas.addEventListener('webglcontextlost', () => {
+      this.lost = true;
+      this.giveUp();
+    });
+    canvas.addEventListener('webglcontextrestored', () => (this.lost = false));
+    this.applyQuality();
+  }
+
+  /** The level it draws at, which with `auto` is the one that has been found. */
+  get quality(): QualityLevel {
+    return this.options.quality === 'auto' ? this.auto.level : this.options.quality;
+  }
+
+  private applyQuality(): void {
+    this.detail = DETAIL[this.quality];
+    this.world.dress(this.detail);
+    this.fx.density = this.detail.particles;
+    this.overlay.setDetail(this.detail);
     this.resize();
   }
 
@@ -155,11 +199,32 @@ export class Renderer {
     return { calls: render.calls, triangles: render.triangles, geometries: memory.geometries, textures: memory.textures, programs: programs?.length ?? 0 };
   }
 
-  /** Takes down the venue that is up, if any, and puts up this one. */
+  /** This one next, once it has been built. */
   private moveTo(track: Track): void {
+    this.giveUp();
+    if (track !== this.world.track) this.moving = { track, waited: 0, steps: null, world: null };
+  }
+
+  /** Forgets about the next venue, and whatever there is of it. */
+  private giveUp(): void {
+    this.moving?.steps?.return(undefined as never);
+    this.moving?.world?.dispose();
+    this.moving = null;
+  }
+
+  /** Goes on building the next venue, for `ms` or until it is there. */
+  private build(ms: number): void {
+    const { moving } = this;
+    if (!moving || moving.world || !themeNow(moving.track.def.theme)) return;
+    moving.steps ??= putUp(moving.track, this.renderer);
+    moving.world = (ms === Infinity ? finish(moving.steps) : work(moving.steps, ms)) ?? null;
+  }
+
+  /** Puts up the next venue in place of this one. */
+  private settle(world: World): void {
     const old = this.world as World | undefined;
     this.moving = null;
-    const world = (this.world = new World(track));
+    this.world = world;
     const { key, hemi } = world.scenery.light;
     this.key.color.setHex(key.color);
     this.hemi.color.setHex(hemi.sky);
@@ -167,9 +232,11 @@ export class Renderer {
     this.scene.fog = world.fog;
     this.overlay.setGlare(world.glare);
     this.scene.add(world.root);
-    this.chase = new ChaseCamera(track);
+    this.chase = new ChaseCamera(world.track);
     this.particles.clear();
-    this.fx = new CarFx(this.particles, track);
+    this.fx = new CarFx(this.particles, world.track);
+    this.fx.density = this.detail.particles;
+    world.dress(this.detail);
     this.indoors = 0;
     if (!old) return;
     old.root.visible = false;
@@ -179,11 +246,13 @@ export class Renderer {
   }
 
   private resize(): void {
+    this.resized = false;
+    this.pixelRatio = window.devicePixelRatio;
     const width = Math.max(1, this.canvas.clientWidth);
     const height = Math.max(1, this.canvas.clientHeight);
     // Whole-number upscale, so every game pixel is the same size on screen.
-    const device = height * window.devicePixelRatio;
-    this.internalHeight = Math.max(1, Math.round(device / Math.max(1, Math.round(device / INTERNAL_HEIGHT))));
+    const device = height * this.pixelRatio;
+    this.internalHeight = Math.max(1, Math.round(device / Math.max(1, Math.round(device / this.detail.lines))));
     this.renderer.setSize(Math.max(1, Math.round((this.internalHeight * width) / height)), this.internalHeight, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -206,8 +275,10 @@ export class Renderer {
 
   private frameTime(): number {
     const now = performance.now();
-    const dt = this.lastFrame === null ? 0 : Math.min(0.1, (now - this.lastFrame) / 1000);
+    const real = this.lastFrame === null ? 0 : now - this.lastFrame;
+    const dt = Math.min(0.1, real / 1000);
     this.lastFrame = now;
+    if (!this.moving && this.phase !== 'paused' && this.options.quality === 'auto' && this.auto.frame(real)) this.applyQuality();
     return this.phase === 'paused' ? 0 : dt;
   }
 
@@ -218,20 +289,18 @@ export class Renderer {
    */
   render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>, hazards: readonly Readonly<Hazard>[] = [], bonus: BonusStage | null = null, ghost: GhostView | null = null): void {
     const dt = this.frameTime();
+    if (this.lost) return;
+    // Dragged to another screen, a window can keep its size and still have more pixels, or fewer. Nobody announces that.
+    if (this.resized || this.pixelRatio !== window.devicePixelRatio) this.resize();
     this.time += dt;
     this.changePlace(bonus, dt);
     const stage = bonus?.track === this.world.track ? bonus : null;
     if (stage) racers = [stage.racer];
-    if (this.moving) {
-      this.moving.waited += dt;
-      const rested = this.phase !== 'venue' || this.moving.waited >= PREVIEW_DELAY;
-      if (rested && themeNow(this.moving.track.def.theme)) this.moveTo(this.moving.track);
-    }
     const { world } = this;
     const field = this.debug ? this.tools!.applyDebugView(this.debug, racers, world.track) : racers;
     const [player, ...rivals] = field;
     const { car } = player;
-    const { fleet, tags } = this.build(field);
+    const { fleet, tags } = this.lineUp(field);
 
     const calm = this.options.reducedFlashing;
     if (car.showtime > 0 && !this.boosting && !calm && !this.televised) this.overlay.burst();
@@ -243,8 +312,8 @@ export class Renderer {
     const { showcase } = world;
     // Views asked for in the URL are of the track.
     showcase.group.visible = this.phase === 'select' && this.debug?.at == null && !this.debug?.lineup;
-    // Until the venue is up they are on the grid of a track that is not there.
-    fleet.group.visible = !this.moving;
+    // Until the venue is up they are on the grid of a track that is not there. Before a bonus stage they are still where the race ended.
+    fleet.group.visible = !this.moving || bonus !== null;
     fleet.begin();
     field.forEach((racer, i) => {
       // Rivals feather the pedal to trim their speed, which is not braking.
@@ -293,40 +362,48 @@ export class Renderer {
     if (this.debug) Object.assign(globalThis, { __renderStats: this.stats });
   }
 
-  /** Into a bonus stage once there is nothing left to see of the venue, and straight back out of it. */
+  /** To the next venue, or into a bonus stage once there is nothing left to see of the venue, and straight back out of it. */
   private changePlace(bonus: BonusStage | null, dt: number): void {
     const { dissolve } = this;
     const entering = bonus !== null && bonus.track !== this.world.track;
     if (!bonus) dissolve.clear();
     dissolve.update(dt, entering, this.options.reducedFlashing, this.options.reducedMotion);
-    if (entering) {
-      this.moving = null;
-      if (dissolve.complete && themeNow(bonus.track.def.theme)) this.moveTo(bonus.track);
-    } else if (!bonus && this.world.track !== this.place) this.moving ??= { track: this.place, waited: 0 };
+    const to = bonus?.track ?? this.place;
+    if (to !== this.world.track && this.moving?.track !== to) this.moveTo(to);
+    const { moving } = this;
+    if (!moving) return;
+    moving.waited += dt;
+    const covered = this.phase === 'countdown';
+    // Whoever is racing has to have something to race on.
+    const late = this.phase === 'racing' || this.phase === 'replay' || (covered && this.phaseTime > CARD_LEAVES) || (entering && dissolve.complete);
+    if (late) this.build(Infinity);
+    else if (this.phase !== 'venue' || moving.waited >= PREVIEW_DELAY) this.build(covered ? BUILDING.covered : BUILDING.open);
+    if (moving.world && (!entering || dissolve.complete)) this.settle(moving.world);
   }
 
   /**
    * Models, views and tags for these racers, kept until the cast changes, which is only between races. The same outfit is
    * always the same object, so comparing objects also catches a change of livery.
    */
-  private build(racers: readonly Readonly<Racer>[]): { fleet: Fleet; tags: NameTags } {
+  private lineUp(racers: readonly Readonly<Racer>[]): { fleet: Fleet; tags: NameTags } {
     const cast = racers.map((r) => r.driver);
-    const night = this.world.track.def.night ?? false;
     let { fleet, tags } = this;
     if (cast.length !== this.cast.length || cast.some((d, i) => d !== this.cast[i])) {
       this.cast = cast;
       this.views = cast.map((d) => new CarView(carModel(d.car.body)));
     }
-    if (!fleet || !tags || fleet.night !== night || !fleet.dress(cast)) {
+    if (!fleet || !tags || !fleet.dress(cast)) {
       const old = [fleet, tags];
-      this.fleet = fleet = new Fleet(cast, night);
+      this.fleet = fleet = new Fleet(cast);
       this.tags = tags = new NameTags(Math.max(1, cast.length - 1));
       this.scene.add(fleet.group, tags.mesh);
       // Brake flares, Showtime stars and tags are hidden at first; without this the first of each would drop a frame.
       this.renderer.compile(this.scene, this.camera);
+      meetShaders(this.renderer);
       // Last, so that the shaders they share with the new ones are never without a user and compiled again.
       for (const part of old) part?.dispose();
     }
+    fleet.night = this.world.track.def.night ?? false;
     this.drawn = new Map(racers.map((r, i) => [r.id, { car: r.car, view: this.views[i], tint: glowColor(r.driver.colors) }]));
     return { fleet, tags };
   }

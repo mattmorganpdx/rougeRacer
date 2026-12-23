@@ -7,6 +7,7 @@ import { TrackField } from '../../field';
 import { SectorBuilder, type V3 } from '../../geometry';
 import { HEADROOM } from '../../road';
 import { SignBuilder } from '../../signs';
+import { finish } from '../../steps';
 import { laserpeak } from './index';
 import { buildIceGuitar, buildObservatory, buildPoster, buildSkiJump, buildSnowman, buildStartGate, buildTunnelSigns, placeIceGuitar, placeObservatory, SkyLift } from './landmarks';
 import { MOONRISE } from './palette';
@@ -38,10 +39,10 @@ describe.each<VariantId>(['standard', 'reverse', 'extended'])('Laser Peak, %s', 
   it('keeps everything off the road and out of the way of the camera', () => {
     buildStartGate(field, sectors, signs);
     buildTunnelSigns(field, sectors, signs);
-    buildScenery(field, sectors, signs, []);
+    finish(buildScenery(field, sectors, signs, []));
     buildLake(field, sectors, 1, []);
     const found: string[] = [];
-    for (const { geometry } of sectors.build(new THREE.MeshBasicMaterial()).children as THREE.Mesh[]) {
+    for (const { geometry } of finish(sectors.build(new THREE.MeshBasicMaterial())).children as THREE.Mesh[]) {
       const at = geometry.getAttribute('position');
       // A stride that is not a multiple of three, to take in every corner of the triangles.
       for (let i = 0; i < at.count; i += 2) {

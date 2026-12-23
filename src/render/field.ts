@@ -41,6 +41,24 @@ export interface Ground {
 /** Terrain vertices this close to a road edge are held below the road so coarse triangles never poke through it. */
 const ROAD_CLEARANCE = 20;
 const COAST_COLUMN = 25;
+/** Something about every sample of the road, in arrays side by side. */
+interface Lanes {
+  x: Float64Array;
+  y: Float64Array;
+  z: Float64Array;
+  /** Half of its width. */
+  half: Float64Array;
+  /** Highest the ground may be close by. */
+  ceiling: Float64Array;
+  /** Whether its zone has `relief`, and what of it. */
+  hilly: Uint8Array;
+  rise: Float64Array;
+  rough: Float64Array;
+  /** The most that `half` comes to. */
+  widest: number;
+  /** The furthest it is from one sample to the next. Whatever is a hundred of these away is not reached for another hundred samples, so those need no looking at. */
+  stride: number;
+}
 
 /** Everything the scenery needs to know about the land around a track. Pure: no Three.js. */
 export class TrackField {
@@ -57,6 +75,12 @@ export class TrackField {
   private coast: number[] = [];
   private coastFrom = 0;
   private baseY: number;
+  /** The road as plain numbers: scenery asks about it some hundred thousand times. */
+  private road: Lanes;
+  /** All the samples in zones of a kind, once somebody has asked. */
+  private stretches = new Map<ZoneKind, number[]>();
+  /** The sample that the last `clearance` was measured from. */
+  private nearest = 0;
 
   constructor(
     readonly track: Track,
@@ -66,6 +90,19 @@ export class TrackField {
     const n = S.length;
     this.zones = S.map((c) => zoneAt(track, c.s)?.kind ?? null);
     this.indoors = S.map((c) => zoneAt(track, c.s)?.indoors ?? false);
+    const relief = this.zones.map((zone) => land.relief?.[zone ?? '']);
+    this.road = {
+      x: Float64Array.from(S, (c) => c.pos.x),
+      y: Float64Array.from(S, (c) => c.pos.y),
+      z: Float64Array.from(S, (c) => c.pos.z),
+      half: Float64Array.from(S, (c) => c.width / 2),
+      ceiling: Float64Array.from(S, (c) => c.pos.y - Math.abs(Math.tan(c.bank)) * (c.width / 2) - 0.9),
+      hilly: Uint8Array.from(relief, (r) => (r ? 1 : 0)),
+      rise: Float64Array.from(relief, (r) => r?.rise ?? 0),
+      rough: Float64Array.from(relief, (r) => r?.rough ?? 0),
+      widest: Math.max(...S.map((c) => c.width / 2)),
+      stride: Math.max(...S.map((c, i) => Math.hypot(S[(i + 1) % n].pos.x - c.pos.x, S[(i + 1) % n].pos.z - c.pos.z))),
+    };
 
     const raw = S.map((c, i) => {
       const next = S[(i + 1) % n].tangent;
@@ -103,8 +140,12 @@ export class TrackField {
 
   /** The sample that is `fraction` of the way through all the road in zones of this kind, as the standard layout runs. */
   landmark(kind: ZoneKind, fraction: number): number | null {
-    const inside = this.zones.flatMap((z, i) => (z === kind ? [i] : []));
-    if (this.track.def.reversed) inside.reverse();
+    let inside = this.stretches.get(kind);
+    if (!inside) {
+      inside = this.zones.flatMap((z, i) => (z === kind ? [i] : []));
+      if (this.track.def.reversed) inside.reverse();
+      this.stretches.set(kind, inside);
+    }
     return inside[Math.min(inside.length - 1, Math.floor(inside.length * fraction))] ?? null;
   }
 
@@ -158,9 +199,16 @@ export class TrackField {
 
   /** Distance from (x, z) to the nearest road edge anywhere on the lap; negative on the road. */
   clearance(x: number, z: number): number {
-    let best = Infinity;
-    for (const c of this.track.samples) {
-      best = Math.min(best, Math.hypot(c.pos.x - x, c.pos.z - z) - c.width / 2);
+    const { x: xs, z: zs, half, widest, stride } = this.road;
+    // Whoever asks about one spot asks about the next one after it, so it is quick to find something near.
+    let best = Math.hypot(xs[this.nearest] - x, zs[this.nearest] - z) - half[this.nearest];
+    for (let i = 0; i < xs.length; i++) {
+      const away = Math.hypot(xs[i] - x, zs[i] - z);
+      if (away - half[i] < best) {
+        best = away - half[i];
+        this.nearest = i;
+      }
+      i += Math.max(0, Math.floor((away - widest - best) / stride) - 1);
     }
     return best;
   }
@@ -179,16 +227,19 @@ export class TrackField {
     const x = c.pos.x + c.right.x * side * (half + width);
     const z = c.pos.z + c.right.z * side * (half + width);
     const near = Math.ceil(60 / this.track.sampleSpacing);
+    const { x: xs, z: zs, half: halves, widest, stride } = this.road;
     for (let j = near; j <= n - near; j++) {
-      const o = S[(i + j) % n];
-      const gap = Math.hypot(o.pos.x - x, o.pos.z - z) - o.width / 2 - 1;
+      const o = i + j < n ? i + j : i + j - n;
+      const away = Math.hypot(xs[o] - x, zs[o] - z);
+      const gap = away - halves[o] - 1;
       if (gap < 0) width = Math.max(0, width + gap);
+      else j += Math.max(0, Math.floor((away - widest - 1) / stride) - 1);
     }
     return width;
   }
 
   ground(x: number, z: number): Ground {
-    const S = this.track.samples;
+    const { x: xs, y: ys, z: zs, half: halves, ceiling: ceilings, hilly, rise: rises, rough: roughs } = this.road;
     let bestD = Infinity;
     let best = 0;
     let ceiling = Infinity;
@@ -197,29 +248,28 @@ export class TrackField {
     let hSum = 0;
     let rise = 0;
     let rough = 0;
-    for (let i = 0; i < S.length; i += 3) {
-      const c = S[i];
-      const d2 = (c.pos.x - x) ** 2 + (c.pos.z - z) ** 2;
-      const w = 1 / (d2 + 300) ** 2;
+    for (let i = 0; i < xs.length; i += 3) {
+      const dx = xs[i] - x;
+      const dz = zs[i] - z;
+      const d2 = dx * dx + dz * dz;
+      const near = d2 + 300;
+      const w = 1 / (near * near);
       wSum += w;
-      ySum += w * c.pos.y;
-      const relief = this.land.relief?.[this.zones[i] ?? ''];
-      if (relief) {
+      ySum += w * ys[i];
+      if (hilly[i]) {
         hSum += w;
-        rise += w * relief.rise;
-        rough += w * relief.rough;
+        rise += w * rises[i];
+        rough += w * roughs[i];
       }
       if (d2 < bestD) {
         bestD = d2;
         best = i;
       }
-      const reach = c.width / 2 + ROAD_CLEARANCE;
-      if (d2 < reach * reach) {
-        ceiling = Math.min(ceiling, c.pos.y - Math.abs(Math.tan(c.bank)) * (c.width / 2) - 0.9);
-      }
+      const reach = halves[i] + ROAD_CLEARANCE;
+      if (d2 < reach * reach && ceilings[i] < ceiling) ceiling = ceilings[i];
     }
     const distance = Math.sqrt(bestD);
-    const half = S[best].width / 2;
+    const half = halves[best];
     const hill = hSum / wSum;
     const away = smoothstep(half + 90, half + 420, distance);
     let y = (ySum / wSum) * (1 - away) + this.baseY * away - 1;

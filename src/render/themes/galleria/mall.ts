@@ -128,7 +128,7 @@ export function dressConcourses(site: Site): void {
       if (food && passes(0.8)) parasolTable(g, out(4.2), pick(shop + 5, wall));
       const u = pick(i, side + 3);
       if (u < 0.34) shopper(g, out(1.4 + 5 * pick(i, 8 + side)), u < 0.2 ? inward : f, (u * 31) % 1);
-      if (pick(i, side + 20) < 0.4) shopper(g, out(FLOOR - 2.9, GALLERY + 0.1), inward, pick(i, side + 60));
+      if (pick(i, side + 20) < 0.4) shopper(sectors.extra(c.s), out(FLOOR - 2.9, GALLERY + 0.1), inward, pick(i, side + 60));
     }
     // Pennants under the skylight.
     if (i % 6 === 0) {

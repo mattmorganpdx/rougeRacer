@@ -80,6 +80,9 @@ function steady({ accel, maxSpeed, coastDrag, airDrag }: CarSpec, v: number): nu
   return drag / (drag + accel * Math.max(0, 1 - (v / maxSpeed) ** 2));
 }
 
+/** Works out ahead what every driver on this track will ask for first. */
+export const studyTrack = (track: Track): void => void racingLine(track, CLEARANCE);
+
 export const createDriver: CreateDriver = (profile, spec, track) => new RacingDriver(profile, spec, track);
 
 class RacingDriver implements Driver {
@@ -122,7 +125,12 @@ class RacingDriver implements Driver {
     this.usual = flyingLap(this.line, spec, this.limits);
     const reach = Math.ceil(SHOWTIME_REACH / track.sampleSpacing);
     const flat = this.limits.map((l) => l > spec.maxSpeed);
-    this.open = flat.map((_, i) => Array.from({ length: reach }, (_, d) => flat[(i + d) % flat.length]).every(Boolean));
+    this.open = new Array<boolean>(flat.length).fill(false);
+    // Backwards and twice round, counting how far it stays flat from here.
+    for (let i = 2 * flat.length - 1, run = 0; i >= 0; i--) {
+      run = flat[i % flat.length] ? run + 1 : 0;
+      this.open[i % flat.length] = run >= reach;
+    }
     this.traffic = new Traffic(profile, spec, track, this.line);
   }
 

@@ -8,6 +8,7 @@ import { SignBuilder } from '../../signs';
 import { Sky } from '../../sky';
 import { StageLights } from '../../stage-lights';
 import { buildFloor, buildTerrain, type TerrainLook } from '../../terrain';
+import type { Steps } from '../../steps';
 import type { Scenery, Theme } from '../types';
 import { buildLandmarks, Fountain } from './landmarks';
 import { buildLot } from './lot';
@@ -28,7 +29,7 @@ const tint: TerrainLook['tint'] = (g, near) => {
   return g.zone === 'gate' ? mixHex(land, LOT.lawn, near) : land;
 };
 
-function build(field: TrackField): Scenery {
+function* build(field: TrackField): Steps<Scenery> {
   const { track } = field;
   const hour = track.def.night ? NIGHT : DAWN;
   const root = new THREE.Group();
@@ -46,9 +47,13 @@ function build(field: TrackField): Scenery {
   const outdoors = new SectorBuilder(track.length, SECTORS, light);
   const indoors = new SectorBuilder(track.length, SECTORS, STUDIO);
   const signs = new SignBuilder(SIGN_ATLAS);
-  buildRoad(field, outdoors, roadLook(field, hour));
+  yield* buildRoad(field, outdoors, roadLook(field, hour));
   buildSets(field, indoors, signs);
-  buildLot(field, outdoors, signs, buildLandmarks(field, outdoors, signs));
+  yield;
+  const taken = buildLandmarks(field, outdoors, signs);
+  yield;
+  yield* buildLot(field, outdoors, signs, taken);
+  yield;
   const crowd = new Crowd(field, outdoors, {
     zone: 'avenue',
     risers: [LOT.teal, LOT.coral],
@@ -59,15 +64,16 @@ function build(field: TrackField): Scenery {
     dim: hour.crowd,
     light: hour.bake,
   });
+  yield;
   const lights = new StageLights(field, [0xfff0b0, LOT.orange, PAL.cyan]);
-  const sets = indoors.build(paint);
+  const sets = yield* indoors.build(paint);
   const wheel = PrizeWheel.create(field, paint);
   const fountain = Fountain.create(field, light, paint);
   root.add(
     sky.group,
     buildFloor(field.seaLevel, middle, hour.floor),
-    buildTerrain(field, { tint, light: { from, ...hour.terrain } }),
-    outdoors.build(paint),
+    yield* buildTerrain(field, { tint, light: { from, ...hour.terrain } }),
+    yield* outdoors.build(paint),
     sets,
     signs.build(),
     crowd.group,

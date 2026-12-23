@@ -1,4 +1,4 @@
-import type { Track } from '../track/types';
+import type { Track, TrackSample } from '../track/types';
 
 /** A path round the lap: one entry per track sample. */
 export interface RacingLine {
@@ -16,7 +16,8 @@ export interface RacingLine {
 const STRIDES = [16, 8, 4, 2, 1];
 const SWEEPS = 60;
 
-const lines = new WeakMap<Track, Map<number, readonly number[]>>();
+/** By the road itself, which a stop of the tour shares with the venue it is at. */
+const lines = new WeakMap<readonly TrackSample[], Map<number, readonly number[]>>();
 
 /** The offset from the centreline, per sample, of the smoothest path that stays `clearance` metres from both walls. */
 function smoothestPath(track: Track, clearance: number): readonly number[] {
@@ -31,7 +32,11 @@ function smoothestPath(track: Track, clearance: number): readonly number[] {
     const knot = (k: number) => (((k % count) + count) % count) * stride;
     for (let sweep = 0; sweep < SWEEPS; sweep++) {
       for (let k = 0; k < count; k++) {
-        const [a, b, i, c, d] = [knot(k - 2), knot(k - 1), knot(k), knot(k + 1), knot(k + 2)];
+        const i = k * stride;
+        const a = (k < 2 ? k - 2 + count : k - 2) * stride;
+        const b = (k < 1 ? count - 1 : k - 1) * stride;
+        const c = (k + 1 < count ? k + 1 : k + 1 - count) * stride;
+        const d = (k + 2 < count ? k + 2 : k + 2 - count) * stride;
         const { pos, right, width } = samples[i];
         // The spot that leaves the least bending energy in the path, its four neighbours being where they are.
         const wantX = (4 * (x[b] + x[c]) - x[a] - x[d]) / 6;
@@ -63,8 +68,8 @@ function smoothestPath(track: Track, clearance: number): readonly number[] {
  * centreline, to 1, everything but `clearance` metres either side.
  */
 export function racingLine(track: Track, clearance: number, use = 1): RacingLine {
-  const known = lines.get(track) ?? new Map<number, readonly number[]>();
-  lines.set(track, known);
+  const known = lines.get(track.samples) ?? new Map<number, readonly number[]>();
+  lines.set(track.samples, known);
   const full = known.get(clearance) ?? smoothestPath(track, clearance);
   known.set(clearance, full);
 

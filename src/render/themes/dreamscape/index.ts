@@ -3,6 +3,7 @@ import type { Ribbon } from '../../../bonus/types';
 import type { TrackField } from '../../field';
 import { type Bake, GeoBuilder, norm, SectorBuilder, type V3 } from '../../geometry';
 import { Sky } from '../../sky';
+import type { Steps } from '../../steps';
 import type { Scenery, Theme } from '../types';
 import { LOOKS } from './looks';
 import { Ocean } from './ocean';
@@ -13,7 +14,7 @@ import { Show } from './show';
 const SECTORS = 16;
 
 /** Only bonus stages have this theme, and what they are on is a `Ribbon`. */
-function build({ track }: TrackField): Scenery {
+function* build({ track }: TrackField): Steps<Scenery> {
   const ribbon = track as Ribbon;
   const look = LOOKS[track.def.id];
   const root = new THREE.Group();
@@ -25,11 +26,14 @@ function build({ track }: TrackField): Scenery {
   const ocean = new Ocean(look);
   const sectors = new SectorBuilder(track.length, SECTORS, light);
   const edges = new GeoBuilder();
+  yield;
   buildDeck(ribbon, sectors, edges, look);
+  yield;
   const edge = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   const props = new Props(ribbon, look, light);
+  yield;
   const show = new Show(ribbon, look);
-  root.add(sky.group, ocean.mesh, sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(edges.build(), edge), props.group, show.group);
+  root.add(sky.group, ocean.mesh, yield* sectors.build(new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(edges.build(), edge), props.group, show.group);
 
   return {
     root,

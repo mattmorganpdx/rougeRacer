@@ -4,6 +4,7 @@ import type { ZoneKind } from '../../track/types';
 import type { Land, TrackField } from '../field';
 import type { V3 } from '../geometry';
 import type { Fog } from '../sky';
+import type { Steps } from '../steps';
 
 /** The look of a venue: everything on screen but the cars, their effects and SYNTHIA's checkpoint gates. */
 export interface Theme {
@@ -13,8 +14,8 @@ export interface Theme {
   land: Land;
   /** For the title and venue screens, which cut from one to the next. */
   flights: readonly Flight[];
-  /** Puts the venue up round a track, for the dark if its `def.night` says so. The track may be `def.reversed`. */
-  build(field: TrackField): Scenery;
+  /** Puts the venue up round a track, for the dark if its `def.night` says so. The track may be `def.reversed`. No step may take longer than a few milliseconds: the game goes on in between. */
+  build(field: TrackField): Steps<Scenery>;
 }
 
 /** A camera flight along the road. */

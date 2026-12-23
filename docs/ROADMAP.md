@@ -119,5 +119,5 @@ The foundation lands first (#19), because the rest reads its contracts: `Options
 |---|---|---|
 | #19 Options, remapping, touch, accessibility | `core/`, `ui/`, small reads elsewhere | The options and their screen, every key and button movable, touch controls, help with driving, installable |
 | #20 Ghosts and voices ✅ | `race/ghost/`, `core/`, `render/`, `ui/`, `audio/voices/`, `mc/` | Time Attack against a ghost, codes to share one, replays with TV cameras, synthesized MC voices, records marked for help |
-| #61 Performance | `render/`, build | Budgets, quality levels, loading, robustness |
+| #61 Performance ✅ | `render/`, build | `pnpm perf` and the budgets, levels of detail, venues built in slices, a tenth less to download, living through a lost graphics card and blocked storage |
 | #62 Final polish | any | Every screen in every mode, credits, how to play, the checklist for a human |
