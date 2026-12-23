@@ -12,7 +12,7 @@ import { createRacers, type Racer } from '../race/racers';
 import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
 import { type DriverDef, type LiveryId, rivalsOf } from '../race/roster';
 import { legOf, raceSeed, recordBonus, recordStop, rivalsAt, stopResult, takeBack, type TourDef, type TourDifficulty, type TourState, type TourView, useEncore, viewTour } from '../race/tour';
-import { TourBook } from '../race/tour-book';
+import { TourBook, type TourRecord } from '../race/tour-book';
 import { type Gadget, type Hazard, TrickDirector, type TrickLevel, TRICKS } from '../race/tricks';
 import { isEarned, UNLOCKS, type UnlockRule } from '../race/unlocks';
 import { VenueLog, type VenueMarks } from '../race/venue-log';
@@ -90,6 +90,8 @@ export interface GameView {
    * for as long as there is one to go back to. One that is over stays for its closing screen. Another object after a change.
    */
   readonly tour: TourView | null;
+  /** Tours seen through to the end, oldest first. Another list after a change. */
+  readonly tourHistory: readonly TourRecord[];
   /** For the next tour, picked on the select screen. The one under way has its own. */
   readonly difficulty: TourDifficulty;
   /** The stage being played, also while that is paused and behind its grade; otherwise null. */
@@ -268,6 +270,10 @@ export class Game implements GameView {
 
   get venueLog(): VenueMarks {
     return this.log.marks;
+  }
+
+  get tourHistory(): readonly TourRecord[] {
+    return this.book.history;
   }
 
   get hazards(): readonly Readonly<Hazard>[] {
@@ -524,13 +530,18 @@ export class Game implements GameView {
     this.lineUp(false);
   }
 
+  /** On the results, once a press can be meant for them. */
+  get settled(): boolean {
+    return this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY;
+  }
+
   /** The Next button: on to the next venue, from the results of Free Race, or past a bonus stage of the tour that is paused, for nothing. */
   next(): void {
     if (this.canSkip && this.phaseTime >= MENU_DELAY) {
       this.saveTour(recordBonus(this.tour!.state, { stage: this.bonus!.id, points: 0, encores: 0, grade: null }));
       this.leaveBonus();
     }
-    if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.openNextVenue();
+    if (this.settled) this.openNextVenue();
   }
 
   /** Whether Next goes past the bonus stage. */
@@ -564,7 +575,7 @@ export class Game implements GameView {
     else if (this.phase === 'tour') this.tour?.next ? this.nextStop() : this.quit();
     else if (this.phase === 'bonus') {
       if (this.bonus!.result && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.leaveBonus();
-    } else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.touring ? this.openHub() : this.openSelect();
+    } else if (this.settled) this.touring ? this.openHub() : this.openSelect();
   }
 
   togglePause(): void {

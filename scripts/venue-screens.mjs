@@ -1,7 +1,8 @@
 // Lays the venue screen out with a full tour of stand-ins (src/dev/fake-tour.ts), in every shape of window, and checks that
 // nothing on it runs into the MC cards, the edge of the window or each other: `node scripts/venue-screens.mjs [shotDir]`
-// The title gets the same check, and so do the select screen, with everybody unlocked and with the Zingers not, and the tour hub
-// and its closing screen, on the real tour: `--select` or `--tour` for only those.
+// The title gets the same check, and so do the select screen, with everybody unlocked and with the Zingers not, and the screens of the tour,
+// on the real one: what is said between stops, the hub, the three pages of its end and, with the results, the standings.
+// `--select` or `--tour` for only those.
 // The cards are filled with a line as long as the line bank allows. Then the same for the prompts of the results, which
 // takes a minute more, because somebody has to run out of time first. `--no-results` leaves that out, and `--title` everything but the title.
 import { mkdirSync } from 'node:fs';
@@ -52,15 +53,6 @@ async function recordsFor(page, venue, variant) {
 
 const reach = (page, phase, timeout = 120_000) => page.waitForSelector(`#ui[data-phase=${phase}]`, { state: 'attached', timeout });
 
-/** The tour goes to venues that the stand-ins have taken the place of. */
-async function realTour() {
-  const real = await (await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' })).listen();
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
-  page.on('pageerror', (e) => problems.push(`page error: ${e}`));
-  await page.goto(real.resolvedUrls.local[0]);
-  return { page, stop: () => Promise.all([page.close(), real.close()]) };
-}
-
 async function open(venue, variant, records) {
   // Without motion everything is where it ends up.
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
@@ -78,9 +70,9 @@ async function open(venue, variant, records) {
 }
 
 /** What runs into what. `parts` must all keep clear of each other, of the MC cards and of the edge. */
-const collisions = (page, parts) =>
-  page.evaluate(([parts, line]) => {
-    for (const card of document.querySelectorAll('.mc-card')) {
+const collisions = (page, parts, cards) =>
+  page.evaluate(([parts, line, cards]) => {
+    for (const card of cards ? document.querySelectorAll('.mc-card') : []) {
       card.classList.add('mc-up');
       const text = card.querySelector('.mc-text');
       [text.firstChild.data, text.querySelector('span').firstChild.data] = [line, ''];
@@ -89,7 +81,7 @@ const collisions = (page, parts) =>
     for (const label of document.querySelectorAll('.rr-venue-foot .rr-prompt-main .rr-prompt-label')) label.firstChild.data = 'LOADING...';
     // The name of an MC stands out over the top of the card.
     const top = (n) => Math.min(...[n, ...n.querySelectorAll('.mc-name')].map((m) => m.getBoundingClientRect().top));
-    const boxes = [...parts, '.mc-rex', '.mc-synthia'].flatMap((selector) =>
+    const boxes = [...parts, ...(cards ? ['.mc-rex', '.mc-synthia'] : [])].flatMap((selector) =>
       [...document.querySelectorAll(selector)].filter((n) => n.getClientRects().length).map((n) => {
         const { left, right, bottom } = n.getBoundingClientRect();
         return { name: n.getAttribute('class'), r: { left, right, bottom, top: top(n) } };
@@ -100,6 +92,11 @@ const collisions = (page, parts) =>
       if (x > 1 && y > 1) found.push(`${a.name} and ${b.name} overlap by ${x.toFixed(0)}x${y.toFixed(0)}`);
     }));
     // Lettering that does not fit its box.
+    // Up to a few pixels of the tail of a letter do no harm.
+    const slack = (n) => 1 + parseFloat(getComputedStyle(n).fontSize) * 0.12;
+    for (const n of document.querySelectorAll('.rr-pin, .rr-leg, .rr-hub-next, .rr-hub-rival, .rr-hub-rival-words, .rr-hub-taunt, .rr-tour-row, .rr-tour-table, .rr-end-champion, .rr-said-panel, .rr-history-board')) {
+      if (n.getClientRects().length && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + slack(n))) found.push(`${n.className} is ${n.scrollWidth - n.clientWidth}x${n.scrollHeight - n.clientHeight}px too small`);
+    }
     for (const n of document.querySelectorAll('.rr-poster *, .rr-stop *')) {
       if (n.getClientRects().length && !n.childElementCount && !n.closest('svg') && n.scrollWidth > n.clientWidth + 1 && n.clientWidth) found.push(`${n.className} is ${n.scrollWidth - n.clientWidth}px too wide`);
     }
@@ -107,13 +104,14 @@ const collisions = (page, parts) =>
       if (n.offsetWidth > n.parentElement.clientWidth + 1) found.push(`${n.className} is wider than its column`);
     }
     return found;
-  }, [parts, LINE]);
+  }, [parts, LINE, cards]);
 
-async function check(page, label, parts) {
+/** `cards` are those of the MCs, which are away while a story is told. */
+async function check(page, label, parts, cards = true) {
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(250);
-    const found = await collisions(page, parts);
+    const found = await collisions(page, parts, cards);
     console.log(`${found.length ? 'FAIL' : 'ok  '}  ${label} at ${width}x${height}${found.map((f) => `\n        ${f}`).join('')}`);
     problems.push(...found.map((f) => `${label} at ${width}x${height}: ${f}`));
     await page.screenshot({ path: join(shotDir, `${label}-${width}x${height}.png`) });
@@ -124,7 +122,8 @@ if (!tourOnly && !selectOnly) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
   await page.goto(server.resolvedUrls.local[0]);
   // With as much on the menu as there can be.
-  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(5)));
+  const history = [{ driver: 'glim', difficulty: 'headliner', place: 1 }, { driver: 'cortina', difficulty: 'legend', place: 12 }];
+  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(5, 'glim', { history })));
   await page.evaluate(() => localStorage.setItem('rouge-racer:videos', '{"video-1":"A","video-2":"B"}'));
   await page.reload();
   await reach(page, 'title');
@@ -156,15 +155,66 @@ for (const [driver, history] of tourOnly || titleOnly ? [] : [[LOCKED[1], TOURED
   await page.close();
 }
 
-const TOUR = { hub: ['.rr-hub .rr-tour-head', '.rr-hub-bill', '.rr-hub .rr-tour-table', '.rr-hub .rr-prompt'], end: ['.rr-tour-end .rr-results-head', '.rr-tour-end .rr-tour-table', '.rr-end-band', '.rr-tour-end .rr-prompt', '.rr-tour-end .rr-prize'] };
-for (const [name, stops] of titleOnly || selectOnly ? [] : [['hub', 5], ['end', 12]]) {
-  const { page, stop } = await realTour();
-  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(stops, 'cortina')));
+/** The title with the tour so far on. Not with the stand-ins for the venues, which have taken the place of some it goes to. */
+async function onTour(stops, driver, history = []) {
+  const real = await (await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' })).listen();
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
+  page.on('pageerror', (e) => problems.push(`page error: ${e}`));
+  await page.goto(real.resolvedUrls.local[0]);
+  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(stops, driver, { history })));
   await page.reload();
+  await reach(page, 'title');
+  return { page, stop: () => Promise.all([page.close(), real.close()]) };
+}
+const resume = async (page) => {
   await page.keyboard.press('Enter');
   await reach(page, 'tour');
+};
+const told = '.rr-story:not([hidden])';
+
+if (!titleOnly && !selectOnly) {
+  // The longest name of a stop and the longest exchange there are, with lines as long as they come.
+  const { page, stop } = await onTour(10, 'glim', [{ driver: 'glim', difficulty: 'headliner', place: 1 }, { driver: 'cortina', difficulty: 'legend', place: 12 }]);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await check(page, 'history', ['.rr-history-board', '.rr-history .rr-prompt'], false);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.rr-history', { state: 'hidden' });
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(500);
+  await resume(page);
+  await page.waitForSelector(told);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(9000);
+  await page.evaluate(() => document.querySelectorAll('.rr-said-text').forEach((n) => (n.textContent = 'My list is forty things long! Same hair clips! Same walk! Same MUG! And more again, Rex')));
+  await check(page, 'story', ['.rr-story .rr-tour-head', '.rr-said', '.rr-story-foot'], false);
+  await page.keyboard.press('KeyN');
   await page.waitForTimeout(12_000);
-  await check(page, name, TOUR[name]);
+  await check(page, 'hub', ['.rr-hub .rr-tour-head', '.rr-hub-bill', '.rr-hub .rr-tour-table', '.rr-hub .rr-prompt']);
+  if (results) {
+    await page.keyboard.press('Enter');
+    await reach(page, 'results', 300_000);
+    await page.waitForTimeout(3000);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.rr-tally.rr-done');
+    // Until the result has been talked over. What the stop was worth is on the edge of the board, so what counts is what is on the board.
+    await page.waitForTimeout(20_000);
+    await check(page, 'standings', ['.rr-results-head', '.rr-tally-list', '.rr-gain', '.rr-results .rr-prompt']);
+  }
+  await stop();
+}
+if (!titleOnly && !selectOnly) {
+  const { page, stop } = await onTour(12, 'cortina');
+  await resume(page);
+  // The first tour to be finished: a livery and a band.
+  await page.waitForSelector('.rr-tour-end .rr-prize + .rr-prize');
+  await page.waitForTimeout(16_000);
+  await check(page, 'end', ['.rr-tour-end .rr-results-head', '.rr-end-tale', '.rr-end-champion', '.rr-tour-end .rr-prize', '.rr-tour-end .rr-prompt']);
+  await page.keyboard.press('Enter');
+  await check(page, 'tables', ['.rr-tour-end .rr-tour-table', '.rr-end-band', '.rr-tour-end .rr-prompt']);
+  await page.keyboard.press('Enter');
+  await check(page, 'credits', ['.rr-credits', '.rr-tour-end .rr-prompt']);
   await stop();
 }
 

@@ -1,0 +1,36 @@
+/* Between two stops, over the hub: whoever is talking, one exchange at a time. It has the screen to itself, MC cards included. */
+
+.rr-story { box-sizing: border-box; padding: 0.9em 1em 1.2em; background: linear-gradient(#1a0833e6, #1a0833b0 40%, #1a0833e6); }
+.rr-story .rr-headline { font-size: 2.4em; }
+.rr-story-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.5em; width: 46em; max-width: 100%; }
+
+/* The faces are those of the MC cards, with the colours they are drawn in. */
+.rr-said { --mc-pink: var(--pink); --mc-cyan: var(--cyan); --mc-ink: var(--ink); display: flex; align-items: flex-end; align-self: flex-start; width: 36em; max-width: 94%; opacity: 0; transform: translateX(-3em); }
+.rr-said[data-who='synthia'] { align-self: flex-end; flex-direction: row-reverse; transform: translateX(3em); }
+.rr-said.rr-on { opacity: 1; transform: none; transition: transform 0.24s cubic-bezier(0.2, 1.3, 0.4, 1), opacity 0.12s; }
+.rr-said-face { flex: none; z-index: 1; width: 6.6em; height: 6.6em; }
+.rr-said-face .mc-face { box-sizing: border-box; width: 100%; height: 100%; }
+.rr-said-face.rr-holder-face { box-sizing: border-box; border: 3px solid var(--yellow); box-shadow: 4px 4px 0 var(--ink); }
+.rr-said-panel { position: relative; flex: 1; min-width: 0; box-sizing: border-box; min-height: 5.4em; padding: 1em 1em 0.7em; background: #1a0833f0; border: 3px solid var(--pink); box-shadow: 4px 4px 0 var(--ink); }
+.rr-said[data-who='synthia'] .rr-said-panel { color: #d9fbff; border-color: var(--cyan); background: repeating-linear-gradient(transparent 0 2px, #0a033070 2px 4px), linear-gradient(100deg, #0b2a5e, #2a0f6e); }
+.rr-said[data-who='rival'] .rr-said-panel { border-color: var(--yellow); background: linear-gradient(100deg, #5a1230f0, #2a0f3ef0); }
+.rr-said-name { position: absolute; top: -0.8em; left: 0.8em; padding: 0 0.6em; color: var(--ink); background: var(--yellow); box-shadow: 0.15em 0.15em 0 var(--ink); transform: skewX(-12deg); }
+.rr-said[data-who='synthia'] .rr-said-name { left: auto; right: 0.8em; background: var(--cyan); }
+.rr-said-text { font: 700 1.2em/1.25 system-ui, sans-serif; text-wrap: pretty; text-shadow: 1px 1px 0 var(--ink); }
+.rr-said-text span { visibility: hidden; }
+
+.rr-story-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.7em; }
+.rr-story-pips { display: flex; gap: 0.5em; }
+.rr-story-pip { width: 1.8em; height: 0.35em; background: #ffffff40; transform: skewX(-20deg); }
+.rr-story-pip.rr-lit { background: var(--yellow); }
+.rr-live-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-aspect-ratio: 1/1) {
+  .rr-story .rr-tour-head { flex-direction: column; gap: 0.5em; }
+  .rr-story .rr-tour-year { font-size: 0.9em; }
+  .rr-story .rr-headline { font-size: 3em; }
+}
+@media (max-height: 420px) and (min-aspect-ratio: 1/1) {
+  .rr-story-stage { gap: 1em; }
+  .rr-story-foot { flex-direction: row; justify-content: center; gap: 1.5em; }
+}

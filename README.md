@@ -20,6 +20,13 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 
 ![The tour poster](docs/screens/venue.png)
 
+## The tour
+
+| | |
+|---|---|
+| ![Between stops: the map, the standings, and Kit to beat](docs/screens/tour-hub.png) Twelve dates on the map, the standings, and somebody to beat | ![Rex and SYNTHIA backstage](docs/screens/tour-story.png) Backstage before every stop, Rex is on to something. Or not |
+| ![The standings after a race](docs/screens/tour-standings.png) What a race did to the table | ![The end of a tour](docs/screens/tour-ending.png) An ending for every band, and for every way it can go |
+
 | | |
 |---|---|
 | ![Soft Focus](docs/screens/video.png) **Soft Focus**: three lanes through a pink evening full of keytars | ![Rewind Me](docs/screens/video-rewind.png) **Rewind Me**: five lanes, after midnight, with tape everywhere |
@@ -39,7 +46,7 @@ pnpm dev
 
 | | Keyboard | Gamepad |
 |---|---|---|
-| Steer, choose from the title, a driver or a venue | ← → or A D | Left stick or D-pad |
+| Steer, choose from the title, a driver or a venue, turn the page (tour results) | ← → or A D | Left stick or D-pad |
 | Throttle | ↑ or W | RT or A |
 | Brake / reverse | ↓ or S | LT or X |
 | Showtime | Space | B |
@@ -49,7 +56,7 @@ pnpm dev
 | Start / continue | Enter or Space | A |
 | Retry (results, pause; on tour it takes an encore), give up the tour (hub, twice) | R | Y |
 | Back (driver select, venue, hub, results, pause) | Backspace | View |
-| Next venue (results), tour difficulty (driver select) | N | X |
+| Next venue (results), tour difficulty (driver select), skip the story (tour) | N | X |
 | Automatic or manual gearbox (driver select), dirty tricks (venue) | T | Y |
 | Livery (driver select), variant (venue screen) | ↑ ↓ or W S | Left stick or D-pad |
 | Reduced flashing (pause) | T | |
@@ -80,10 +87,11 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest tricks` | What each dirty trick costs, alone on the road, and what they do to a race at each level. `--seeds N`, `--as id,id`, `--costs` or `--races` for half of it. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm balance` | How often the good bot wins in each of the twelve cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour and a Music Video. Takes about twenty-seven minutes and saves screenshots; `--venue` for just one venue takes sixteen. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour, a Music Video and the end of a tour. Takes about twenty-seven minutes and saves screenshots; `--venue` for just one venue takes sixteen. |
 | `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `node scripts/trick-screens.mjs <dir> [WxH]` | Each dirty trick as it comes up in a race: warning, active, hit and dodged. `--as id --own` for the player's own, `--calm` with reduced flashing. |
+| `node scripts/venue-screens.mjs [dir]` | Lays out the title, the venue screen, the results and every screen of the tour in fifteen window sizes, with a cast of twelve, and fails if anything overlaps, leaves the window or does not fit its box. `--tour` for only the tour. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
 | `pnpm worlds` | Builds every venue in one renderer: time to build, draw calls and triangles at the heaviest view, and a check that switching leaks nothing. `GPU=1` draws on the real graphics card and times a frame. |
 | `node scripts/audio-check.mjs [wavDir]` | Renders every sound offline and checks levels. Give it a folder to get WAVs to listen to, and `--song id` to play everything over another song. |

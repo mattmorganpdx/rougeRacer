@@ -1,10 +1,11 @@
 // Plays the built game in headless Chrome, start to finish and in real time (about twenty-seven minutes):
 //   title -> select -> venue -> race as Glim -> results -> retry, abandoned -> title -> select -> venue, in reverse -> race as Rev
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
-// then the first stop of a tour, tricks and all, saved and gone on with after a reload, the second out of time, an encore, and giving up,
+// then the first stop of a tour, what is said before it, tricks and all, saved and gone on with after a reload, the second out of time,
+// an encore, and giving up,
 // then the Music Video after the fourth stop, paused half way, its reward on the tour, and once more from the title,
-// then the drivers that finishing a tour unlocks, ten times round the tour on the venue screen, looking for leaks, a venue that is
-// slow to arrive, and a race at each of the other venues, going from one to the next.
+// then the end of another tour, by way of the credits, the drivers that finishing a tour unlocks, ten times round the tour on the venue
+// screen, looking for leaks, a venue that is slow to arrive, and a race at each of the other venues, going from one to the next.
 // `pnpm e2e [shotDir] [--venue id] [--variant v]`, by default at Neon Boardwalk, standard; the second race is always in reverse.
 // With --venue it leaves out the leaks and what follows them (about sixteen minutes). The driving is recorded by the bots, faster than real time, and
 // replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
@@ -216,8 +217,10 @@ const expect = (what, actual, wanted) => {
 };
 const shot = (name) => page.screenshot({ path: join(shotDir, `${name}.png`) });
 const phase = () => page.evaluate(() => document.getElementById('ui').dataset.phase);
-const reach = (name, seconds = 60) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: seconds * 1000 });
-const until = (fn, arg, seconds = 300) => page.waitForFunction(fn, arg, { timeout: seconds * 1000, polling: 30 });
+/** Seconds to wait for anything at all: next to nothing on a quiet machine, but it may not be one. */
+const PATIENCE = 60;
+const reach = (name, seconds = PATIENCE) => page.waitForSelector(`#ui[data-phase=${name}]`, { state: 'attached', timeout: Math.max(seconds, PATIENCE) * 1000 });
+const until = (fn, arg, seconds = 300) => page.waitForFunction(fn, arg, { timeout: Math.max(seconds, PATIENCE) * 1000, polling: 30 });
 const atStep = (n) => until((n) => window.__e2e.step >= n || document.getElementById('ui').dataset.phase === 'results', n);
 const drive = (keys, device) => page.evaluate((d) => (window.__e2e.drive = d), { keys, device });
 /** Waits for the button to come back up: two taps on neighbouring steps would be one long press. */
@@ -527,7 +530,19 @@ async function goOnTour() {
   page = await openGame();
   await reach('title');
   const menu = async () => (await text('.rr-menu-item')).join(', ');
-  const me = async () => (await text('.rr-hub .rr-me > *')).join(' ');
+  const mine = async (table) => (await text(`${table} .rr-me > :not(.rr-tour-move)`)).filter(Boolean).join(' ');
+  const me = () => mine('.rr-hub');
+  const telling = () => page.isVisible('.rr-story');
+  /** Hears out what is said before a stop. */
+  const hearOut = async () => {
+    for (let i = 0; i < 5 && (await telling()); i++) {
+      await rest(0.2);
+      console.log(`      ${(await page.evaluate(() => document.querySelector('.rr-story .rr-live-text').textContent))}`);
+      await KEYS.confirm();
+      await rest(0.2);
+    }
+    expect('the hub once it is told', [await telling(), await page.isVisible('.rr-hub')].join(), 'false,true');
+  };
   expect('title menu', await menu(), 'FREE RACE, GO ON TOUR');
   await page.keyboard.press('ArrowRight');
   await KEYS.confirm();
@@ -538,6 +553,11 @@ async function goOnTour() {
   await KEYS.confirm();
   await reach('tour');
   const { GLAMOUR_PRIX } = tour;
+  await until(() => document.querySelector('.rr-story:not([hidden])'), null, 10);
+  expect('the MCs wait for the story', await page.evaluate(() => document.querySelectorAll('.mc-up').length), 0);
+  await rest(3);
+  await shot('30-story');
+  await hearOut();
   const nameAt = (i) => {
     const { venue: id, variant: v } = tour.stopsOf(GLAMOUR_PRIX)[i];
     return placeName(tracks.venues.find((s) => s.id === id), v);
@@ -563,10 +583,20 @@ async function goOnTour() {
   const at = tour.stopsOf(GLAMOUR_PRIX)[0];
   await checkResults('first stop', firstStop, GLIM, tracks.venueTrack(at.venue, at.variant).def, at.variant, tracks.venues.find((v) => v.id === at.venue));
   expect('points gained', (await text('.rr-gain-points'))[0], `+${firstStop.points} POINTS`);
-  expect('no going back', (await text('.rr-results .rr-prompt-label')).join(', '), 'CONTINUE, TITLE');
+  expect('no going back', (await text('.rr-results .rr-prompt-label')).join(', '), 'STANDINGS, TITLE');
+  await KEYS.confirm();
+  await until(() => document.querySelector('.rr-tally.rr-done'), null, 20);
+  await shot('32-tour-standings');
+  expect('phase behind the standings', await phase(), 'results');
+  const standing = `${firstStop.standing} GLIM ${firstStop.points}`;
+  expect('standings after the count', await mine('.rr-tally'), `${firstStop.standing} GLIM +${firstStop.points} ${firstStop.points}`);
+  expect('on from there', (await text('.rr-results .rr-prompt-label')).join(', '), 'CONTINUE, TITLE');
   await KEYS.confirm();
   await reach('tour');
-  const standing = `${firstStop.standing} GLIM ${firstStop.points}`;
+  await until(() => document.querySelector('.rr-story:not([hidden])'), null, 10);
+  await page.keyboard.press('KeyN');
+  await rest(0.2);
+  expect('the hub once it is skipped', [await telling(), await page.isVisible('.rr-hub')].join(), 'false,true');
   expect('standings', await me(), standing);
   expect('second stop', (await text('.rr-hub-venue'))[0], nameAt(1));
   expect('somebody to beat', await page.isVisible('.rr-hub-rival'), true);
@@ -582,13 +612,18 @@ async function goOnTour() {
   await shot('34-title-tour');
   await KEYS.confirm();
   await reach('tour');
+  await rest(0.5);
+  expect('it is not told twice', await telling(), false);
   expect('standings remembered', await me(), standing);
   await drive([], 'keyboard');
   await KEYS.confirm();
-  await reach('results', 120);
+  await reach('results', RACE_TIMEOUT);
   await rest(1.2);
   await shot('35-tour-time-up');
-  expect('what to do about it', (await text('.rr-results .rr-prompt-label')).join(', '), 'ENCORE! 3 LEFT, TAKE THE ZERO, TITLE');
+  expect('what to do about it', (await text('.rr-results .rr-prompt-label')).join(', '), 'ENCORE! 3 LEFT, STANDINGS, TITLE');
+  await KEYS.confirm();
+  await rest(0.5);
+  expect('or from the standings', (await text('.rr-results .rr-prompt-label')).join(', '), 'ENCORE! 3 LEFT, TAKE THE ZERO, TITLE');
   await page.keyboard.press('KeyR');
   await reach('countdown');
   await page.keyboard.press('Escape');
@@ -608,6 +643,40 @@ async function goOnTour() {
   await reach('title');
   await rest(0.3);
   expect('title menu', await menu(), 'FREE RACE, GO ON TOUR');
+
+  console.log('\nThe end of a tour');
+  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(12)));
+  await page.reload();
+  await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+  await KEYS.confirm();
+  await reach('tour');
+  await until(() => document.querySelector('.rr-tour-end .rr-headline').textContent, null, 10);
+  await rest(4.5);
+  await shot('36-ending');
+  expect('ending', (await text('.rr-tour-end .rr-headline'))[0], 'TOUR CHAMPION!');
+  expect('gold record, and a band', await prizes(), `${nameOf('Glim', 'gold')}, RUCKUS, VELOUR, FUGUE`);
+  await KEYS.confirm();
+  await rest(0.3);
+  await shot('37-final-tables');
+  expect('final table', (await mine('.rr-tour-end')).split(' ')[0], '1');
+  const chorus = await page.evaluate(() => window.__e2e.audio.chorus);
+  await KEYS.confirm();
+  await rest(8);
+  await shot('38-credits');
+  expect('credits', (await text('.rr-credit-title'))[0], 'STARRING');
+  expect('with the chorus of the song', (await page.evaluate(() => window.__e2e.audio.chorus)) - chorus, (n) => n > 0);
+  await KEYS.confirm();
+  await reach('title');
+  await rest(0.3);
+  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR, TOUR HISTORY');
+  await page.keyboard.press('ArrowLeft');
+  await KEYS.confirm();
+  await rest(0.3);
+  await shot('39-tour-history');
+  expect('best places', (await text('.rr-history-row:not(.rr-blank) .rr-history-place')).join(', '), '–, 1ST, –');
+  await page.keyboard.press('Backspace');
+  await rest(0.3);
+  expect('history closed', [await page.isVisible('.rr-history'), await phase()].join(), 'false,title');
   console.log('\nCaptions');
   for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
 }
@@ -617,7 +686,7 @@ async function musicVideo() {
   console.log('\nThe Music Video after the first leg');
   await page.close();
   page = await openGame();
-  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(4, 'glim', true)));
+  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(4, 'glim', { bonusDue: true })));
   await page.reload();
   await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
   const menu = async () => (await text('.rr-menu-item')).join(', ');
@@ -665,9 +734,12 @@ async function musicVideo() {
   expect('encores with it', (await saved()).encores, encores + back);
   await KEYS.confirm();
   await reach('tour');
+  await until(() => document.querySelector('.rr-story:not([hidden])'), null, 10);
+  await page.keyboard.press('KeyN');
   await rest(1);
   await shot('46-hub-after-video');
-  expect('the leg after it', (await text('.rr-hub-next .rr-label'))[0], (s) => s.startsWith('LEG 2'));
+  expect('the leg after it', (await text('.rr-hub-next .rr-label'))[0], (s) => s.endsWith('LEG 2'));
+  expect('its grade on the map', (await text('.rr-leg-star'))[0], grade);
   await page.keyboard.press('Backspace');
   await reach('title');
   expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, VIDEOS');
@@ -755,10 +827,16 @@ async function leaks() {
   await round();
   await round();
   const before = await holding();
-  for (let i = 0; i < 10; i++) await round();
+  const audio = [before.audio];
+  for (let i = 0; i < 10; i++) {
+    await round();
+    audio.push((await holding()).audio);
+  }
   const after = await holding();
   expect('page nodes and listeners held', after.nodes - before.nodes + after.listeners - before.listeners, (n) => n <= 5);
-  expect('audio nodes held', [before.audio, after.audio], ([a, b]) => b < a + 150);
+  // The music comes and goes: anything from 75 to 340, whatever has been before. What a leak would raise is the least of a few.
+  const least = (counts) => Math.min(...counts);
+  expect('audio nodes held', audio, (all) => least(all.slice(-4)) < least(all.slice(0, 4)) + 150);
   expect('megabytes held', [before.megabytes, after.megabytes].map((n) => Number(n.toFixed(1))), ([a, b]) => b < a + 6);
 }
 

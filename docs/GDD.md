@@ -110,6 +110,35 @@ Their colour is orange, with cream; their mark is a disc in two halves that have
 
 Rex cannot decide whether he likes them, and changes his mind from one line to the next. SYNTHIA finds their choice of chords statistically improbable.
 
+### 2.5 The story of a tour
+
+Told in what Rex and SYNTHIA say to each other backstage before every stop (§5.3), in two or three exchanges, and by whoever is the one to beat. It
+is light, and nothing in it changes a race. Three threads run through it:
+
+- **The cheating gets out of hand.** Cones that fall off by accident, fruit baskets for the stewards, crates from Gearweasel that hum. By the
+  second leg the stewards wear Misfire jackets, and by the last there is a new sign on their office. On the last night Derek Payola is among them, in the hat.
+- **The Zingers arrive** at the start of the second leg, on both sides, and help each against the other. There are postcards before that.
+- **Rex works out who Glim is. Nearly.** He keeps a list. The longer it gets the surer he is, of something else: that they should meet, that
+  they went to the same school, that they are cousins.
+
+Whose side the player is on decides which side of it they see:
+
+| Player | What it is about |
+|---|---|
+| A **Lumigram** | Rex against the stewards, with evidence nobody wants to look at |
+| A **Misfire** | The bill. The gadgets are charged to the band, Gearweasel is not being paid, and Derek has bet on everybody else. Rex starts to feel for them, and hates it |
+| A **Zinger** | Both bands find out, one favour at a time, what it is like to have friends like that |
+
+It ends in one of four ways for each band: won, on the podium, somewhere below, or cut short. Whoever tops the table has a word to say, the player or not.
+
+**How it is written** (`mc/story/`, a file per leg):
+
+- By the player's band. What the rival says goes by driver, or by their band for one without lines of their own. For anybody else there is
+  something that holds for everyone, so a new driver never leaves a gap.
+- A line can depend on whether a band is in the cast at all. Without the Zingers nobody mentions them.
+- A line may name what there is to see at the venue it is said before, and at none of the others.
+- No pronouns for those the tables above give none for: Azure, Shay, Moxie, Squall, Derek Payola and Gearweasel.
+
 ## 3. Core Gameplay
 
 ### 3.1 Race format
@@ -240,7 +269,7 @@ who set them, with an (M) if it was in a manual.
 | Back (menus) | Backspace | View |
 | Livery (driver select), variant (venue screen) | ↑ ↓ / W S | Left stick / D-pad |
 | Retry (results, pause), give up (tour hub, twice) | R | Y |
-| Next venue (results), difficulty (driver select, for a tour) | N | X |
+| Next venue (results), difficulty (driver select, for a tour), skip the story (tour) | N | X |
 | Automatic / manual (driver select), dirty tricks (venue screen) | T | Y |
 | Dirty trick, or the answer to one (in a race that has them) | F | Y |
 | Reduced flashing (pause) | T | — |
@@ -412,20 +441,25 @@ beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her el
 ### 5.3 Screens
 
 Free Race: `Title → Select → Venue → (countdown) Race → Results → Select`, and back to the title from
-either end. On tour: `Title → Select → Hub → (countdown) Race → Results → Hub`, a bonus stage before the hub between two legs, and the
+either end. On tour: `Title → Select → (backstage) Hub → (countdown) Race → Results → (backstage) Hub`, a bonus stage before the hub between two legs, and the
 closing screen in its place at the end. A Music Video already seen: `Title → Music Video → Title`. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue, and
 Next venue to the venue screen with the next of them picked.
 
 - **Title**: logo, a menu, the records at the last venue picked, how many of the venues have been played
-  and won, controls hint. The menu is Free Race and Go on tour; with a tour under way it starts with Continue tour. Once a Music Video has
-  been seen it ends with Videos, which lists them with their best grades.
+  and won, controls hint. The menu is Free Race and Go on tour; with a tour under way it starts with Continue tour. Once a tour has been
+  finished there is Tour history: the best place of every driver at each difficulty. Once a Music Video has been seen it ends with Videos, which lists them with their best grades.
 - **Select**: "Tonight's line-up", a TV card for the three bands. All twelve as
   portraits along the top, Lumigrams v Misfires v Zingers; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
   car's name, four ratings, automatic or manual and livery on the right. In the middle,
   their car on a turntable out at sea in front of the sunset. For a tour there is the difficulty to choose as well.
-- **Tour hub** (plain for now): the next stop, the rival, the encores left, every date with how it went, and the standings.
-- **Closing screen** (plain for now): how the tour ended, the final standings, and what it has unlocked.
+- **Backstage**: what is said before a stop (§2.5), over the hub the first time it is reached. Rex, SYNTHIA and the rival as large portrait cards, one exchange
+  at a time. Confirm goes on to the next and Next skips the lot. The MCs at the bottom of the screen wait until it is over. It is not told again after a return from the title.
+- **Tour hub**: a tour poster with a map. The venues are pins with all their dates, each with how it went; the drives of this leg are drawn between them, solid once
+  they are done, with the van on its way to the next. Below, the dates by leg with the bonus stage slots between them. Next to the map the standings, with how many places each
+  driver moved in the last race, and the bands. Then the next stop, the encores left, and the one to beat: their portrait, and a taunt that depends on which of the two is ahead.
+- **Closing screen**, in three pages: the ending, with a headline and a tale for the player's band, a word from the champion, and the gold record or
+  whatever else it has unlocked; the final tables; and the credits, which roll to the song of the last venue with its chorus open.
 - **Venue**: a tour poster, "The Glamour Prix". The venues along the top, each with a mark per variant: a
   chequered flag for a race finished there and a star for one won. Below them the bill for the venue picked: a map with
   the start line and an arrow for the direction, a line about it, its length and laps, the records with the faces of who
@@ -442,7 +476,8 @@ Next venue to the venue screen with the next of them picked.
 - **Music Video**: the song and how far it has got, the combo and how far off Showtime is, the band as it builds up, the verdict on each gate, and the
   metronome. At the end the grade, with the counts behind it and what it was worth.
 - **Pause**: the running order with gaps to the leader. Reduced flashing. In a Music Video, its timing as well, instead of the order.
-- **Results**: on tour, what the stop was worth and where that puts the player, and an encore if there is one to be had. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
+- **Results**: on tour, what the stop was worth and where that puts the player, and an encore if there is one to be had. Confirm turns to a second page, where the standings
+  from before the race count up and change places until they are those of now, and ← → turns back. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show; the Zingers find winning obvious), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
   them, new-record callout, retry / next venue / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
@@ -469,7 +504,7 @@ Next venue to the venue screen with the next of them picked.
 | `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue, and loads it; `tricks/` has that of each trick |
 | `ui/` | DOM overlay: title, HUD, results |
 | `audio/` | WebAudio engine/tyre SFX, music sequencer; `songs/` has the music |
-| `mc/` | Rex & SYNTHIA line bank, event → caption director; `venues/` has the lines about each venue, `tricks/` about each trick |
+| `mc/` | Rex & SYNTHIA line bank, event → caption director; `venues/` has the lines about each venue, `tricks/` about each trick, `story/` what is said between the stops of a tour and at its end |
 
 - **Venues are data.** A venue is a `VenueDef`: a standard `TrackDef`, optional rules for its variants, and an optional
   extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
@@ -483,7 +518,8 @@ Next venue to the venue screen with the next of them picked.
   modules subscribe. No presentation module mutates sim state.
 - **A tour is data, and so is its state.** `race/tour.ts` has plain functions from one state to the next and everything worked out from it: standings, the rival, what comes
   next. `Game` applies them and saves the result after every race.
-- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, the last driver and venue, the transmission, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, and settings.
+- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which part of its story has been told, the last driver and venue, the transmission, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, and settings.
+- **The screens of the tour are fetched** with their story while the title is up, like the themes, and are not part of what has to arrive before the first race.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB of JS before the first race, whichever venue it is at, and
   < 60 kB more for each other venue, both of which the build enforces (`vite.config.ts`); no network requests once the title has been
   up for a moment.

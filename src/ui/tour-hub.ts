@@ -1,9 +1,11 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
+import { tauntFor } from '../mc/story';
 import { legOf } from '../race/tour';
 import { CAPS, el, prompt, Readout } from './dom';
 import { portrait } from './portraits';
-import { dates, DIFFICULTIES, stopCount, stopName, TourTable } from './tour-table';
+import { TourMap } from './tour-map';
+import { DIFFICULTIES, stopCount, stopName, TourTable } from './tour-table';
 
 export interface HubActions {
   race(): void;
@@ -14,11 +16,11 @@ export interface HubActions {
 /** Milliseconds in which giving up has to be confirmed. */
 const SURE = 3000;
 
-/** Between the stops of a tour: what is next, how everybody stands, and what has been. */
+/** Between the stops of a tour: a map of it with all the dates, what is next and who to beat there, and how everybody stands. */
 export class TourHub {
   private screen: HTMLElement;
   private level: Readout;
-  private dates: HTMLElement;
+  private map: TourMap;
   private leg: Readout;
   private name: Readout;
   private facts: Readout;
@@ -26,6 +28,7 @@ export class TourHub {
   private rival: HTMLElement;
   private face: HTMLElement;
   private rivalName: Readout;
+  private taunt: Readout;
   private table: TourTable;
   private go: Readout;
   private giveUp: Readout;
@@ -41,17 +44,19 @@ export class TourHub {
 
     const columns = el('rr-hub-columns', screen);
     const bill = el('rr-hub-bill', columns);
-    const next = el('rr-plate rr-hub-next', bill);
+    this.map = new TourMap(bill);
+    const cards = el('rr-hub-cards', bill);
+    const next = el('rr-plate rr-hub-next', cards);
     this.leg = new Readout('rr-label', next);
     this.name = new Readout('rr-hub-venue', next);
     this.facts = new Readout('rr-hub-facts', next);
-    this.rival = el('rr-hub-rival', next);
-    this.face = el('rr-holder-face', this.rival);
-    const words = el('rr-holder-words', this.rival);
-    el('rr-label', words, 'RIVAL');
-    this.rivalName = new Readout('rr-hub-rival-name', words);
     this.encores = new Readout('rr-hub-encores', next);
-    this.dates = el('rr-plate rr-hub-dates', bill);
+    this.rival = el('rr-plate rr-hub-rival', cards);
+    this.face = el('rr-holder-face', this.rival);
+    const words = el('rr-hub-rival-words', this.rival);
+    el('rr-label', words, 'TO BEAT TONIGHT');
+    this.rivalName = new Readout('rr-hub-rival-name', words);
+    this.taunt = new Readout('rr-hub-taunt', words);
     this.table = new TourTable(columns);
 
     const foot = el('rr-venue-foot', screen);
@@ -76,36 +81,29 @@ export class TourHub {
     this.giveUp.set('GIVE UP');
   }
 
-  update({ phase, tour, venues, roster, track, ready }: GameView): void {
-    this.screen.hidden = !tour?.next;
+  /** `behind` something else: out of sight, but kept up to date. */
+  update({ phase, tour, venues, roster, track, ready }: GameView, behind: boolean): void {
+    this.screen.hidden = !tour?.next || behind;
     if (phase !== 'tour' || tour?.next?.kind !== 'stop') return;
     this.go.set(ready ? 'RACE!' : 'LOADING...');
     if (tour === this.shown) return;
     this.shown = tour;
     const { def, state, next, rival } = tour;
     this.level.set(DIFFICULTIES[state.difficulty]);
-    this.leg.set(`LEG ${legOf(def, next.index) + 1} · STOP ${next.index + 1} OF ${stopCount(tour)}`);
-    this.name.set(stopName(next.stop, venues));
+    this.leg.set(`NEXT: STOP ${next.index + 1} OF ${stopCount(tour)} · LEG ${legOf(def, next.index) + 1}`);
+    const name = stopName(next.stop, venues);
+    this.name.set(name);
+    this.name.el.style.fontSize = `${Math.min(1.05, 24 / name.length).toFixed(2)}em`;
     this.facts.set(`${track.def.laps} LAPS · ${(track.length / 1000).toFixed(1)} KM · DIRTY TRICKS ${'!'.repeat(next.stop.tricks) || 'NONE'}`);
     this.encores.set(`ENCORES LEFT: ${state.encores}`);
-    this.rival.hidden = rival === null;
-    if (rival !== null) {
-      this.face.innerHTML = portrait(rival, true);
-      this.rivalName.set(roster.find((d) => d.id === rival)?.name.toUpperCase() ?? '');
-    }
+    this.map.fill(tour, venues);
     this.table.fill(tour, roster);
-    this.dates.replaceChildren();
-    for (const { leg, stops } of dates(tour, venues)) {
-      const list = el('rr-hub-leg', this.dates);
-      el('rr-label', list, leg);
-      for (const { number, name, score, state: when, bonus } of stops) {
-        const row = el('rr-hub-stop', list);
-        row.dataset.state = when;
-        el('rr-hub-number', row, String(number));
-        el('rr-hub-name', row, name);
-        el('rr-hub-score', row, score);
-        if (bonus) el('rr-hub-bonus', list, '+ BONUS STAGE');
-      }
-    }
+    this.rival.hidden = rival === null;
+    if (rival === null) return;
+    const who = roster.find((d) => d.id === rival);
+    this.face.innerHTML = portrait(rival, true);
+    this.rivalName.set(who?.name.toUpperCase() ?? '');
+    this.rival.dataset.band = who?.band;
+    this.taunt.set(`“${tauntFor(tour, roster)}”`);
   }
 }

@@ -10,6 +10,7 @@ import { paintSwatch } from './livery';
 import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
 import { TourGain } from './tour-gain';
+import { TourTally } from './tour-tally';
 import { encoreLabel } from './tour-table';
 import { resultsView } from './view';
 
@@ -18,7 +19,7 @@ export interface ResultsActions {
   venue(): void;
   drivers(): void;
   title(): void;
-  /** On with the tour. */
+  /** Confirm on tour, by mouse. */
   onward(): void;
 }
 
@@ -48,14 +49,17 @@ export class ResultsScreen {
   private best: Readout;
   private records: { lap: RecordRow; total: RecordRow };
   private callout: Readout;
+  private boards: HTMLElement;
   private tour: TourGain;
+  /** On tour there is a second page: what the race did to the standings. */
+  private tally: TourTally;
   private prompts: { again: Readout; free: Readout[]; tour: Readout };
   private unlocks: HTMLElement;
   private place: Readout;
   private lapList: HTMLElement;
   private laps: { row: HTMLElement; time: Readout }[] = [];
 
-  constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, venue, drivers, title, onward }: ResultsActions) {
+  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private timing: RaceTiming, { retry, venue, drivers, title, onward }: ResultsActions) {
     this.screen = el('rr-screen rr-results', root);
     const head = el('rr-results-head', this.screen);
     this.face = el('rr-results-face', head);
@@ -63,7 +67,7 @@ export class ResultsScreen {
     this.headline = new Readout('rr-headline', words);
     this.tagline = new Readout('rr-tagline', words);
 
-    const boards = el('rr-boards', this.screen);
+    const boards = (this.boards = el('rr-boards', this.screen));
     this.field = new FieldBoard(boards, game.racers.length, 'TIME');
     const board = el('rr-plate rr-board', boards);
     this.place = new Readout('rr-results-place', board);
@@ -79,6 +83,7 @@ export class ResultsScreen {
 
     this.callout = new Readout('rr-callout', board);
 
+    this.tally = new TourTally(this.screen);
     this.tour = new TourGain(this.screen);
     const prompts = el('rr-prompts', this.screen);
     this.prompts = {
@@ -98,6 +103,32 @@ export class ResultsScreen {
       const earned = game.driver.liveries.find((l) => l.id === livery);
       if (earned) this.present(earned);
     });
+  }
+
+  /** Turns to the standings, on tour. Returns whether they were not up yet. */
+  showStandings(): boolean {
+    const { tour, roster, mode } = this.game;
+    if (mode !== 'tour' || !tour || !this.tally.root.hidden) return false;
+    this.turn(true);
+    this.tally.start(tour, roster);
+    return true;
+  }
+
+  /** From one page to the other, on tour. */
+  flip(): void {
+    if (!this.showStandings()) this.turn(false);
+  }
+
+  private turn(standings: boolean): void {
+    const { mode, canRetry } = this.game;
+    this.boards.hidden = standings;
+    this.tally.root.hidden = !standings;
+    if (mode === 'tour') this.prompts.tour.set(!standings ? 'STANDINGS' : canRetry ? 'TAKE THE ZERO' : 'CONTINUE');
+  }
+
+  /** Call once per rendered frame. */
+  update(): void {
+    this.tally.update();
   }
 
   private listLaps(count: number): void {
@@ -130,7 +161,7 @@ export class ResultsScreen {
     this.prompts.again.set(onTour ? encoreLabel(tour) : 'RETRY');
     for (const label of this.prompts.free) show(label, !onTour);
     show(this.prompts.tour, onTour);
-    this.prompts.tour.set(canRetry ? 'TAKE THE ZERO' : 'CONTINUE');
+    this.turn(false);
     this.unlocks.replaceChildren();
     this.place.set(placeName(venue, variant));
     this.listLaps(race.laps);

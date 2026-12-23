@@ -36,7 +36,7 @@ function begin(): void {
   const renderer = new Renderer(canvas, track, bus, options);
   const audio = new GameAudio(bus, track, options);
   const ui = new GameUi(bus, uiRoot, game, audio, options);
-  const mc = new McDirector(bus, uiRoot, { venue: venue.id, variant, laps: track.def.laps, total: game.racers.length });
+  const mc = new McDirector(bus, uiRoot, { venue: venue.id, variant, laps: track.def.laps, total: game.racers.length }, () => ui.full);
 
   // For scripts/video.mjs.
   if (import.meta.env.DEV) Object.assign(globalThis, { __game: game, __audio: audio });
@@ -60,11 +60,8 @@ function begin(): void {
       if (pressed.confirm) ui.confirm();
       if (pressed.pause) game.togglePause();
       if (pressed.retry) ui.retry();
-      if (pressed.back) game.back();
-      if (pressed.next) {
-        game.cycleDifficulty();
-        game.next();
-      }
+      if (pressed.back) ui.back();
+      if (pressed.next) ui.next();
       if (pressed.transmission) ui.toggleOption();
       // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
       if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
