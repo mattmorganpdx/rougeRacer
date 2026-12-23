@@ -89,6 +89,8 @@ const IN_D_MINOR = {
   /** Bad news from an office. */
   trickInquiry: { notes: [...stab('brass', [50, 57, 62], 0, 0.18, 0.55), ...stab('brass', [50, 57, 62], 0.3, 0.18, 0.55), ...stab('brass', [48, 56, 63], 0.6, 0.7, 0.6)], duck: 1.2 },
   trickEncore: { notes: run('bell', [74, 81, 86, 93, 81, 88, 93, 100], 0.045, 0.4, 0.6), duck: 0.5 },
+  /** So kind, and one note of it wrong. */
+  trickBouquet: { notes: [...run('bell', [77, 81, 84, 88], 0.07, 0.4, 0.55), ...run('bell', [87], 0, 0.5, 0.5, 0.32), ...stab('brass', [53, 60, 64], 0.02, 0.5, 0.35)], duck: 0.5 },
   trickDodged: { notes: run('bell', [86, 93, 98], 0.06, 0.25, 0.55) },
   win: { notes: win, duck: 2.4 },
   tourWin: { notes: tourWin(win), duck: 3.8 },

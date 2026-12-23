@@ -14,9 +14,9 @@ export const synthiaEncore: TrickDef = {
   duration: 3,
   size: { halfLength: 0, halfWidth: 0 },
   trigger({ self, hazards, track }) {
-    // Not one they are past already.
+    // Not one they are past already. Nor paperwork: a steward knows who he is writing to.
     const coming = ({ s, halfLength }: (typeof hazards)[number]) => gapAlong(self.car.s, s, track.length) > -halfLength - self.spec.halfLength;
-    const threat = hazards.some((h) => h.target === self.id && h.advice !== 'take' && !h.decoyed && coming(h));
+    const threat = hazards.some((h) => h.target === self.id && h.advice === 'avoid' && !h.decoyed && coming(h));
     return threat ? { s: self.car.s, lateral: self.car.lateral, target: null } : null;
   },
   move: (_, { self }) => self.car,

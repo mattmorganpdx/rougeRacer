@@ -2,6 +2,7 @@ import { type BonusStage, RESYNC } from '../bonus';
 import type { EventBus, GamePhase } from '../core/events';
 import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
 import type { Racer } from '../race/racers';
+import { TRICKS } from '../race/tricks';
 import type { Track } from '../track/types';
 import { engineStyle, inferThrottle } from './car-tone';
 import { contactHit } from './contact-hit';
@@ -120,7 +121,7 @@ export class GameAudio {
     });
     bus.on('trick', ({ id, by, target, phase }) => {
       const player = this.racers[0]?.id;
-      const own = by === player && (phase === 'warn' || (phase === 'active' && id === 'synthia-encore'));
+      const own = by === player && (phase === 'warn' || (phase === 'active' && 'answers' in TRICKS[id]));
       if (own || (phase === 'warn' && target === player)) this.sting(TRICK_CUES[id].cue);
     });
     bus.on('trickResult', ({ id, who, result }) => {

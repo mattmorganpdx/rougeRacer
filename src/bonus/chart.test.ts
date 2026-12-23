@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SONGS } from '../audio/songs';
+import { VIDEO_SONGS } from '../audio/songs/videos';
 import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import { stopsOf } from '../race/tour';
 import { makeChart, reach } from './chart';
 import { BEAT_LENGTH, makeRibbon } from './ribbon';
 import { STAGES } from './stages';
 
-const all = Object.values(STAGES).map((def) => [def.id, def, SONGS[def.song]] as const);
+const all = Object.values(STAGES).map((def) => [def.id, def, VIDEO_SONGS[def.song]] as const);
 
 describe.each(all)('the chart of %s', (_, def, song) => {
   const chart = makeChart(def, song);
@@ -52,12 +52,13 @@ describe.each(all)('the chart of %s', (_, def, song) => {
 
 it('refuses a stage that does not fit its song', () => {
   const def = STAGES['video-1'];
-  expect(() => makeChart({ ...def, parts: {} }, SONGS[def.song])).toThrow(/fade in/);
-  expect(() => makeChart({ ...def, drop: 'applause' }, SONGS[def.song])).toThrow(/applause/);
+  expect(() => makeChart({ ...def, parts: {} }, VIDEO_SONGS[def.song])).toThrow(/fade in/);
+  expect(() => makeChart({ ...def, drop: 'applause' }, VIDEO_SONGS[def.song])).toThrow(/applause/);
 });
 
 it('has a stage for every break of the tour, with a song each', () => {
   expect(stopsOf(GLAMOUR_PRIX).flatMap((s) => s.bonus ?? [])).toEqual(Object.keys(STAGES));
+  for (const { song, title } of Object.values(STAGES)) expect(title).toBe(VIDEO_SONGS[song].title);
   expect(new Set(Object.values(STAGES).map((s) => s.song)).size).toBe(Object.keys(STAGES).length);
 });
 

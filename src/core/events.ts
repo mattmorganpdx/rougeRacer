@@ -91,7 +91,7 @@ export interface GameEvents {
    * places among the drivers. Running out of time is worth nothing, but can still be taken back for an encore.
    */
   stopFinished: { points: number; standingsBefore: number; standingsAfter: number };
-  /** The stop is about to be driven again, before its `gridReset`. `left` is without this one. */
+  /** The stop is about to be driven again, before its `gridReset`; or somebody is back who left in the middle of it, after `tourStarted`. `left` is without this one. */
   encoreUsed: { left: number };
   /** The closing screen is up: after the `phase`. `cut` if the player ran out of time with no encores left. */
   tourFinished: { place: number; bandPlace: number; cut: boolean };

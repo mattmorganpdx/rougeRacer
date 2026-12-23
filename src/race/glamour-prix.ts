@@ -28,6 +28,10 @@ export const GLAMOUR_PRIX: TourDef = {
   id: 'glamour-prix',
   name: 'The Glamour Prix',
   encores: 3,
+  // The Metronome and the Séance win more tours than the rest, and the Duchess fewer.
+  lead: { metronome: 5, seance: 5, duchess: -3 },
+  // For a first-timer: whoever knows the way has time to spare in any car.
+  clock: { difficulty: { openingAct: 2, headliner: 0, legend: 0 }, car: { sashay: 1, duchess: 1, manifesto: 1 } },
   legs: [
     {
       name: 'The Opening Night',
@@ -52,7 +56,7 @@ export const GLAMOUR_PRIX: TourDef = {
     },
     {
       name: 'The Farewell Leg',
-      rivals: { pace: 0.08, aggression: 0.2, station: 26, tail: 0 },
+      rivals: { pace: 0.08, aggression: 0.2, station: 26, tail: 20 },
       stops: [
         stop('galleria-loop', 'extended', 3, ['rev', 'moxie', 'fugue']),
         stop('laser-peak', 'extended', 3, ['shay', 'cortina', 'velour']),
@@ -62,8 +66,8 @@ export const GLAMOUR_PRIX: TourDef = {
     },
   ],
   difficulties: {
-    openingAct: { pace: -0.12, aggression: -0.2, station: -110, tail: -40 },
-    headliner: { pace: 0, aggression: 0, station: 0, tail: -60 },
-    legend: { pace: 0.08, aggression: 0.1, station: 22, tail: -40 },
+    openingAct: { pace: -0.2, aggression: -0.2, station: -120, tail: -70 },
+    headliner: { pace: 0.02, aggression: 0, station: 6, tail: -66 },
+    legend: { pace: 0.075, aggression: 0.1, station: 20, tail: -40 },
   },
 };

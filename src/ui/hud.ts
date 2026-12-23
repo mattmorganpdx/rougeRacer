@@ -41,6 +41,7 @@ export class Hud {
   private clockWhole: Readout;
   private clockTenth: Readout;
   private bonus: Readout;
+  private fine: Readout;
 
   private banner: HTMLElement;
   private bannerTitle: Readout;
@@ -108,6 +109,7 @@ export class Hud {
     this.clockWhole = new Readout('rr-clock-whole', face);
     this.clockTenth = new Readout('rr-clock-tenth', face);
     this.bonus = new Readout('rr-bonus', this.clock);
+    this.fine = new Readout('rr-fine', this.clock);
 
     this.banner = el('rr-banner', hud);
     this.bannerTitle = new Readout('rr-banner-title', this.banner);
@@ -158,6 +160,7 @@ export class Hud {
     this.clockWhole.set(whole);
     this.clockTenth.set(tenth);
     this.clock.classList.toggle('rr-low', race.clock < LOW_TIME);
+    this.fine.set(game.fine > 0 ? `FINE −${game.fine}` : '');
 
     this.speed.set(String(speedKmh(car)));
     this.gear.update(game);

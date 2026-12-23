@@ -1,6 +1,7 @@
 import type { TrickId } from '../../race/tricks';
 import { both, rex, synthia } from '../beats';
 import type { McBeat, TrickCategory } from '../types';
+import { bouquet } from './bouquet';
 import { coneSpill } from './cone-spill';
 import { feedback } from './feedback';
 import { inquiry } from './inquiry';
@@ -18,6 +19,7 @@ const BANKS: Readonly<Record<TrickId, TrickBank>> = {
   feedback,
   inquiry,
   'synthia-encore': synthiaEncore,
+  bouquet,
 };
 
 /** True of any trick. Only used for one without lines of its own. */

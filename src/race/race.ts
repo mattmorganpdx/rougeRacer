@@ -135,6 +135,11 @@ export class Race {
     else if ((this.announced.stale += dt) >= PLACE_SETTLE) this.announcePlace();
   }
 
+  /** Whether the player has got anywhere: past the first checkpoint. */
+  get underway(): boolean {
+    return this.crossed > 0;
+  }
+
   private ahead(): ReadonlySet<Racer> {
     return new Set(this.racers.filter((r) => r.position < this.player.position));
   }
@@ -160,7 +165,7 @@ export class Race {
     this.crossed++;
     if (index === this.gates.length - 1) this.completeLap();
     if (this.state.finished) return;
-    const bonus = this.track.def.checkpointBonus - this.fine;
+    const bonus = this.track.def.checkpointBonus - Math.ceil(this.fine);
     this.fine = 0;
     this.state.clock += bonus;
     this.bus.emit('checkpoint', { index, bonus });

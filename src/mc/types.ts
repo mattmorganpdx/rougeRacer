@@ -89,6 +89,7 @@ export type McSlot =
   | 'timeUp.podium'
   | 'timeUp.midfield'
   | 'timeUp.last'
+  | 'standings.first'
   | 'standings.up'
   | 'standings.down'
   | 'tourLost.cut'

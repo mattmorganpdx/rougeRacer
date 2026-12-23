@@ -35,6 +35,10 @@ export interface TourDef {
   legs: readonly LegDef[];
   /** On top of the leg's. */
   difficulties: Readonly<Record<TourDifficulty, RivalTuning>>;
+  /** Metres further up the road that everybody means to be of a player in one of these cars, by `CarSpec.id`: twelve races add up what the tracks leave between them. */
+  lead: Readonly<Record<string, number>>;
+  /** Seconds more on the clock at the start and at every checkpoint: by difficulty, and by the player's car (`CarSpec.id`), if it is one that is hard on a beginner. */
+  clock: { difficulty: Readonly<Record<TourDifficulty, number>>; car: Readonly<Record<string, number>> };
   /** Times a stop can be driven again in the whole tour. */
   encores: number;
 }
@@ -65,6 +69,11 @@ export interface TourState {
   bonuses: readonly BonusResult[];
   /** Ended early: the last of the `results` ran out of time with no encores left. */
   cut: boolean;
+  /**
+   * What comes next has been begun, and got somewhere: past the first checkpoint, or the first gate of a bonus stage. From then on it
+   * cannot be begun again for nothing, by leaving it any more than by starting over.
+   */
+  underway?: boolean;
 }
 
 export type NextUp = { kind: 'stop'; index: number; stop: StopDef } | { kind: 'bonus'; stage: string };
@@ -111,6 +120,16 @@ export const FASTEST_LAP_POINT = 1;
 
 export const stopsOf = (def: TourDef): StopDef[] => def.legs.flatMap((leg) => leg.stops);
 
+/** Everything that is added to a rival in this leg, from 0, for this player. */
+export const tuningsFor = ({ difficulties, legs, lead }: TourDef, difficulty: TourDifficulty, leg: number, { spec }: Pick<DriverDef, 'spec'>): RivalTuning[] => [
+  difficulties[difficulty],
+  legs[leg].rivals,
+  { pace: 0, aggression: 0, station: lead[spec.id] ?? 0, tail: 0 },
+];
+
+/** Seconds more than usual at every checkpoint for this driver. */
+export const clockFor = ({ clock }: TourDef, difficulty: TourDifficulty, { spec }: Pick<DriverDef, 'spec'>): number => clock.difficulty[difficulty] + (clock.car[spec.id] ?? 0);
+
 /** Index of the leg that a stop is in. */
 export function legOf(def: TourDef, stop: number): number {
   let before = 0;
@@ -126,6 +145,7 @@ export const startTour = (def: TourDef, driver: string, difficulty: TourDifficul
   results: [],
   bonuses: [],
   cut: false,
+  underway: false,
 });
 
 /** Put the next stop behind the player. Out of time without an encore left is the end of the tour. */
@@ -133,16 +153,30 @@ export const recordStop = (state: TourState, result: StopResult): TourState => (
   ...state,
   results: [...state.results, result],
   cut: result.outcome === 'timeUp' && state.encores === 0,
+  underway: false,
 });
 
 export const recordBonus = (state: TourState, result: BonusResult): TourState => ({
   ...state,
   encores: state.encores + result.encores,
   bonuses: [...state.bonuses, result],
+  underway: false,
 });
 
-/** Pay for another go at the next stop. Changes nothing without one left. */
-export const useEncore = (state: TourState): TourState => (state.encores > 0 ? { ...state, encores: state.encores - 1 } : state);
+/** Pay for another go at the next stop. Without one left there is nothing to pay with. */
+export const useEncore = (state: TourState): TourState => ({ ...state, encores: Math.max(0, state.encores - 1), underway: false });
+
+/** What comes next has got somewhere. */
+export const getGoing = (state: TourState): TourState => ({ ...state, underway: true });
+
+/**
+ * Somebody is back who left. If that was in the middle of a race it is an encore to drive it again, as it would have been to start it
+ * over; with none left it is free, so that a page that crashes never ends a tour. A bonus stage stays `underway`: see `createBonus`.
+ */
+export function comeBack(def: TourDef, state: TourState): { state: TourState; paid: boolean } {
+  if (!state.underway || nextUp(def, state)?.kind !== 'stop') return { state, paid: false };
+  return { state: useEncore(state), paid: state.encores > 0 };
+}
 
 /** The last stop never happened. For an encore after running out of time in it. */
 export const takeBack = (state: TourState): TourState => ({ ...state, results: state.results.slice(0, -1) });

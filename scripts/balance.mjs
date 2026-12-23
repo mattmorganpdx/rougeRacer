@@ -16,9 +16,9 @@ const [seeds, from, rounds] = [['--seeds', 40], ['--from', 0], ['--rounds', 4]].
 const profile = args.find((a) => ['clean', 'grip', 'sloppy'].includes(a)) ?? 'clean';
 
 const { source, work: race, dismiss } = await crew('src/dev/balance.ts', 'runJob');
-const { DRIVERS, STOPS, leadsAt, tourTuning } = source;
+const { DRIVERS, STOPS, leadsAt } = source;
 const difficulty = option('--difficulty');
-const tuning = difficulty && tourTuning(difficulty, Number(option('--leg', 1)));
+const tour = difficulty && { difficulty, leg: Number(option('--leg', 1)) };
 
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 const share = (v, f) => (100 * v.filter(f).length) / v.length;
@@ -29,7 +29,7 @@ const stops = STOPS.filter((s) => (!venue || s.venue === venue) && (!variant || 
 const nameOf = (s) => `${s.venue} ${s.variant}`;
 /** Races at each stop for each driver; `leads` are by stop, then car. */
 const field = async (stops, leads) => {
-  const jobs = stops.flatMap((s, k) => drivers.flatMap((d) => Array.from({ length: seeds }, (_, i) => ({ ...s, profile, driver: d.id, seed: from + i, lead: leads?.[k], tuning }))));
+  const jobs = stops.flatMap((s, k) => drivers.flatMap((d) => Array.from({ length: seeds }, (_, i) => ({ ...s, profile, driver: d.id, seed: from + i, lead: leads?.[k], tour }))));
   const races = await race(jobs);
   return stops.map((_, k) => drivers.map((_, c) => races.slice((k * drivers.length + c) * seeds, (k * drivers.length + c + 1) * seeds)));
 };

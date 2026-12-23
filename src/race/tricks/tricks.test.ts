@@ -93,10 +93,10 @@ describe('the set', () => {
     }
   });
 
-  it('gives every Misfire a signature and every Lumigram the same answer', () => {
+  it('gives every Misfire a signature, and each of the other bands an answer', () => {
     const gadgets = Object.fromEntries(ROSTER.map((d) => [d.id, gadgetOf(d, TRICKS)]));
     expect(gadgets).toMatchObject({ razz: 'spotlight', moxie: 'loophole', squall: 'slick', cortina: 'feedback' });
-    for (const { id, band } of ROSTER) if (band === 'lumigrams') expect(gadgets[id]).toBe('synthia-encore');
+    for (const { id, band } of ROSTER) if (band !== 'misfires') expect(gadgets[id]).toBe(band === 'lumigrams' ? 'synthia-encore' : 'bouquet');
   });
 });
 
@@ -138,6 +138,21 @@ describe('the slick', () => {
     expect(heard.some((e) => e.type === 'driftStart')).toBe(true);
     expect(racers[0].car.drifting).toBe(true);
     expect(lost.get('glim')).toBeGreaterThan(5);
+  });
+
+  it('comes down in front of somebody ahead of Squall, in time for them to see it lie there', () => {
+    const spots: { t: number; phase: string; gap: number }[] = [];
+    const { heard } = stage({
+      trick: 'slick', cast, at: [{ ahead: 0, lateral: 0 }, { ahead: -40, lateral: 0 }],
+      each: (t, { hazards: [h] }, [glim]) => h && spots.push({ t, phase: h.phase, gap: h.s - glim.car.s }),
+    });
+    expect(phases(heard)[0]).toMatchObject({ by: 'squall', target: 'glim' });
+    expect(results(heard)[0]).toMatchObject({ who: 'glim', result: 'hit' });
+    const landed = spots.find((s) => s.phase === 'active')!;
+    expect(landed.gap).toBeGreaterThan(SPEED * 1);
+    expect(landed.gap).toBeLessThan(SPEED * 1.5);
+    // It does not move about once it has been thrown.
+    expect(spots[0].gap - landed.gap).toBeCloseTo((landed.t - spots[0].t) * SPEED, 0);
   });
 
   it('makes no difference to somebody who is sliding already, who gets the Glam for it', () => {
@@ -211,7 +226,7 @@ describe("the steward's inquiry", () => {
 
   it('is only held in the last race of a tour, once, into a player in the lead who is not one of his own', () => {
     expect(phases(lead().heard)[0]).toMatchObject({ by: 'derek', target: 'glim' });
-    expect(phases(lead({ seconds: 200, each: (_, __, [{ car }]) => (car.driftTime = 2) }).heard).filter((e) => e.phase === 'warn')).toHaveLength(1);
+    expect(phases(lead({ seconds: 200, each: (_, __, [{ car }]) => (car.drifting = true) }).heard).filter((e) => e.phase === 'warn')).toHaveLength(1);
     expect(lead({ finale: false }).heard).toEqual([]);
     expect(lead({ at: [{ ahead: 0, lateral: 0 }, { ahead: 30, lateral: 0 }, { ahead: 60, lateral: 0 }] }).heard).toEqual([]);
     expect(lead({ cast: ['razz', 'moxie', 'kit'] }).heard).toEqual([]);
@@ -227,8 +242,16 @@ describe("the steward's inquiry", () => {
     expect(short.fine).toBeLessThanOrEqual(5);
   });
 
-  it('is dropped for a good long slide, or for Showtime', () => {
-    for (const show of [{ driftTime: 1.2 }, { showtime: 2 }]) {
+  it('comes to less for every second of sliding', () => {
+    const clock = { fine: 0 };
+    const fines: number[] = [];
+    lead({ clock, seconds: 40, each: (_, { hazards: [h] }, [{ car }]) => h?.phase === 'active' && h.time < 2 && ((car.drifting = h.time > 0.5 && h.time < 1.5), fines.push(clock.fine)) });
+    expect(fines[1]).toBe(5);
+    expect(fines.at(-1)).toBeCloseTo(3.75, 1);
+  });
+
+  it('is dropped once there has been enough of that, or for Showtime', () => {
+    for (const show of [{ drifting: true }, { showtime: 2 }]) {
       const clock = { fine: 0 };
       const { heard } = lead({ clock, seconds: 40, each: (_, { hazards: [h] }, [{ car }]) => h?.phase === 'active' && h.time > 1 && Object.assign(car, show) });
       expect(results(heard)).toMatchObject([{ who: 'glim', result: 'dodged' }]);
@@ -260,7 +283,7 @@ describe('the button', () => {
 
   it('does nothing, and says so, with nobody to do it to', () => {
     const readiness: (boolean | undefined)[] = [];
-    const { heard, director } = stage({ trick: 'slick', cast: ['squall', 'glim'], at: [{ ahead: 0, lateral: 0 }, { ahead: 40, lateral: 0 }], press: true, each: (_, d) => readiness.push(d.gadget?.ready) });
+    const { heard, director } = stage({ trick: 'slick', cast: ['squall', 'glim'], at: [{ ahead: 0, lateral: 0 }, { ahead: 240, lateral: 0 }], press: true, each: (_, d) => readiness.push(d.gadget?.ready) });
     expect(heard).toEqual([]);
     expect(director.gadget).toMatchObject({ id: 'slick', charge: 1, ready: false });
     expect(new Set(readiness)).toEqual(new Set([false]));
@@ -272,6 +295,28 @@ describe('the button', () => {
     expect(make({ slick: TRICKS.slick }, 1).gadget).toBeNull();
     expect(make(TRICKS, 0).gadget).toBeNull();
     expect(make(TRICKS, 1).gadget).toMatchObject({ id: 'synthia-encore', charge: 0, ready: false });
+  });
+});
+
+describe('the bouquet', () => {
+  it('has a trick go no further, and flowers for whoever did it', () => {
+    const racers = createRacers(track, findDriver('velour')!, [findDriver('razz')!]);
+    const bus = new EventBus();
+    const log: string[] = [];
+    let pressed = false;
+    bus.on('trick', ({ id, by, phase }) => log.push(`${id} ${by} ${phase}`));
+    bus.on('trickResult', ({ id, by, who, result }) => log.push(`${id} ${by} ${who} ${result}`));
+    const director = new TrickDirector({ tricks: { 'cone-spill': TRICKS['cone-spill'], bouquet: TRICKS.bouquet }, track, racers, level: 2, seed: 1, bus });
+    const speeds = () => racers.map((r) => Math.hypot(r.car.vx, r.car.vz));
+    for (let t = 0; t < 120 && !pressed; t += DT) {
+      racers.forEach((r, k) => put(r, 40 + k * 35 + t * SPEED, 0));
+      pressed = director.gadget?.ready === true;
+      director.update(DT, pressed);
+    }
+    expect(log.slice(-4)).toEqual(['cone-spill razz warn', 'bouquet velour active', 'cone-spill razz velour dodged', 'bouquet velour razz hit']);
+    expect(speeds()[0]).toBeCloseTo(SPEED);
+    expect(speeds()[1]).toBeLessThan(SPEED * 0.9);
+    expect(speeds()[1]).toBeGreaterThan(SPEED * 0.8);
   });
 });
 

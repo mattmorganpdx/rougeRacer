@@ -16,9 +16,10 @@ export const TRICK_TEXT: Readonly<Record<TrickId, TrickText>> = {
   loophole: { name: 'LOOPHOLE', warn: ['LOOPHOLE!', 'FOLLOW THE GREEN LANE'], result: { hit: 'SHUT OUT!', dodged: 'THROUGH!' } },
   slick: { name: 'SLICK', warn: ['OIL!', 'GO ROUND, OR SLIDE THROUGH'], result: { hit: 'SLIPPED!', dodged: 'DODGED!' } },
   feedback: { name: 'FEEDBACK', warn: ['FEEDBACK!', 'GET OUT FROM BEHIND'], result: { hit: 'JAMMED!', dodged: 'DODGED!' } },
-  inquiry: { name: 'INQUIRY', warn: ["STEWARD'S INQUIRY!", 'HOLD A SLIDE TO GET OFF'], result: { hit: '-5 SECONDS!', dodged: 'CASE CLOSED!' } },
+  inquiry: { name: 'INQUIRY', warn: ["STEWARD'S INQUIRY!", 'SLIDE IT OFF'], result: { hit: 'FINED!', dodged: 'CASE CLOSED!' } },
+  bouquet: { name: 'BOUQUET', warn: ['', ''], result: { hit: 'FLOWERS!', dodged: '' } },
   'synthia-encore': { name: 'ENCORE', warn: ['', ''], result: { hit: '', dodged: '' } },
 };
 
-/** For when a hologram took it. */
+/** For when a hologram took it, or a bunch of flowers. */
 export const DECOYED = 'DECOYED!';

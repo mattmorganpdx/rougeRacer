@@ -13,7 +13,7 @@ import { CarFx, type FxCar } from './car-fx';
 import { carModel } from './car-models';
 import { CarView } from './car-view';
 import { ChaseCamera, type CameraPose } from './chase-camera';
-import { applyDebugView, fakeHazard, lineupPose, readDebugView, type DebugView } from './debug';
+import type { DebugView } from './debug';
 import { Dissolve } from './dissolve';
 import { Fleet, glowColor } from './fleet';
 import { Overlay, Particles } from './fx';
@@ -59,7 +59,9 @@ export class Renderer {
   private key = new THREE.DirectionalLight();
   /** 0..1, how far the light has gone over from the sun to that of the inside of a building. */
   private indoors = 0;
-  private debug: DebugView | null;
+  /** Only ever anything on the dev server, whose tools are no part of the build. */
+  private debug: DebugView | null = null;
+  private tools: typeof import('./debug') | null = null;
 
   private time = 0;
   private lastFrame: number | null = null;
@@ -88,7 +90,12 @@ export class Renderer {
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;
-    this.debug = import.meta.env.DEV ? readDebugView(window.location.search) : null;
+    if (import.meta.env.DEV) {
+      void import('./debug').then((tools) => {
+        this.tools = tools;
+        this.debug = tools.readDebugView(window.location.search);
+      });
+    }
 
     this.scene.add(this.hemi, this.key, this.key.target, this.particles.points);
     this.moveTo(track);
@@ -201,7 +208,7 @@ export class Renderer {
       if (rested && themeNow(this.moving.track.def.theme)) this.moveTo(this.moving.track);
     }
     const { world } = this;
-    const field = this.debug ? applyDebugView(this.debug, racers, world.track) : racers;
+    const field = this.debug ? this.tools!.applyDebugView(this.debug, racers, world.track) : racers;
     const [player, ...rivals] = field;
     const { car } = player;
     const { fleet, tags } = this.build(field);
@@ -240,7 +247,7 @@ export class Renderer {
 
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
     this.particles.update(dt, focal);
-    if (this.debug?.trick) hazards = [fakeHazard(this.debug, player, world.track, this.time)];
+    if (this.debug?.trick) hazards = [this.tools!.fakeHazard(this.debug, player, world.track, this.time)];
     this.tricks?.update(hazards, { track: world.track, racers: new Map(field.map((r) => [r.id, r])), time: this.time, calm }, this.camera, focal);
     world.scenery.update({ time: this.time, camera: this.camera, excitement: showtime, sunHeight: showcase.group.visible ? showcase.sunHeight : null, stage, calm });
     for (const g of world.gates) g.update(this.time, dt);
@@ -333,7 +340,7 @@ export class Renderer {
 
   private cameraPose({ car, spec }: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): CameraPose {
     const { track, flights } = this.world;
-    if (this.debug?.lineup) return lineupPose(this.debug, track);
+    if (this.debug?.lineup) return this.tools!.lineupPose(this.debug, track);
     const parked = this.debug?.at != null;
     if (this.phase === 'title' && !parked) return attractPose(track, flights, this.phaseTime, car.s);
     if ((this.phase === 'venue' || this.phase === 'tour') && !parked) return previewPose(track, flights, this.phaseTime);

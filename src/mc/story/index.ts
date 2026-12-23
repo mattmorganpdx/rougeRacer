@@ -1,5 +1,5 @@
 import type { DriverDef } from '../../race/roster';
-import { legOf, type TourOutcome, type TourView } from '../../race/tour';
+import { legOf, rivalOf, standings as standingsOf, stopsOf, type TourOutcome, type TourView } from '../../race/tour';
 import { CHAMPIONS, ENDINGS } from './endings';
 import { legOne } from './leg-1';
 import { legThree } from './leg-3';
@@ -38,12 +38,28 @@ export function storyFor({ def, state, next, rival }: Pick<TourView, 'def' | 'st
   return [...told, answers[((within - 1) / 2) % answers.length]];
 }
 
-/** What the rival calls across the hub. */
-export function tauntFor({ state, standings, rival }: Pick<TourView, 'state' | 'standings' | 'rival'>, cast: readonly Performer[]): string {
+/** Whether the rival is ahead of the player in the standings. */
+function isAhead({ state, standings, rival }: Pick<TourView, 'state' | 'standings' | 'rival'>): boolean {
   const at = (id: string | null) => standings.find((s) => s.id === id)?.position ?? Infinity;
-  const { ahead, behind } = forDriver(TAUNTS, find(cast, rival));
-  const lines = at(rival) < at(state.driver) ? ahead : behind;
-  return lines[state.results.length % lines.length];
+  return at(rival) < at(state.driver);
+}
+
+/** How often the same rival has been as far ahead or behind at the hub before on this tour. */
+function timesBefore(tour: Pick<TourView, 'def' | 'state' | 'standings' | 'rival'>, roster: readonly DriverDef[]): number {
+  const { def, state, rival } = tour;
+  const stops = stopsOf(def);
+  return state.results.slice(1).filter((_, i) => {
+    const results = state.results.slice(0, i + 1);
+    const then = { ...state, results, bonuses: state.bonuses.slice(0, stops.slice(0, results.length).filter((s) => s.bonus).length) };
+    return rivalOf(def, then, roster) === rival && isAhead({ state: then, standings: standingsOf(def, then, roster), rival }) === isAhead(tour);
+  }).length;
+}
+
+/** What the rival calls across the hub: another thing every time, their own first and then what anybody might say. */
+export function tauntFor(tour: Pick<TourView, 'def' | 'state' | 'standings' | 'rival'>, roster: readonly DriverDef[]): string {
+  const side = isAhead(tour) ? 'ahead' : 'behind';
+  const lines = [...new Set([...forDriver(TAUNTS, find(roster, tour.rival))[side], ...TAUNTS.any[side]])];
+  return lines[timesBefore(tour, roster) % lines.length];
 }
 
 export function endingOf({ place, cut }: Pick<TourOutcome, 'place' | 'cut'>): Ending {

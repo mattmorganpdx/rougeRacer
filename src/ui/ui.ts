@@ -19,7 +19,6 @@ import { loadTourScreens } from './tour-now';
 import type { Prize } from './tour-end';
 import type { TourScreens } from './tour-screens';
 import { nextVariant, VenueScreen } from './venue';
-import { VideoScreen } from './video';
 import { DriverWipe } from './wipe';
 import './ui.css';
 import './tour.css';
@@ -47,7 +46,6 @@ export class GameUi {
   private results: ResultsScreen;
   private hud: Hud;
   private pause: PauseScreen;
-  private video: VideoScreen;
   private ui: HTMLElement;
   private driver: DriverDef | null = null;
 
@@ -75,7 +73,7 @@ export class GameUi {
     const waiting = [bus.on('phase', () => (won.length = 0)), bus.on('unlock', (prize) => won.push(prize)), bus.on('driverUnlocked', (prize) => won.push(prize))];
     void loadTourScreens().then(({ TourScreens }) => {
       for (const stop of waiting) stop();
-      this.tour = new TourScreens(bus, ui, game, sound, () => this.confirm(), won);
+      this.tour = new TourScreens(bus, ui, game, sound, options, () => this.confirm(), won);
     });
     this.results = new ResultsScreen(bus, ui, game, this.timing, { retry, venue: () => game.openNextVenue(), drivers: openSelect, title: quit, onward: () => this.confirm() });
     this.pause = new PauseScreen(bus, ui, game, this.timing, {
@@ -87,7 +85,6 @@ export class GameUi {
       toggleFlashing: () => options.toggleFlashing(),
       adjustTiming: (ms) => options.adjustTiming(ms),
     });
-    this.video = new VideoScreen(bus, ui, game, { onward: () => game.confirm(), again: retry, title: quit });
     new DriverWipe(bus, ui, game);
   }
 
@@ -118,6 +115,7 @@ export class GameUi {
   /** Next was pressed. */
   next(): void {
     if (this.telling) return this.tour?.skipStory();
+    if (this.game.phase === 'tour' && this.game.tour?.next) this.options.cycleStory();
     this.game.cycleDifficulty();
     this.game.next();
   }
@@ -173,7 +171,6 @@ export class GameUi {
     // Only these: behind the results the rivals drive on, but `elapsed` has stopped.
     if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
     this.pause.update(this.game, this.sound.muted, this.options);
-    this.video.update(this.game);
     dataset.flashing = this.options.reducedFlashing ? 'reduced' : 'full';
     this.title.update(this.game);
     this.select.update(this.game);

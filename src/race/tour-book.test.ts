@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GLAMOUR_PRIX } from './glamour-prix';
 import type { KeyValueStore } from './records';
 import { ROSTER } from './roster';
-import { recordBonus, recordStop, startTour, type StopResult } from './tour';
+import { getGoing, recordBonus, recordStop, startTour, type StopResult } from './tour';
 import { TourBook } from './tour-book';
 
 const KEY = 'rouge-racer:career';
@@ -27,11 +27,20 @@ describe('TourBook', () => {
   it('brings the tour under way back exactly as it was', () => {
     const store = memory();
     const book = open(store);
-    let state = recordStop(book.begin('kit', 'legend'), RESULT);
+    let state = book.begin('kit', 'legend');
+    for (let i = 0; i < 3; i++) state = recordStop(state, RESULT);
     state = recordStop(state, { ...RESULT, outcome: 'timeUp', fastest: null });
     state = recordBonus(state, { stage: 'video-1', points: 2, encores: 1, grade: 'S' });
     book.save(state);
     expect(open(store).current).toEqual(state);
+    book.save(getGoing(state));
+    expect(open(store).current).toEqual({ ...state, underway: true });
+  });
+
+  it('takes a save from before it was noted what is under way', () => {
+    const { underway, ...old } = recordStop(startTour(GLAMOUR_PRIX, 'kit', 'legend', 3), RESULT);
+    expect(underway).toBe(false);
+    expect(open(memory(JSON.stringify({ current: old, history: [], begun: 4 }))).current).toEqual({ ...old, underway: false });
   });
 
   it('keeps what a finished tour came to, and forgets one that is cut short or given up', () => {
@@ -64,6 +73,8 @@ describe('TourBook', () => {
     ['more races than there are', { ...good, results: Array(13).fill(RESULT) }],
     ['a result that is not one', { ...good, results: [{ outcome: 'won' }] }],
     ['a bonus that is not one', { ...good, bonuses: [{ stage: 'video-1', points: -4, encores: 0, grade: null }] }],
+    ['a race the driver was not in', { ...good, results: [{ ...RESULT, order: ['kit', 'razz'] }] }],
+    ['more bonuses than there have been', { ...good, bonuses: [{ stage: 'video-1', points: 3, encores: 1, grade: 'S' }] }],
     ['encores that are not a number', { ...good, encores: '3' }],
     ['nothing at all', {}],
     ['a list', []],

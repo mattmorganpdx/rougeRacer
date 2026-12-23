@@ -1,20 +1,24 @@
 import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
+import type { Options } from '../core/options';
 import { StoryScreen } from './story';
 import { type Prize, TourEnd } from './tour-end';
 import { TourHub } from './tour-hub';
 import type { SoundControl } from './ui';
+import { VideoScreen } from './video';
 
-/** What there is between the races of a tour and after them. With all its text this is a file of its own in the build: see `tour-now.ts`. */
+/** What there is between the races of a tour, the Music Videos included, and after them. With all its text this is a file of its own in the build: see `tour-now.ts`. */
 export class TourScreens {
   private hub: TourHub;
   private story: StoryScreen;
   private end: TourEnd;
+  private video: VideoScreen;
 
-  constructor(bus: EventBus, root: HTMLElement, private game: Game, private sound: SoundControl, confirm: () => void, won: readonly Prize[]) {
+  constructor(bus: EventBus, root: HTMLElement, private game: Game, private sound: SoundControl, options: Options, confirm: () => void, won: readonly Prize[]) {
     const title = () => game.quit();
-    this.hub = new TourHub(bus, root, { race: () => game.nextStop(), abandon: () => game.abandonTour(), title });
-    this.story = new StoryScreen(bus, root, game, () => sound.cue('bulletin'));
+    this.hub = new TourHub(bus, root, { race: () => game.nextStop(), abandon: () => game.abandonTour(), title, changeStory: () => options.cycleStory() }, options);
+    this.story = new StoryScreen(bus, root, game, options, () => sound.cue('bulletin'));
+    this.video = new VideoScreen(bus, root, game, { onward: () => game.confirm(), again: () => game.retry(), title });
     this.end = new TourEnd(bus, root, game, { title, onward: confirm, rolling: (on) => sound.setCredits(on) }, won);
   }
 
@@ -51,5 +55,6 @@ export class TourScreens {
     this.story.update();
     this.hub.update(this.game, this.telling);
     this.end.update(this.game);
+    this.video.update(this.game);
   }
 }

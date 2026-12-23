@@ -61,3 +61,7 @@ export const withLaps = (track: Track, laps = track.def.laps): Track =>
 
 /** The same road to another song; the same object for its own. */
 export const withSong = (track: Track, song = track.def.song): Track => (song === track.def.song ? track : { ...track, def: { ...track.def, song } });
+
+/** The same road with this many seconds more on the clock at the start and at every checkpoint; the same object for none. Its records are the same too. */
+export const withClock = (track: Track, more = 0): Track =>
+  more === 0 ? track : { ...track, def: { ...track.def, startTime: track.def.startTime + more, checkpointBonus: track.def.checkpointBonus + more } };

@@ -23,7 +23,9 @@ export type Judgement = 'perfect' | 'good' | 'miss';
 /** A Music Video, as data. The road and what is on it are worked out from the song. */
 export interface StageDef {
   id: string;
-  /** In `audio/songs`. */
+  /** Of the song too. Here because the title lists the stages before their songs have been fetched. */
+  title: string;
+  /** In `audio/songs/videos.ts`. */
   song: string;
   lanes: 3 | 5;
   /** For what the song leaves open. */
@@ -103,6 +105,8 @@ export interface StageScore {
 export interface BonusStage {
   readonly id: string;
   readonly def: StageDef;
+  /** Begun before on the same tour: there is no encore to be had any more. */
+  readonly retake: boolean;
   readonly track: Ribbon;
   /** The player's car, in their livery, for whatever draws cars. */
   readonly racer: Racer;

@@ -1,4 +1,5 @@
 import { GameAudio } from './audio/audio';
+import { loadStages } from './bonus';
 import { EventBus } from './core/events';
 import { Game } from './core/game';
 import { Input } from './core/input';
@@ -81,6 +82,7 @@ function begin(): void {
 
   // The other venues, so that by the time anyone gets to it there is nothing left to wait for.
   for (const id of THEME_IDS) void loadTheme(id);
+  void loadStages();
 }
 
 // Not a top-level await: the themes share code with this file, and may be waiting for it.

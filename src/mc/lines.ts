@@ -2,12 +2,6 @@ import { insist } from '../core/insist';
 import { findDriver, rivalsOf } from '../race/roster';
 import type { VariantId } from '../track/types';
 import { both, rex, synthia } from './beats';
-import { BAND_LINES } from './lines-bands';
-import { CLASSIC_LINES, ZINGERS_THERE } from './lines-field';
-import { PRESENCE_LINES } from './lines-presence';
-import { TOUR_LINES } from './lines-tour';
-import { VIDEO_LINES } from './lines-video';
-import { TRICK_LINES } from './tricks';
 import type { McBank, McBeat, McFacts, McSlot, VenueBank } from './types';
 import { ANYWHERE, VENUE_LINES } from './venues';
 
@@ -18,7 +12,7 @@ const OFFICES: Readonly<Record<string, string>> = { derek: 'Derek' };
 
 const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 
-/** Puts names and numbers into a line. */
+/** Puts names and numbers into a line, with a capital where a sentence begins with one. */
 export function fillLine(text: string, { rival, place, speed, driver, livery }: McFacts): string {
   const words: Record<string, string | undefined> = {
     rival: findDriver(rival)?.name ?? OFFICES[rival ?? ''] ?? rival ?? undefined,
@@ -27,7 +21,12 @@ export function fillLine(text: string, { rival, place, speed, driver, livery }: 
     driver: findDriver(driver)?.name ?? driver,
     livery,
   };
-  return text.replace(/\{(\w+)\}/g, (token, key: string) => words[key] ?? token);
+  return text.replace(/\{(\w+)\}/g, (token, key: string, at: number) => {
+    const word = words[key];
+    if (word === undefined) return token;
+    const begins = at === 0 || /[.!?] $/.test(text.slice(0, at));
+    return begins ? word[0].toUpperCase() + word.slice(1) : word;
+  });
 }
 
 /**
@@ -48,7 +47,7 @@ export function fillLine(text: string, { rival, place, speed, driver, livery }: 
  * `contact.own` lines are for when the player did the hitting. The other `contact` sets also cover the bumps that were
  * nobody's fault in particular: Rex may accuse, but SYNTHIA may not agree.
  */
-export const LINES: Record<McSlot, McBeat[]> = {
+export const LINES = {
   titleIdle: [
     both('Glim never does interviews. Jess says to let it go.', 'Jess gives excellent advice.'),
     both('Jess is missing the race again. Every time!', 'She is closer than you think, Rex.'),
@@ -182,7 +181,7 @@ export const LINES: Record<McSlot, McBeat[]> = {
     synthia('Places, everyone. Rex, that one is not yours.'),
   ],
   'raceStart.field': [
-    both("Derek Payola's waving from the stewards' box!", 'He is not a steward. He has a key.'),
+    both("Derek Payola's waving from the stewards' box!", 'Not a steward. There is, however, a key.'),
     synthia('Lights out. Eight cars ahead. All of them passable.'),
   ],
 
@@ -485,11 +484,7 @@ export const LINES: Record<McSlot, McBeat[]> = {
     rex('{driver} in {livery}! I need a new JACKET!'),
     synthia('Unlocked for {driver}: {livery}. It suits the car.'),
   ],
-
-  ...TOUR_LINES,
-  ...VIDEO_LINES,
-  ...TRICK_LINES,
-};
+} as McBank as Record<McSlot, McBeat[]>;
 
 /** How likely a beat is to be picked over its neighbours: the more it is about this driver or this place, the more. */
 const WEIGHTS = new Map<McBeat, number>();
@@ -498,15 +493,20 @@ const weigh = (banks: McBank[], weight: number) => {
 };
 const venueBanks = [...Object.values(VENUE_LINES).flat(), ...ANYWHERE];
 const linesOf = (banks: readonly VenueBank[]) => banks.map((b) => b.lines);
-weigh([...Object.values(BAND_LINES), ...Object.values(CLASSIC_LINES), ZINGERS_THERE, ...Object.values(PRESENCE_LINES), ...linesOf(venueBanks.filter((b) => !b.player))], 2);
+weigh(linesOf(venueBanks.filter((b) => !b.player)), 2);
 weigh(linesOf(venueBanks.filter((b) => b.player)), 4);
 
-/** `PLAYER_LINES`, once they are here. */
+/** `PLAYER_LINES` and the rest of the bank, once they are here. */
 let players: Readonly<Record<string, McBank>> = {};
+let more: Pick<typeof import('./lines-more'), 'BAND_LINES' | 'EXTRA_LINES' | 'CLASSIC_LINES' | 'ZINGERS_THERE' | 'PRESENCE_LINES'> | null = null;
 
-/** They are the longest of the banks and nobody needs them on the title, so they are a file of their own. Until it has come, `linesFor` does without. */
-export async function loadPlayerLines(): Promise<void> {
-  ({ PLAYER_LINES: players } = await insist('lines about each driver', () => import('./lines-players')));
+/** Most of the bank is in two files of their own, as nobody needs it on the title. Until they have come, `linesFor` does without. */
+export async function loadLines(): Promise<void> {
+  const [who, rest] = await Promise.all([insist('lines about each driver', () => import('./lines-players')), insist('lines about the bands', () => import('./lines-more'))]);
+  players = who.PLAYER_LINES;
+  more = rest;
+  Object.assign(LINES, rest.LATER);
+  weigh([...Object.values(rest.BAND_LINES), ...Object.values(rest.CLASSIC_LINES), rest.ZINGERS_THERE, ...Object.values(rest.PRESENCE_LINES)], 2);
   weigh(Object.values(players), 4);
 }
 
@@ -542,8 +542,8 @@ export function linesFor(player: string | null, field = false, place?: McPlace, 
   const band = findDriver(player)?.band;
   const racing = field ? [player ?? '', ...rivals] : [player ?? ''];
   const zingers = racing.some((id) => findDriver(id)?.band === 'zingers');
-  const company = field && band ? (zingers ? ZINGERS_THERE : CLASSIC_LINES[band]) : undefined;
-  const banks = [band && BAND_LINES[band], company, players[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
+  const company = field && band ? (zingers ? more?.ZINGERS_THERE : more?.CLASSIC_LINES[band]) : undefined;
+  const banks = [more?.EXTRA_LINES, band && more?.BAND_LINES[band], company, players[player ?? ''], ...racing.map((id) => more?.PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
   const slots = Object.entries(LINES) as [McSlot, McBeat[]][];
   return Object.fromEntries(
     slots.map(([slot, beats]) => {

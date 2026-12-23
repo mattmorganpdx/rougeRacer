@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { EventBus, type GameEvents } from '../core/events';
 import { BONUS_BOTS, BonusBot, playBonus, steerOnly } from '../dev/bonus-bot';
 import { ROSTER } from '../race/roster';
-import { createBonus, LAYERS, STAGES } from '.';
+import { createBonus, LAYERS, loadStages, STAGES } from '.';
 import { gradeOf, rewardFor } from './grade';
 import { WINDOW } from './stage';
+
+await loadStages();
 
 const DT = 1 / 60;
 const EVENTS = ['bonusGate', 'bonusHold', 'bonusComboLost', 'bonusShowtime', 'bonusDrop'] as const;
@@ -180,7 +182,7 @@ describe('its clock', () => {
 
 describe('the grade', () => {
   it('goes by accuracy', () => {
-    expect([1, 0.95, 0.949, 0.8, 0.79, 0.55, 0.54, 0].map(gradeOf)).toEqual(['S', 'S', 'A', 'A', 'B', 'B', 'C', 'C']);
+    expect([1, 0.97, 0.969, 0.8, 0.79, 0.55, 0.54, 0].map(gradeOf)).toEqual(['S', 'S', 'A', 'A', 'B', 'B', 'C', 'C']);
   });
 
   it('is worth 0 to 3 points, and an encore for an S', () => {

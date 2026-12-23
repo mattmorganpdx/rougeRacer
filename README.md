@@ -36,6 +36,7 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 | | |
 |---|---|
 | ![Moxie's loophole](docs/screens/trick-loophole.png) Moxie has found a **loophole**. It is wide enough for two, if you are quick | ![Cortina's jammer](docs/screens/trick-feedback.png) Cortina's **feedback** gets into SYNTHIA's instruments. Do not sit behind her |
+| ![Two bunches of flowers land in front of Velour](docs/screens/trick-bouquet.png) A Zinger never cheats. A Zinger sends **flowers**, to both sides | ![Derek Payola has a word with a steward](docs/screens/trick-inquiry.png) The last race of a tour, and somebody is looking into you being first. **Slide it off** |
 
 ## Play
 
@@ -51,12 +52,12 @@ pnpm dev
 | Brake / reverse | ↓ or S | LT or X |
 | Showtime | Space | B |
 | Change up / down (manual only) | E / Q | RB / LB |
-| Dirty trick as a Misfire, SYNTHIA's Encore as a Lumigram (in a race with tricks) | F | Y |
+| Dirty trick as a Misfire, SYNTHIA's Encore as a Lumigram, the Bouquet as a Zinger (in a race with tricks) | F | Y |
 | Pause | Esc or P | Start |
 | Start / continue | Enter or Space | A |
-| Retry (results, pause; on tour it takes an encore), give up the tour (hub, twice) | R | Y |
+| Retry (results, pause; on tour it takes an encore, from the first checkpoint on), give up the tour (hub, twice) | R | Y |
 | Back (driver select, venue, hub, results, pause) | Backspace | View |
-| Next venue (results), tour difficulty (driver select), skip the story (tour) | N | X |
+| Next venue (results), tour difficulty (driver select), skip the story (tour), or how much of it there is (hub) | N | X |
 | Automatic or manual gearbox (driver select), dirty tricks (venue) | T | Y |
 | Livery (driver select), variant (venue screen) | ↑ ↓ or W S | Left stick or D-pad |
 | Reduced flashing (pause) | T | |
@@ -69,6 +70,8 @@ for more angle, let go to straighten up. Drifting fills the Glam Meter; when it 
 and the picture seem apart, with wireless headphones say, pause and set the timing.
 
 **Dirty tricks:** the Misfires cheat on tour, and in Free Race if you let them. There is always a warning, and a way out: dodging fills the Glam Meter.
+
+**Encores:** three to a tour. Each is another go at a race you ran out of time in, started over, or left in the middle. An S in a Music Video, on the first take, gives one back.
 
 **Manual gearbox:** change when the HUD lights up a shift key and you are about 1% quicker than the automatic. Changing down
 while steering, throttle and all, also starts a drift.
@@ -83,12 +86,13 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo; with `--seeds` that adds the spread of finishing places and how each rival did. `--as razz` puts the bots in another driver's car. |
 | `pnpm playtest cars` | The good bot in each of the twelve cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
 | `pnpm playtest gears` | Automatic against manual in each car, and against never changing gear. Takes `--seeds N`. The two above take `--manual`. |
-| `pnpm playtest tour` | Whole tours with each bot at each difficulty, on every core: final places, encores, points gap, how each leg and stop went, tricks hit and dodged. `--seeds N`, `--as id,id`, `--difficulty openingAct\|headliner\|legend`. |
+| `pnpm playtest tour` | Whole tours with each bot at each difficulty, on every core: final places, encores, points gap, how each leg and stop went, tricks hit and dodged, grades in the Music Videos. `--seeds N`, `--from N`, `--json file`, `--as id,id`, `--difficulty openingAct\|headliner\|legend`. |
 | `pnpm playtest tricks` | What each dirty trick costs, alone on the road, and what they do to a race at each level. `--seeds N`, `--as id,id`, `--costs` or `--races` for half of it. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm balance` | How often the good bot wins in each of the twelve cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour, a Music Video and the end of a tour. Takes about twenty-seven minutes and saves screenshots; `--venue` for just one venue takes sixteen. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour, a Music Video, the end of a tour, and one whole tour of twelve races at six times the speed. Takes about forty minutes and saves screenshots; `--venue` for just one venue takes sixteen, `--tour` for only the whole tour eight. |
 | `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
+| `node scripts/tour-text.mjs` | Everything there is to read in a whole tour, in order, played by a bot. `--as id`, `--bot`, `--difficulty`, `--seed N`. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `node scripts/trick-screens.mjs <dir> [WxH]` | Each dirty trick as it comes up in a race: warning, active, hit and dodged. `--as id --own` for the player's own, `--calm` with reduced flashing. |
 | `node scripts/venue-screens.mjs [dir]` | Lays out the title, the venue screen, the results and every screen of the tour in fifteen window sizes, with a cast of twelve, and fails if anything overlaps, leaves the window or does not fit its box. `--tour` for only the tour. |

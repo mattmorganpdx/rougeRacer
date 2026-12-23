@@ -1,11 +1,13 @@
 // `pnpm playtest tour`: see scripts/playtest.mjs. Whole tours with each bot on every core there is, and how they ended.
+// --from starts at another seed, to check what was tuned on some tours with others. --json <file> keeps all there is to know about them.
+import { writeFileSync } from 'node:fs';
 import { crew } from './crew.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, otherwise) => (args.includes(name) ? args[args.indexOf(name) + 1] : otherwise);
 const LEVELS = ['openingAct', 'headliner', 'legend'];
 const BOTS = ['clean', 'grip', 'sloppy'];
-const seeds = Number(option('--seeds', 10));
+const [seeds, from] = [Number(option('--seeds', 10)), Number(option('--from', 0))];
 const drivers = option('--as', 'glim').split(',');
 const levels = args.includes('--difficulty') ? [option('--difficulty')] : LEVELS;
 if (!levels.every((l) => LEVELS.includes(l))) throw new Error(`--difficulty takes one of ${LEVELS.join(', ')}`);
@@ -14,13 +16,15 @@ const bots = named.length ? named : BOTS;
 
 const { work, dismiss } = await crew('src/dev/tour-run.ts', 'summarizeTour');
 const groups = levels.flatMap((difficulty) => bots.flatMap((profile) => drivers.map((driver) => ({ difficulty, profile, driver }))));
-const tours = await work(groups.flatMap((g) => Array.from({ length: seeds }, (_, seed) => ({ ...g, seed }))));
+const tours = await work(groups.flatMap((g) => Array.from({ length: seeds }, (_, i) => ({ ...g, seed: from + i }))));
 await dismiss();
+const out = option('--json');
+if (out) writeFileSync(out, JSON.stringify(groups.map((g, k) => ({ ...g, from, tours: tours.slice(k * seeds, (k + 1) * seeds) }))));
 
 const sum = (v) => v.reduce((a, b) => a + b, 0);
 const mean = (v) => (v.length ? sum(v) / v.length : NaN);
 console.log(`${seeds} tours each${drivers.length > 1 ? `, as ${drivers.join(', ')}` : ` as ${drivers[0]}`}. Places are among the drivers at the end; "cut" is out of time with no encores left.\n`);
-console.log('difficulty  bot     driver     P1 P2 P3 P4 P5 P6 P7 P8 P9   won  top3   cut  encores  points   gap  mean place by leg   won by leg     tricks hit/dodged a race');
+console.log('difficulty  bot     driver     P1 P2 P3 P4 P5 P6 P7 P8 P9   won  top3   cut  encores  points   gap  mean place by leg   won by leg     tricks hit/dodged a race  videos S A B C');
 groups.forEach((g, k) => {
   const runs = tours.slice(k * seeds, (k + 1) * seeds);
   const over = runs.filter((r) => !r.outcome.cut);
@@ -37,6 +41,7 @@ groups.forEach((g, k) => {
       mean(runs.map((r) => r.points - r.best)).toFixed(0).padStart(5), `  ${each((l) => mean(l.map((r) => r.position)))}`,
       `     ${each((l) => (100 * l.filter((r) => r.position === 1 && r.outcome === 'finish').length) / l.length, 0)}`,
       `     ${mean(races.map((r) => r.hit)).toFixed(1)} / ${mean(races.map((r) => r.dodged)).toFixed(1)} of ${mean(races.map((r) => r.played)).toFixed(1)}`,
+      `       ${['S', 'A', 'B', 'C'].map((grade) => String(runs.flatMap((r) => r.grades).filter((v) => v === grade).length).padStart(3)).join(' ')}`,
     ].join(' '),
   );
 });

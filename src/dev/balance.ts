@@ -1,7 +1,7 @@
-import { type RivalTuning, tuned } from '../ai/tuning';
+import { tuned } from '../ai/tuning';
 import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import { findDriver, ROSTER, rivalsOf } from '../race/roster';
-import type { TourDifficulty } from '../race/tour';
+import { type TourDifficulty, tuningsFor } from '../race/tour';
 import { venues, venueTrack } from '../track/tracks';
 import type { VariantId } from '../track/types';
 import { variantsOf } from '../track/variants';
@@ -18,8 +18,8 @@ export interface BalanceJob {
   seed: number;
   /** In place of the track's own `RivalRules.lead`. */
   lead?: Record<string, number>;
-  /** Added to every rival. */
-  tuning?: readonly RivalTuning[];
+  /** With the rivals as they are in this leg of the tour, from 1. */
+  tour?: { difficulty: TourDifficulty; leg: number };
 }
 
 export interface BalanceRace {
@@ -49,14 +49,11 @@ export const STOPS = venues.flatMap((venue) =>
 
 export const leadsAt = (venue: string, variant: VariantId): Readonly<Record<string, number>> => venueTrack(venue, variant).def.rivals?.lead ?? {};
 
-/** How the rivals are tuned in this leg of the tour, from 1. */
-export const tourTuning = (difficulty: TourDifficulty, leg: number): RivalTuning[] => [GLAMOUR_PRIX.difficulties[difficulty], GLAMOUR_PRIX.legs[leg - 1].rivals];
-
-export function runJob({ venue, variant, profile, driver, seed, lead, tuning = [] }: BalanceJob): BalanceRace {
+export function runJob({ venue, variant, profile, driver, seed, lead, tour }: BalanceJob): BalanceRace {
   const track = venueTrack(venue, variant);
   if (lead) track.def.rivals = { ...track.def.rivals, lead };
   const me = findDriver(driver)!;
-  const rivals = reseeded(rivalsOf(driver), seed).map((r) => (tuning.length > 0 ? { ...r, ai: tuned(r.ai, tuning) } : r));
+  const rivals = reseeded(rivalsOf(driver), seed).map((r) => (tour ? { ...r, ai: tuned(r.ai, tuningsFor(GLAMOUR_PRIX, tour.difficulty, tour.leg - 1, me)) } : r));
   const { outcome, position, total, walls, gates, field } = playtest(track, me, { ...PROFILES[profile], seed: seed + 1 }, rivals);
   const others = field!.racers.slice(1);
   const finished = outcome === 'finish';

@@ -7,7 +7,7 @@
 // `pnpm playtest gears [--seeds N]` has the clean and grip bots drive each car alone in an automatic and in a manual, and
 // the clean one in a manual without ever changing gear.
 // --venue <id> and --variant standard|reverse|night|extended say where, default Neon Boardwalk, standard.
-// `pnpm playtest tour [profile...] [--as id,id] [--difficulty openingAct|headliner|legend] [--seeds N]` plays whole tours.
+// `pnpm playtest tour [profile...] [--as id,id] [--difficulty openingAct|headliner|legend] [--seeds N] [--from N] [--json file]` plays whole tours.
 // `pnpm playtest tricks [profile...] [--as id,id] [--seeds N] [--costs | --races]` measures the dirty tricks: what each costs, and what they do to a race.
 // `pnpm playtest field [--seeds N]` races the AI drivers with one of them in the player's seat; each seed shuffles the grid.
 import { createServer } from 'vite';

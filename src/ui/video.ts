@@ -1,6 +1,5 @@
 import type { BonusStage, Judgement } from '../bonus';
 import { LAYERS, STAGES } from '../bonus';
-import { SONGS } from '../audio/songs';
 import type { EventBus, GameEvents } from '../core/events';
 import type { GameView } from '../core/game';
 import { CAPS, el, keyCaps, prompt, Readout, replay } from './dom';
@@ -16,7 +15,7 @@ const COMBO_FROM = 3;
 /** Seconds into the song at which the title card goes. */
 const CARD_UNTIL = 1.6;
 
-export const videoTitle = (stage: string): string => SONGS[STAGES[stage].song].title.toUpperCase();
+export const videoTitle = (stage: string): string => STAGES[stage].title.toUpperCase();
 
 /** +3 TOUR POINTS · +1 ENCORE, or nothing for nothing. */
 export function rewardText({ points, encores }: Pick<GameEvents['bonusGraded'], 'points' | 'encores'>): string {
@@ -114,6 +113,8 @@ export class VideoScreen {
     bus.on('bonusGate', ({ result }) => this.judge(result));
     bus.on('bonusHold', ({ result }) => this.judge(result));
     bus.on('bonusGraded', (e) => this.fill(game, e));
+    // It was under way before this was.
+    if (game.bonus) this.begin(game.bonus.id);
   }
 
   private begin(stage: string): void {

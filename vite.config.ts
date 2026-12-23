@@ -24,7 +24,7 @@ const budget: Plugin = {
     const extra = venues.map((name) => size([...gather(name, new Set())].filter((n) => !first.has(n))));
     const [start, most] = [size(first) + Math.max(0, ...extra), Math.max(0, ...extra)];
     const kB = (n: number) => `${(n / 1000).toFixed(0)} kB`;
-    this.info(`JavaScript before the first race: ${kB(size(first))} and at most ${kB(most)} for the venue, of ${kB(BUDGET.start)}; ${kB(size(named.keys()))} in all`);
+    this.info(`JavaScript before the first race: ${kB(size(first))} and at most ${kB(most)} for the venue, of ${kB(BUDGET.start)}, which leaves ${kB(BUDGET.start - start)}; ${kB(size(named.keys()))} in all`);
     if (start > BUDGET.start) this.error(`${kB(start)} of JavaScript before the first race; the budget is ${kB(BUDGET.start)}`);
     if (most > BUDGET.venue) this.error(`A venue takes ${kB(most)} of JavaScript; the budget is ${kB(BUDGET.venue)}`);
   },

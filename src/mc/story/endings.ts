@@ -87,7 +87,7 @@ export const CHAMPIONS: ByDriver<string> = {
   moxie: "Everything I did was legal. I've got the pages here to prove it.",
   squall: 'I won? Oh no. I mean, thank you. Is everybody else all right?',
   cortina: 'At last the family name is restored. I shall be needing a family name.',
-  ruckus: 'I will say this once, and quietly. It is not a victory. It is growth.',
+  ruckus: 'I will say this once, and quietly. I was against me from the start.',
   velour: 'All those nights, and one button. I would like to thank the button.',
   fugue: 'I have not touched the trophy, and I never shall. Do put it where I can hover.',
   any: "One trophy, a lot of miles. I'd do it all again tomorrow. After a nap.",
