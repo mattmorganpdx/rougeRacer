@@ -57,6 +57,7 @@ export const CAPS = {
   pause: { keys: ['ESC'], pad: ['START'] },
   back: { keys: ['BKSP'], pad: ['VIEW'] },
   retry: { keys: ['R'], pad: ['Y'] },
+  next: { keys: ['N'], pad: ['X'] },
   mute: { keys: ['M'] },
   transmission: { keys: ['T'], pad: ['Y'] },
   livery: { keys: ['↑', '↓'], pad: ['↑', '↓'] },

@@ -13,6 +13,7 @@ import { resultsView } from './view';
 
 export interface ResultsActions {
   retry(): void;
+  venue(): void;
   drivers(): void;
   title(): void;
 }
@@ -48,7 +49,7 @@ export class ResultsScreen {
   private lapList: HTMLElement;
   private laps: { row: HTMLElement; time: Readout }[] = [];
 
-  constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, drivers, title }: ResultsActions) {
+  constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, venue, drivers, title }: ResultsActions) {
     this.screen = el('rr-screen rr-results', root);
     const head = el('rr-results-head', this.screen);
     this.face = el('rr-results-face', head);
@@ -74,6 +75,7 @@ export class ResultsScreen {
 
     const prompts = el('rr-prompts', this.screen);
     prompt(prompts, CAPS.retry, 'RETRY', retry);
+    prompt(prompts, CAPS.next, game.venues.length > 1 ? 'NEXT VENUE' : 'VENUE', venue);
     prompt(prompts, CAPS.confirm, 'DRIVERS', drivers);
     prompt(prompts, CAPS.back, 'TITLE', title);
 

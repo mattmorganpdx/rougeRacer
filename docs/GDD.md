@@ -214,6 +214,7 @@ who set them, with an (M) if it was in a manual.
 | Back (menus) | Backspace | View |
 | Livery (driver select), variant (venue screen) | ↑ ↓ / W S | Left stick / D-pad |
 | Retry (results, pause) | R | Y |
+| Next venue (results) | N | X |
 | Automatic / manual (driver select) | T | Y |
 | Sound on/off | M | — |
 
@@ -292,17 +293,21 @@ The number of laps differs so that a race is always about three minutes. Reverse
 ### 5.3 Screens
 
 `Title → Select → Venue → (countdown) Race → Results → Select`, and back to the title from
-either end. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue.
+either end. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue, and
+Next venue to the venue screen with the tour moved on by a stop.
 
-- **Title**: logo, "PRESS START", the last venue picked with its size of field, laps, best lap and best
-  race, controls hint.
+- **Title**: logo, "PRESS START", the records at the last venue picked, how much of the tour has been played
+  and won, controls hint.
 - **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
   portraits along the top, Lumigrams v Misfires; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
   car's name, four ratings, automatic or manual and livery on the right. In the middle,
   their car on a turntable out at sea in front of the sunset.
-- **Venue**: "Next stop". The tour along the top; for the venue picked, a map, a line about it, its length and laps, the
-  variants, and the records for that variant. The camera flies round the venue behind it and the MCs introduce it.
+- **Venue**: the tour's poster, "The Glamour Prix '8X tour". The dates along the top, each with a mark per variant: a
+  chequered flag for a race finished there and a star for one won. Below them the bill for the venue picked: a map with
+  the start line and an arrow for the direction, a line about it, its length and laps, the records with the faces of who
+  holds them, and a ticket for each variant, "not on sale" if the venue does not have it. The map and the records follow
+  the variant. The camera flies round the venue behind it and the MCs introduce it.
   The last pick is remembered. Confirming cuts to
   a title card for the driver, which is swept away as the countdown starts: the 3 waits for it.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
@@ -314,7 +319,7 @@ either end. Back on the venue screen goes to the drivers. Retry goes straight to
 - **Results**: the venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
-  them, new-record callout, retry / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
+  them, new-record callout, retry / next venue / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
   its own once the one for the result is over, and the MCs get to it after the result.
 
 ## 6. Technical Design
@@ -348,7 +353,7 @@ either end. Back on the venue screen goes to the drivers. Retry goes straight to
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
   player; rivals only appear in events that carry a racer id. Presentation
   modules subscribe. No presentation module mutates sim state.
-- **Persistence**: `localStorage` for best times by venue and variant, the last driver and venue, the transmission, liveries earned and worn, and settings.
+- **Persistence**: `localStorage` for best times and what has been finished and won by venue and variant, the last driver and venue, the transmission, liveries earned and worn, and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
   no network requests after first load.
 

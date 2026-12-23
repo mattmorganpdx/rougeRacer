@@ -1,10 +1,13 @@
 import type { GameView } from '../core/game';
+import { nextVenue } from '../race/venue-pick';
 import type { VariantId, VenueDef } from '../track/types';
 import { variantsOf } from '../track/variants';
-import { button, CAPS, el, keyCaps, prompt, Readout } from './dom';
+import { button, CAPS, el, keyCaps, prompt, Readout, replay } from './dom';
 import { holder } from './field';
 import { formatTime } from './format';
-import { MiniMap } from './minimap';
+import { TrackMap } from './minimap';
+import { portrait } from './portraits';
+import { type Mark, posterSize, ticketsFor } from './tour';
 
 export interface VenueActions {
   select(id: string, variant: VariantId): void;
@@ -12,83 +15,149 @@ export interface VenueActions {
   back(): void;
 }
 
-const around = <T>(list: readonly T[], at: number, step: number): T => list[(at + step + list.length) % list.length];
-
-/** The venue `step` stops along the tour, wrapping round, in the same variant if it has it. */
-export function nextVenue(venues: readonly VenueDef[], { venue, variant }: Pick<GameView, 'venue' | 'variant'>, step: number): [id: string, variant: VariantId] {
-  const to = around(venues, venues.indexOf(venue), step);
-  return [to.id, variantsOf(to).includes(variant) ? variant : 'standard'];
-}
+/** What the poster says over the name of the venue. */
+const BILLING: Record<VariantId, string> = {
+  standard: 'LIVE AND LOUD!',
+  reverse: 'BACK TO FRONT!',
+  night: 'THE LATE SHOW!',
+  extended: 'THE LONG VERSION!',
+};
+const MARKS: Record<NonNullable<Mark>, string> = { finish: 'PLAYED', win: 'WON' };
 
 /** The variant `step` places down the list, wrapping round. */
 export function nextVariant(venue: VenueDef, variant: VariantId, step: number): VariantId {
   const variants = variantsOf(venue);
-  return around(variants, variants.indexOf(variant), step);
+  return variants[(variants.indexOf(variant) + step + variants.length) % variants.length];
 }
 
-/** Where to race: the stops of the tour along the top, and below them a map, the variants and the records of the one picked. */
+/** A record and the face of whoever holds it. */
+class RecordCard {
+  private face: HTMLElement;
+  private time: Readout;
+  private driver: Readout;
+  /** Whose face it is: '' for nobody's, undefined before the first. */
+  private shown: string | undefined;
+
+  constructor(parent: HTMLElement, label: string) {
+    const card = el('rr-holder', parent);
+    this.face = el('rr-holder-face', card);
+    const words = el('rr-holder-words', card);
+    el('rr-label', words, label);
+    this.time = new Readout('rr-time', words);
+    this.driver = new Readout('rr-holder-name', words);
+  }
+
+  set(roster: GameView['roster'], time: number | null, id: string | null, manual: boolean): void {
+    this.time.set(formatTime(time));
+    this.driver.set(time === null ? 'UP FOR GRABS' : holder(roster, id, manual) || 'NAME WITHHELD');
+    const face = id ?? '';
+    if (face === this.shown) return;
+    this.shown = face;
+    this.face.classList.toggle('rr-nobody', id === null);
+    if (id === null) this.face.textContent = '?';
+    else this.face.innerHTML = portrait(id, true);
+  }
+}
+
+/**
+ * Where to race, as the tour's poster: its dates in a strip, each with a pip per variant for how the player did, and
+ * below them the bill for the one picked, with its map, records and a ticket for every variant.
+ */
 export class VenueScreen {
-  private stops = new Map<string, HTMLElement>();
+  private stops = new Map<string, { stop: HTMLElement; pips: HTMLElement }>();
+  private poster: HTMLElement;
+  private billing: Readout;
   private name: Readout;
   private blurb: Readout;
-  private facts: Readout;
-  private map: MiniMap;
-  private variants: HTMLElement;
-  private bestLap: { time: Readout; driver: Readout };
-  private bestTotal: { time: Readout; driver: Readout };
+  private length: Readout;
+  private laps: Readout;
+  private map: TrackMap;
+  private tickets: HTMLElement;
+  private bestLap: RecordCard;
+  private bestTotal: RecordCard;
+  private variant: VariantId;
   /** What was last filled in. */
-  private shown: GameView['track'] | null = null;
+  private shown: { track: GameView['track'] | null; tour: GameView['tour'] | null } = { track: null, tour: null };
 
-  constructor(root: HTMLElement, { venues, track }: GameView, private actions: VenueActions) {
+  constructor(root: HTMLElement, { venues, variant, track }: GameView, private actions: VenueActions) {
+    this.variant = variant;
     const screen = el('rr-screen rr-venues', root);
-    el('rr-headline', screen, 'NEXT STOP');
+    const head = el('rr-tour-head', screen);
+    el('rr-headline', head, 'THE GLAMOUR PRIX');
+    el('rr-tour-year', head, '’8X TOUR');
 
-    const tour = el('rr-stops', screen);
-    keyCaps(el('rr-venue-keys', tour), CAPS.steer);
+    const dates = el('rr-stops', screen);
+    keyCaps(el('rr-venue-keys', dates), CAPS.steer);
     venues.forEach(({ id, name }, i) => {
-      const stop = button('rr-stop', tour, () => actions.select(id, 'standard'));
+      const stop = button('rr-stop', dates, () => actions.select(...nextVenue(venues, { venue: venues[i], variant: this.variant }, 0)));
       el('rr-stop-number', stop, String(i + 1));
-      el('rr-stop-name', stop, name.toUpperCase());
-      this.stops.set(id, stop);
+      const words = el('rr-stop-words', stop);
+      el('rr-stop-name', words, name.toUpperCase());
+      this.stops.set(id, { stop, pips: el('rr-stop-marks', words) });
     });
 
-    const plate = el('rr-plate rr-venue-plate', screen);
-    this.map = new MiniMap(plate, track);
-    const words = el('rr-venue-words', plate);
+    const poster = (this.poster = el('rr-poster', screen));
+    this.map = new TrackMap(el('rr-poster-map', poster), track, true);
+    const words = el('rr-poster-words', poster);
+    this.billing = new Readout('rr-poster-billing', words);
     this.name = new Readout('rr-venue-name', words);
     this.blurb = new Readout('rr-venue-blurb', words);
-    this.facts = new Readout('rr-label', words);
-    const record = (label: string) => {
-      const row = el('rr-row', words);
-      el('rr-label', row, label);
-      return { driver: new Readout('rr-label rr-record-driver', row), time: new Readout('rr-time', row) };
-    };
-    this.bestLap = record('BEST LAP');
-    this.bestTotal = record('BEST RACE');
-    const list = el('rr-variants', plate);
-    keyCaps(el('rr-venue-keys', list), CAPS.livery);
-    this.variants = el('rr-variant-list', list);
+    const facts = el('rr-facts', words);
+    this.length = new Readout('rr-fact', facts);
+    this.laps = new Readout('rr-fact', facts);
+    const records = el('rr-holders', words);
+    this.bestLap = new RecordCard(records, 'BEST LAP');
+    this.bestTotal = new RecordCard(records, 'BEST RACE');
+    const booth = el('rr-variants', poster);
+    keyCaps(el('rr-venue-keys', booth), CAPS.livery);
+    this.tickets = el('rr-variant-list', booth);
 
-    const foot = el('rr-select-foot', screen);
+    const foot = el('rr-venue-foot', screen);
     prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', actions.race);
     prompt(el('rr-prompts', foot), CAPS.back, 'DRIVERS', actions.back);
   }
 
-  update({ venue, variant, track, records, roster }: GameView): void {
-    this.bestLap.time.set(formatTime(records.bestLap));
-    this.bestLap.driver.set(holder(roster, records.bestLapDriver, records.bestLapManual));
-    this.bestTotal.time.set(formatTime(records.bestTotal));
-    this.bestTotal.driver.set(holder(roster, records.bestTotalDriver, records.bestTotalManual));
-    if (track === this.shown) return;
-    this.shown = track;
-    for (const [id, stop] of this.stops) stop.classList.toggle('rr-picked', id === venue.id);
-    this.name.set(venue.name.toUpperCase());
-    this.blurb.set(venue.blurb);
-    this.facts.set(`${(track.length / 1000).toFixed(1)} KM · ${track.def.laps} LAPS`);
-    this.map.setTrack(track);
-    this.variants.replaceChildren();
-    for (const v of variantsOf(venue)) {
-      button(v === variant ? 'rr-variant rr-picked' : 'rr-variant', this.variants, () => this.actions.select(venue.id, v)).append(v.toUpperCase());
+  update({ venues, venue, variant, track, records, roster, tour }: GameView): void {
+    this.bestLap.set(roster, records.bestLap, records.bestLapDriver, records.bestLapManual);
+    this.bestTotal.set(roster, records.bestTotal, records.bestTotalDriver, records.bestTotalManual);
+    this.variant = variant;
+    const { shown } = this;
+    if (track === shown.track && tour === shown.tour) return;
+    this.shown = { track, tour };
+
+    for (const v of venues) {
+      const { stop, pips } = this.stops.get(v.id)!;
+      stop.classList.toggle('rr-picked', v === venue);
+      pips.replaceChildren();
+      for (const ticket of ticketsFor(v, tour)) {
+        if (!ticket.onSale) continue;
+        const pip = el('rr-mark', pips);
+        pip.dataset.mark = ticket.mark ?? '';
+        pip.classList.toggle('rr-here', v === venue && ticket.variant === variant);
+      }
     }
+
+    this.tickets.replaceChildren();
+    for (const { variant: v, onSale, mark } of ticketsFor(venue, tour)) {
+      const ticket = button('rr-variant', this.tickets, () => this.actions.select(venue.id, v));
+      ticket.classList.toggle('rr-picked', v === variant);
+      ticket.disabled = !onSale;
+      el('rr-variant-name', ticket, v.toUpperCase());
+      const stub = el('rr-variant-stub', ticket);
+      if (mark) el('rr-mark', stub).dataset.mark = mark;
+      stub.append(onSale ? (mark ? MARKS[mark] : 'ADMIT ONE') : 'NOT ON SALE');
+    }
+
+    if (track === shown.track) return;
+    this.poster.dataset.colours = String(venues.indexOf(venue) % 4);
+    this.poster.dataset.variant = variant;
+    this.billing.set(BILLING[variant]);
+    this.name.set(venue.name.toUpperCase());
+    this.name.el.style.setProperty('--size', `${posterSize(venue.name).toFixed(2)}em`);
+    this.blurb.set(venue.blurb);
+    this.length.set(`${(track.length / 1000).toFixed(1)} KM`);
+    this.laps.set(`${track.def.laps} LAPS`);
+    this.map.setTrack(track);
+    replay(this.poster, 'rr-paste');
   }
 }

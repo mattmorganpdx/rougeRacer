@@ -51,6 +51,8 @@ if (phase === 'paused') {
 await reach(phase);
 for (const k of keys.split(',').filter(Boolean)) await page.keyboard.down(k);
 await page.waitForTimeout(Number(seconds) * 1000);
+// Not with an MC in mid-sentence, where there is time.
+if (phase === 'venue') await page.waitForFunction(() => !document.querySelector('.mc-talking'), null, { timeout: 20_000 });
 await page.screenshot({ path: out });
 await browser.close();
 await server.close();

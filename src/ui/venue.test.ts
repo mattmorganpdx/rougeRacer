@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { nextVenue } from '../race/venue-pick';
 import { neonBoardwalk, neonBoardwalkVenue } from '../track/tracks/neon-boardwalk';
 import type { VenueDef } from '../track/types';
 import { placeName } from './format';
-import { nextVariant, nextVenue } from './venue';
+import { nextVariant } from './venue';
 
 const long: VenueDef = { ...neonBoardwalkVenue, id: 'long', extended: neonBoardwalk };
 const short: VenueDef = { ...neonBoardwalkVenue, id: 'short', extended: undefined };

@@ -4,6 +4,12 @@ import type { KeyValueStore } from './records';
 
 const KEY = 'rouge-racer:venue';
 
+/** The venue `step` stops along the tour, wrapping round, in the same variant if it has it. */
+export function nextVenue(venues: readonly VenueDef[], { venue, variant }: { venue: VenueDef; variant: VariantId }, step: number): [id: string, variant: VariantId] {
+  const to = venues[(venues.indexOf(venue) + step + venues.length) % venues.length];
+  return [to.id, variantsOf(to).includes(variant) ? variant : 'standard'];
+}
+
 /** Where the race is, remembered across visits. Keeps working in memory if the store is missing, full or blocked. */
 export class VenuePick {
   venue: VenueDef;
