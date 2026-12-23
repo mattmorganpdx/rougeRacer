@@ -728,11 +728,20 @@ async function leaks() {
   console.log('\nTen times round the tour');
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
-  const holding = async () => {
+  const measure = async () => {
     await cdp.send('HeapProfiler.collectGarbage');
     const { metrics } = await cdp.send('Performance.getMetrics');
     const of = (name) => metrics.find((m) => m.name === name).value;
     return { nodes: of('Nodes'), listeners: of('JSEventListeners'), audio: of('AudioHandlers'), megabytes: of('JSHeapUsedSize') / 1e6 };
+  };
+  /** The music comes and goes, a hundred nodes or two at a time; what stays is what is there when there is least. */
+  const holding = async () => {
+    const audio = [];
+    for (let i = 0; i < 8; i++) {
+      audio.push((await measure()).audio);
+      await rest(0.4);
+    }
+    return { ...(await measure()), audio: Math.min(...audio) };
   };
   const round = async () => {
     for (const { name } of [...tracks.venues.slice(tracks.venues.indexOf(venue) + 1), ...tracks.venues.slice(0, tracks.venues.indexOf(venue) + 1)]) {
@@ -749,7 +758,6 @@ async function leaks() {
   for (let i = 0; i < 10; i++) await round();
   const after = await holding();
   expect('page nodes and listeners held', after.nodes - before.nodes + after.listeners - before.listeners, (n) => n <= 5);
-  // The music comes and goes, a few notes at a time.
   expect('audio nodes held', [before.audio, after.audio], ([a, b]) => b < a + 150);
   expect('megabytes held', [before.megabytes, after.megabytes].map((n) => Number(n.toFixed(1))), ([a, b]) => b < a + 6);
 }
