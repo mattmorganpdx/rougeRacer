@@ -7,6 +7,7 @@ import { TRICK_LINES } from './tricks';
  * it is a file of its own in the build: see `loadLines`.
  */
 export { BAND_LINES } from './lines-bands';
+export { EXTRA_LINES } from './lines-extra';
 export { CLASSIC_LINES, ZINGERS_THERE } from './lines-field';
 export { PRESENCE_LINES } from './lines-presence';
 

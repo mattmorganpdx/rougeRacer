@@ -59,6 +59,7 @@ const STAGED: Record<TrickId, Record<Hazard['phase'], { at: Place; culprit: Plac
   feedback: { warn: { at: [-4, 0], culprit: [17, 0] }, active: { at: [2, 0], culprit: [23, 0] } },
   inquiry: { warn: { at: [0, 0], culprit: [-25, 0] }, active: { at: [0, 0], culprit: [-25, 0] } },
   'synthia-encore': { warn: { at: [0, 0], culprit: [0, 0] }, active: { at: [0, 0], culprit: [0, 0] } },
+  bouquet: { warn: { at: [0, 0], culprit: [0, 0] }, active: { at: [0, 0], culprit: [0, 0] } },
 };
 
 const stagedTrick = ({ trick, phase }: DebugView) => (trick && trick in TRICKS ? { id: trick as TrickId, def: TRICKS[trick as TrickId] as TrickDef, phase: phase === 'warn' ? ('warn' as const) : ('active' as const) } : null);

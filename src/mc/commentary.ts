@@ -277,9 +277,14 @@ export class Commentary {
       this.cue('unlock', undefined, { driver, livery: name });
     });
 
-    bus.on('stopAnnounced', ({ rival }) => (rival === null ? this.cue('tourHub') : this.cue('rivalNamed', undefined, { rival })));
+    let opening = false;
+    bus.on('stopAnnounced', ({ stop, rival }) => {
+      opening = stop === 0;
+      if (rival === null) this.cue('tourHub');
+      else this.cue('rivalNamed', undefined, { rival });
+    });
     bus.on('stopFinished', ({ standingsBefore: before, standingsAfter: after }) => {
-      this.cue('standings', after < before ? 'up' : after > before ? 'down' : undefined, { place: after });
+      this.cue('standings', opening ? 'first' : after < before ? 'up' : after > before ? 'down' : undefined, { place: after });
     });
     bus.on('encoreUsed', () => (this.encore = true));
     bus.on('tourFinished', ({ place, cut }) => {

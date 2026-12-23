@@ -5,6 +5,7 @@ import { rivalsAt, stopsOf } from '../race/tour';
 import { lineDuration } from './commentary';
 import { fillLine, LINES, linesFor, loadLines, MAX_LINE_LENGTH } from './lines';
 import { BAND_LINES } from './lines-bands';
+import { EXTRA_LINES } from './lines-extra';
 import { CLASSIC_LINES, ZINGERS_THERE } from './lines-field';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
@@ -34,7 +35,7 @@ const MOMENTS: McSlot[] = [
 ];
 
 describe('line bank', () => {
-  const banks: McBank[] = [LINES, ...Object.values(BAND_LINES), ...Object.values(CLASSIC_LINES), ZINGERS_THERE, ...Object.values(PLAYER_LINES), ...Object.values(PRESENCE_LINES), ...venueBanks.map((b) => b.lines)];
+  const banks: McBank[] = [LINES, EXTRA_LINES, ...Object.values(BAND_LINES), ...Object.values(CLASSIC_LINES), ZINGERS_THERE, ...Object.values(PLAYER_LINES), ...Object.values(PRESENCE_LINES), ...venueBanks.map((b) => b.lines)];
   const written = banks.flatMap((bank) => entries(bank));
   const lines = written.flatMap(([, beats]) => beats.flat());
 
@@ -183,11 +184,17 @@ describe('line bank', () => {
   });
 
   it('has what each trick needs said about it, and names whoever is behind it', () => {
-    for (const [id, { answers, owner }] of Object.entries(TRICKS as Record<string, TrickDef>)) {
-      const wanted = [...(answers ? [] : ['trickWarn', 'trickHit', 'trickDodged']), ...(answers || 'driver' in owner ? ['trickOwn'] : [])];
+    for (const [id, { answers, owner, returned }] of Object.entries(TRICKS as Record<string, TrickDef>)) {
+      const wanted = [...(answers ? (returned ? ['trickHit'] : []) : ['trickWarn', 'trickHit', 'trickDodged']), ...(answers || 'driver' in owner ? ['trickOwn'] : [])];
       for (const category of wanted) expect(LINES[`${category}.${id}` as McSlot]?.length ?? 0, `${category}.${id}`).toBeGreaterThanOrEqual(3);
       if ('office' in owner) expect(fillLine('{rival}', { rival: owner.office })).toMatch(/^[A-Z]/);
     }
+  });
+
+  it('begins a sentence with a capital, whatever is put there', () => {
+    const facts = { place: 2, rival: 'razz' };
+    expect(fillLine('{place} on the tour! {place}, Rex. In {place}.', facts)).toBe('Second on the tour! Second, Rex. In second.');
+    expect(fillLine('{rival} is {place}. {nonsense}', facts)).toBe('Razz is second. {nonsense}');
   });
 
   it('only uses the facts each kind of line is given', () => {

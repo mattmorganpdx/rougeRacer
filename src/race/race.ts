@@ -165,7 +165,7 @@ export class Race {
     this.crossed++;
     if (index === this.gates.length - 1) this.completeLap();
     if (this.state.finished) return;
-    const bonus = this.track.def.checkpointBonus - this.fine;
+    const bonus = this.track.def.checkpointBonus - Math.ceil(this.fine);
     this.fine = 0;
     this.state.clock += bonus;
     this.bus.emit('checkpoint', { index, bonus });

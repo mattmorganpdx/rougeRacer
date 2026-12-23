@@ -25,7 +25,7 @@ export const VIDEO_LINES = {
   videoDrop: [
     both("What's happening? Why is it getting LOUDER?", 'This is the chorus. I have been looking forward to it.'),
     rex("Hold on to something! There's NOTHING to hold on to!"),
-    synthia('And now, all of the lights.'),
+    synthia('And now, every light I have.'),
   ],
   // A long combo has just been lost.
   videoMiss: [
@@ -42,7 +42,7 @@ export const VIDEO_LINES = {
   'videoGrade.s': [
     both("That was PERFECT! Why am I CRYING?", 'Because it was. We are keeping that take.'),
     synthia('That is exactly how I dreamed it. I do not say that.'),
-    synthia('Flawless. An encore, with my compliments.'),
+    synthia('Flawless. I have watched it back twice already.'),
   ],
   'videoGrade.c': [
     both('Was that good? I had my eyes CLOSED!', 'It was very relaxed. We will fix it in the edit.'),

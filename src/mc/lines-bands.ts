@@ -162,6 +162,16 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
   },
 
   misfires: {
+    'standings.up': [
+      both('A Misfire goes UP the table! Who SIGNED for that?', 'Arithmetic. It does not take envelopes.'),
+    ],
+    'standings.down': [
+      both('DOWN the table! What a SHAME! Is it? It IS!', 'You are smiling with your whole jacket, Rex.'),
+    ],
+    tourWon: [
+      both('A MISFIRE won the TOUR? The whole TOUR? HELP!', 'I have checked for a rule. So has Moxie.'),
+      both('Champion. A Misfire. I need to lie DOWN!', 'There is a sofa in the van. Under the cones.'),
+    ],
     'countdown.grid': [
       rex("I'm impartial! Go Lumi... go EVERYBODY!"),
     ],
@@ -363,6 +373,16 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
   },
 
   zingers: {
+    'standings.up': [
+      both('A Zinger goes UP! Good! Bad! UP!', 'Up is the only part we can be sure of.'),
+    ],
+    'standings.down': [
+      both('Down a place! They say it is DEEPER there!', 'It is lower. I would not say deeper.'),
+    ],
+    tourWon: [
+      both('A Zinger won the TOUR! For BOTH sides!', 'And against them. It is in the programme notes.'),
+      both('CHAMPION! Do they even LIKE trophies?', 'They have asked for one without a cup.'),
+    ],
     'countdown.retry': [
       rex('Again! With the Zingers! Hooray? HOORAY?'),
       synthia('Once more. They are calling it a remix.'),

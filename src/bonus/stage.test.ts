@@ -182,7 +182,7 @@ describe('its clock', () => {
 
 describe('the grade', () => {
   it('goes by accuracy', () => {
-    expect([1, 0.95, 0.949, 0.8, 0.79, 0.55, 0.54, 0].map(gradeOf)).toEqual(['S', 'S', 'A', 'A', 'B', 'B', 'C', 'C']);
+    expect([1, 0.97, 0.969, 0.8, 0.79, 0.55, 0.54, 0].map(gradeOf)).toEqual(['S', 'S', 'A', 'A', 'B', 'B', 'C', 'C']);
   });
 
   it('is worth 0 to 3 points, and an encore for an S', () => {

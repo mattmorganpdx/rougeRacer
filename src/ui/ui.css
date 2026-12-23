@@ -635,6 +635,9 @@
 .rr-clock-whole { font-size: 3em; line-height: 1; text-shadow: 0.07em 0.07em 0 var(--ink); }
 .rr-clock-tenth { font-size: 1.4em; text-shadow: 0.1em 0.1em 0 var(--ink); }
 .rr-low .rr-clock-face { animation: rr-alarm 0.5s steps(1) infinite; }
+/** What the next checkpoint is going to keep back, for as long as the stewards are looking into it. */
+.rr-fine { position: absolute; right: 100%; top: 0.9em; margin-right: 0.3em; padding: 0.05em 0.45em; font-size: 1.05em; white-space: nowrap; color: #fff; background: #e3122f; border: 0.12em solid var(--ink); transform: skewX(-9deg); }
+.rr-fine:empty { display: none; }
 .rr-bonus { position: absolute; left: 100%; top: 0.35em; margin-left: 0.1em; font-size: 2.1em; color: var(--yellow); text-shadow: 0.08em 0.08em 0 var(--ink); opacity: 0; }
 
 .rr-banner {
@@ -909,6 +912,7 @@
   .rr-ui { font-size: min(2.6vw, 1.9vh, 40px); }
   .rr-headline { font-size: 3em; }
   .rr-tower { font-size: 1.35em; }
+  .rr-fine { right: auto; left: 0; top: 4.4em; margin: 0; }
   .rr-bonus { left: 0; right: 0; top: 2.1em; margin: 0; text-align: center; }
   .rr-banner { top: 16.5em; }
   /* To the left of the laps and the map. */

@@ -55,7 +55,7 @@ export interface TrickContext {
 
 /** The part of the race clock that a trick can get at. */
 export interface TrickClock {
-  /** Seconds that the player's next checkpoint is going to award less. Back to 0 once it has. */
+  /** Seconds that the player's next checkpoint is going to award less, rounded up. Back to 0 once it has. */
   fine: number;
 }
 
@@ -86,6 +86,8 @@ export interface TrickDef {
    * at them. It harms nobody, so it needs no warning, and it comes on top of the tricks there are in a race.
    */
   answers?: true;
+  /** With `answers`: what it does to whoever it has got the better of, which is news to them (`trickResult`). */
+  returned?(car: CarState): void;
   /** Default `avoid`. With `take` it is no use to anybody outside it: getting in counts as the dodge. */
   advice?: Hazard['advice'];
   /** Seconds from `warn` to `active`. Never less than `MIN_WARNING`, whatever it says here. */
@@ -109,5 +111,5 @@ export interface TrickDef {
    * For a trick that is not about being in a place, instead of `effect`: asked every step while it is active what has come of
    * it for its target, `first` on the first of them. It is over with the answer, or as a dodge when its time is up.
    */
-  judge?(target: Readonly<Racer>, clock: TrickClock, step: { first: boolean }): TrickOutcome | null;
+  judge?(target: Readonly<Racer>, clock: TrickClock, step: { first: boolean; dt: number }): TrickOutcome | null;
 }

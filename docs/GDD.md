@@ -269,7 +269,7 @@ who set them, with an (M) if it was in a manual.
 | Back (menus) | Backspace | View |
 | Livery (driver select), variant (venue screen) | ↑ ↓ / W S | Left stick / D-pad |
 | Retry (results, pause), give up (tour hub, twice) | R | Y |
-| Next venue (results), difficulty (driver select, for a tour), skip the story (tour) | N | X |
+| Next venue (results), difficulty (driver select, for a tour), skip the story, or how much of it there is (tour) | N | X |
 | Automatic / manual (driver select), dirty tricks (venue screen) | T | Y |
 | Dirty trick, or the answer to one (in a race that has them) | F | Y |
 | Reduced flashing (pause) | T | — |
@@ -292,7 +292,10 @@ A career in twelve races, about forty minutes of driving, with one driver from s
   and for the bands, whose points are their members' together. On equal points, whoever has more of the better places is ahead. The tour
   is won on driver points.
 - **Encores.** Running out of time scores nothing. It can be taken back by driving the stop again, for one of three encores that have to last the
-  whole tour, or be left at that. Restarting from the pause screen takes one too. Running out of time with none left ends the tour.
+  whole tour, or be left at that. Running out of time with none left ends the tour.
+- **A race counts from its first checkpoint.** Until then it can be started over, or left, for nothing. From there on both take an encore: restarting
+  from the pause screen, and going on with a tour that was left in the middle of a race, by way of the title or by closing the page. The
+  pause screen says so. With none left, coming back is free, so that a browser that crashes never ends a tour.
 - **The rival** is whoever is nearest the player on points, of those at the next stop. They are named in the hub, and against the player alone they leave
   less room and move over to block (`AiProfile.grudge`).
 - **It gets harder** from leg to leg, and there are three difficulties: Opening Act, Headliner and Legend. Both work by adding to what the rivals
@@ -301,7 +304,7 @@ A career in twelve races, about forty minutes of driving, with one driver from s
 - What that should come to: a good player on Headliner is always in the top three and wins about half their tours; a first-timer gets to the end, in the middle
   of the table. On Legend the good player wins about one in five. `pnpm playtest tour` measures it.
 - **Saved after every race.** There is one tour under way at a time. It can be left at any point and gone on with from the title, at the stop it had
-  got to; a race left in the middle starts again. Finished tours are remembered: who, how hard, and which place.
+  got to; a race left in the middle starts again, for an encore. Finished tours are remembered: who, how hard, and which place.
 - It leaves Free Race alone: the driver, venue and marks there are as they were. Lap records and liveries count in both.
 
 ### 3.6 Dirty tricks
@@ -324,15 +327,18 @@ The Misfires cheat. On every stop of the tour, a little more of it in each leg, 
 |---|---|---|
 | **Cone spill** | Any Misfire | A stack of traffic cones rattles loose on the boot, and falls off in front of the car behind. Costs half the speed of anybody who drives through it |
 | **Spotlight** | Razz | A searchlight comes in from the side and finds the car ahead of her. In it the screen blooms, the steering is vague and the car slows. It follows, but slowly: drive out of it |
-| **Slick** | Squall | A pink puddle where she has just been, with a card on it that says sorry. Starts a slide nobody asked for, and takes nearly half the speed. Somebody who is sliding already goes straight through |
+| **Slick** | Squall | A pink puddle on the road where the Drizzle has just been, with a card on it that says sorry. If there is somebody nearer ahead than behind, a bottle of it thrown over them, to land a good second in front. Starts a slide nobody asked for, and takes nearly half the speed. Somebody who is sliding already goes straight through |
 | **Loophole** | Moxie, from the second leg | A length of barrier sinks into the ground, and there is a lane that is shorter than the road. It shuts three seconds later: follow her, or be left behind |
 | **Feedback** | Cortina, from the second leg | A jammer in the back of her car. In the beam behind her the car hiccups and the Glam drains, and SYNTHIA's map, places and gaps turn to noise until it stops. Pull out from behind her |
-| **Steward's inquiry** | Derek Payola, in the last race of a tour, once | The player is in the lead and not a Misfire: the next checkpoint is worth five seconds less. Holding a slide for a second before then, or Showtime, has the steward clapping instead of writing |
+| **Steward's inquiry** | Derek Payola, in the last race of a tour, once | The player is in the lead and not a Misfire: the next checkpoint is worth five seconds less. Every second of sliding on the way there talks the steward out of two of them, and Showtime out of all of it. The HUD shows what is left of the fine |
 
 **The player has a gadget too**, in any race with tricks. A Misfire has their own on a button, with the same warning as anybody else's. A Lumigram has
 **SYNTHIA's Encore**: two holograms of their car, which whatever is aimed at them goes for instead. It earns no Glam, so
 dodging is still the better answer. The button lights when there is somebody to use it on, or something to get out of, and takes 22 seconds to charge for a trick and 50 for
-an Encore. Rival Lumigrams think of theirs now and then. The Zingers have none: they consider gadgets a little eager.
+an answer. Rival Lumigrams think of theirs now and then.
+
+A **Zinger** has **the Bouquet**, from the second leg for the rivals and always for the player: not a gadget, a gesture. Two identical bunches of flowers, one for each side. Whatever was aimed at them takes the
+first, as with the Encore, and whoever did it finds the other on their windscreen, which costs them an eighth of their speed.
 
 **Reduced flashing** is a switch on the pause screen, and starts as the browser has it. The searchlight is then a slow, soft glow, the noise on the
 HUD stands still and the warning sign does not blink.
@@ -400,9 +406,9 @@ beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her el
 - **Scoring.** Being in the lane within 0.06 s of the beat is Perfect, within 0.15 s Good (worth 0.6 of it), otherwise a Miss. A bend goes by how much of
   it was held. Each hit builds the band, from drums alone to bass, beat, pads, arpeggio and tune; each miss takes a layer away. Sixteen in a row set off
   Showtime by themselves.
-- **The grade** is by accuracy: S from 95%, A from 80%, B from 55%, and C for turning up. On tour they are worth 3, 2, 1 and 0 points, and an S gives an
-  encore back. It is saved before it is shown.
-- **Paused**, a stage can be started over for free or, on tour, skipped for nothing. The best grade of each is remembered, and one that has been seen to its
+- **The grade** is by accuracy: S from 97%, which allows for about two slips in a song, A from 80%, B from 55%, and C for turning up. On tour they are worth 3, 2, 1 and 0 points, and an S gives an
+  encore back, if it is a first take: once there has been a gate, starting over or leaving and coming back is another take. It is saved before it is shown.
+- **Paused**, a stage can be started over or, on tour, skipped for nothing. The best grade of each is remembered, and one that has been seen to its
   end can be played again from the title, for the grade alone.
 - **In time.** The stage follows the clock of the sound card, allowing for how long the browser says sound takes to come out. Whoever hears it later than that
   can say so on the pause screen (Timing, 10 ms at a time). With the sound off it keeps its own time, and there is a metronome to look at: a line across
@@ -454,10 +460,11 @@ Next venue to the venue screen with the next of them picked.
   car's name, four ratings, automatic or manual and livery on the right. In the middle,
   their car on a turntable out at sea in front of the sunset. For a tour there is the difficulty to choose as well.
 - **Backstage**: what is said before a stop (§2.5), over the hub the first time it is reached. Rex, SYNTHIA and the rival as large portrait cards, one exchange
-  at a time. Confirm goes on to the next and Next skips the lot. The MCs at the bottom of the screen wait until it is over. It is not told again after a return from the title.
+  at a time. Confirm goes on to the next and Next skips the lot. The MCs at the bottom of the screen wait until it is over. It is not told again after a return from the title,
+  and what has been told on one tour is not told on the next. Next, in the hub, changes that: only what is new, all of it every time, or no story at all.
 - **Tour hub**: a tour poster with a map. The venues are pins with all their dates, each with how it went; the drives of this leg are drawn between them, solid once
   they are done, with the van on its way to the next. Below, the dates by leg with the bonus stage slots between them. Next to the map the standings, with how many places each
-  driver moved in the last race, and the bands. Then the next stop, the encores left, and the one to beat: their portrait, and a taunt that depends on which of the two is ahead.
+  driver moved in the last race, and the bands. Then the next stop, the encores left, and the one to beat: their portrait, and a taunt that depends on which of the two is ahead, another one every time.
 - **Closing screen**, in three pages: the ending, with a headline and a tale for the player's band, a word from the champion, and the gold record or
   whatever else it has unlocked; the final tables; and the credits, which roll to the song of the last venue with its chorus open.
 - **Venue**: a tour poster, "The Glamour Prix". The venues along the top, each with a mark per variant: a
@@ -510,7 +517,7 @@ Next venue to the venue screen with the next of them picked.
   extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
   `theme` and `song`, which are looked up in a registry each, and `night` is a flag for the two of them to read. Its id,
   `venue` or `venue:variant`, is what records are kept under. The renderer builds a `World` per track and disposes of it on
-  a change of venue. The lines about each driver are a file of their own too, fetched while the title is up. Themes are fetched one by one: the one for the venue last picked before the title, the others
+  a change of venue. The lines about each driver, and those about the bands and the tour, are files of their own too, fetched while the title is up. Themes are fetched one by one: the one for the venue last picked before the title, the others
   while the title is up. `Game` will not start a race until the theme is there (`GameView.ready`).
 - **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
@@ -518,8 +525,9 @@ Next venue to the venue screen with the next of them picked.
   modules subscribe. No presentation module mutates sim state.
 - **A tour is data, and so is its state.** `race/tour.ts` has plain functions from one state to the next and everything worked out from it: standings, the rival, what comes
   next. `Game` applies them and saves the result after every race.
-- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which part of its story has been told, the last driver and venue, the transmission, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, and settings.
-- **The screens of the tour are fetched** with their story while the title is up, like the themes, and are not part of what has to arrive before the first race.
+- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which scenes of its story have been told, the last driver and venue, the transmission, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, and settings.
+- **The screens of the tour are fetched** with their story while the title is up, like the themes, and so are the Music Videos with their songs (`bonus/play.ts`). They are not part of what has to arrive before the first race;
+  if somebody gets to one before it does, Confirm waits for it.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB of JS before the first race, whichever venue it is at, and
   < 60 kB more for each other venue, both of which the build enforces (`vite.config.ts`); no network requests once the title has been
   up for a moment.

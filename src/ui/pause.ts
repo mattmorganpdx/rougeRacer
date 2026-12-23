@@ -57,8 +57,8 @@ export class PauseScreen {
     this.again.el.parentElement!.hidden = !canRetry;
     // Going on with the tour later is starting over by another name.
     const forfeits = canSkip && tour?.state.underway && !bonus?.retake;
-    this.again.set(retryCosts ? encoreLabel(tour) : forfeits ? 'RESTART · NO MORE ENCORE' : 'RESTART');
-    this.leave.set(retryCosts && canRetry ? 'QUIT · TAKES AN ENCORE' : 'QUIT');
+    this.again.set(retryCosts ? encoreLabel(tour) : forfeits ? 'RESTART · NO ENCORE' : 'RESTART');
+    this.leave.set(retryCosts && canRetry ? 'QUIT · −1 ENCORE' : 'QUIT');
     this.skip.el.parentElement!.hidden = !canSkip;
     this.timing.el.parentElement!.hidden = bonus === null;
     this.timing.set(timingLabel(options.timing));

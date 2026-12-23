@@ -160,7 +160,7 @@ export class TrickDirector {
     this.live.push({ def, hazard, self, immune: !('office' in owner), inside: new Map(), seen: new Set(), fooled: new Set(), coming: false, settled: target === null });
     this.list();
     this.announce(hazard, hazard.phase);
-    if (def.answers) this.decoy(self);
+    if (def.answers) this.decoy(self, hazard, def);
     else this.consider(target);
   }
 
@@ -201,12 +201,17 @@ export class TrickDirector {
     return this.options.racers[0];
   }
 
-  /** Everything aimed at them goes for the hologram instead. */
-  private decoy(self: Racer): void {
+  /** Everything aimed at them goes for what this `answer` has put up instead, and whoever did it may have something coming. */
+  private decoy(self: Racer, answer: Hazard, { returned }: TrickDef): void {
     for (const trick of this.live) {
       if (trick.hazard.target !== self.id || trick.hazard.advice === 'take') continue;
       trick.hazard.decoyed = true;
       this.miss(trick, self);
+      const culprit = trick.self;
+      if (!returned || !trick.immune || culprit.finished) continue;
+      returned(culprit.car);
+      settleCar(culprit.car, culprit.spec, this.options.track);
+      this.result(answer, culprit.id, 'hit');
     }
   }
 
@@ -229,7 +234,7 @@ export class TrickDirector {
       this.announce(hazard, 'active');
       return;
     }
-    if (def.judge) return this.judge(trick, hazard.time <= dt);
+    if (def.judge) return this.judge(trick, hazard.time <= dt, dt);
 
     if (def.effect) for (const racer of this.options.racers) this.touch(trick, racer, dt);
     const over = hazard.time >= def.duration;
@@ -277,12 +282,12 @@ export class TrickDirector {
     trick.coming = coming;
   }
 
-  private judge(trick: Live, first: boolean): void {
+  private judge(trick: Live, first: boolean, dt: number): void {
     const { hazard, def, settled } = trick;
     const clock = this.options.clock!;
     const target = this.targetOf(hazard);
     const over = settled || !target || hazard.time >= def.duration;
-    const outcome = over ? 'dodged' : def.judge!(target, clock, { first });
+    const outcome = over ? 'dodged' : def.judge!(target, clock, { first, dt });
     if (outcome === null) return;
     clock.fine = 0;
     if (!settled && target) {

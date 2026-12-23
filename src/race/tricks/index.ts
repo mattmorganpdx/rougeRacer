@@ -1,3 +1,4 @@
+import { bouquet } from './bouquet';
 import { coneSpill } from './cone-spill';
 import { feedback } from './feedback';
 import { inquiry } from './inquiry';
@@ -20,6 +21,7 @@ export const TRICKS = {
   feedback,
   inquiry,
   'synthia-encore': synthiaEncore,
+  bouquet,
 } satisfies Record<string, TrickDef>;
 
 export type TrickId = keyof typeof TRICKS;

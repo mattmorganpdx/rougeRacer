@@ -1,11 +1,16 @@
 import { startDrift } from '../../car/physics';
-import { chaser } from './road';
+import { chaser, gapAlong, leaderOf } from './road';
+import type { Track } from '../../track/types';
+import type { Racer } from '../racers';
 import type { TrickContext, TrickDef, TrickSpot } from './types';
 
 /** Metres from the middle of the car to that of the puddle. */
 const DROP = 5;
 /** Metres behind that somebody has to be: far enough to see it, near enough for it to be meant for them. */
 const REACH = [22, 70] as const;
+/** Metres ahead that somebody has to be to have one thrown over them, the seconds they have left once it has landed, and the metres it keeps from the walls. */
+const THROWN = { reach: [15, 90], notice: 1.2, clear: 3.5 } as const;
+const WARN = 1.5;
 const LEAST_SPEED = 28;
 /** Of the speed of whoever slips on it. */
 const KEPT = 0.55;
@@ -16,22 +21,42 @@ const GLAM = 0.15;
 /** Steering beyond this says which way they are turning. */
 const TURNING = 0.15;
 
+/** Whether this one comes down ahead of Squall. The others drip off the back of the car. */
+export const isThrown = ({ s }: TrickSpot, { car }: Pick<Racer, 'car'>, { length }: Track): boolean => gapAlong(car.s, s, length) > 0;
+
 const behind = ({ self, track }: TrickContext): TrickSpot => ({ s: track.sampleAt(self.car.s - DROP).s, lateral: self.car.lateral });
 
-/** Squall leaves a pink puddle where she has just been, which is where everybody else is about to be, and feels terrible about it. */
+/** On the road in front of somebody ahead, where they will be soon after it has landed. Null if that is past the flag. */
+function over({ car }: Readonly<Racer>, track: Track): TrickSpot | null {
+  const at = car.progress + car.speed * (WARN + THROWN.notice);
+  if (at > track.length * track.def.laps) return null;
+  const { s, width } = track.sampleAt(at);
+  const most = width / 2 - THROWN.clear;
+  return { s, lateral: Math.min(most, Math.max(-most, car.lateral)) };
+}
+
+/**
+ * Squall leaves a pink puddle just behind, which is where everybody else is about to be, or throws a bottle of it over whoever is ahead,
+ * if they are nearer, and feels terrible about it.
+ */
 export const slick: TrickDef = {
   owner: { driver: 'squall' },
   level: 1,
-  warn: 1.5,
+  warn: WARN,
   duration: 9,
   size: { halfLength: 3, halfWidth: 1.9 },
   trigger(ctx) {
     const { self, racers } = ctx;
     if (self.car.speed < LEAST_SPEED) return null;
-    const target = chaser(self, racers, ...REACH);
-    return target && { ...behind(ctx), target: target.id };
+    const [after, before] = [chaser(self, racers, ...REACH), leaderOf(self, racers, ...THROWN.reach)];
+    const away = (r: Readonly<Racer> | null) => (r ? Math.abs(r.car.progress - self.car.progress) : Infinity);
+    if (before && away(before) < away(after)) {
+      const spot = over(before, ctx.track);
+      if (spot) return { ...spot, target: before.id };
+    }
+    return after && { ...behind(ctx), target: after.id };
   },
-  move: (hazard, ctx) => (hazard.phase === 'warn' ? behind(ctx) : hazard),
+  move: (hazard, ctx) => (hazard.phase === 'active' || isThrown(hazard, ctx.self, ctx.track) ? hazard : behind(ctx)),
   effect(car, spec, { first, bus }) {
     if (!first) return;
     // Sliding already, and on purpose: a puddle is nothing to them.

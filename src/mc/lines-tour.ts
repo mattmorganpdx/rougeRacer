@@ -27,8 +27,14 @@ export const TOUR_LINES = {
     both('No change in the table! Is that good?', '{place} place remains {place} place.'),
     synthia('Tour standings updated. You are {place}, as before.'),
   ],
+  // There was no table before.
+  'standings.first': [
+    both('We have a TABLE! With NUMBERS in it!', '{place}, on a very new list.'),
+    both('One down, eleven to go! How does it LOOK?', '{place}. It is early. Do sit down.'),
+    synthia('The first points are in. You are {place}.'),
+  ],
   'standings.up': [
-    both("Up the table! We're going UP!", 'To {place}. Mind the lighting rig.'),
+    both("Up the table! Somebody's going UP!", 'To {place}. Mind the lighting rig.'),
     both('{place} on the tour! Print new posters!', 'I have moved your name up a line.'),
     synthia('The standings approve. You are now {place}.'),
   ],

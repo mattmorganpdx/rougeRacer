@@ -12,7 +12,7 @@ const OFFICES: Readonly<Record<string, string>> = { derek: 'Derek' };
 
 const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 
-/** Puts names and numbers into a line. */
+/** Puts names and numbers into a line, with a capital where a sentence begins with one. */
 export function fillLine(text: string, { rival, place, speed, driver, livery }: McFacts): string {
   const words: Record<string, string | undefined> = {
     rival: findDriver(rival)?.name ?? OFFICES[rival ?? ''] ?? rival ?? undefined,
@@ -21,7 +21,12 @@ export function fillLine(text: string, { rival, place, speed, driver, livery }: 
     driver: findDriver(driver)?.name ?? driver,
     livery,
   };
-  return text.replace(/\{(\w+)\}/g, (token, key: string) => words[key] ?? token);
+  return text.replace(/\{(\w+)\}/g, (token, key: string, at: number) => {
+    const word = words[key];
+    if (word === undefined) return token;
+    const begins = at === 0 || /[.!?] $/.test(text.slice(0, at));
+    return begins ? word[0].toUpperCase() + word.slice(1) : word;
+  });
 }
 
 /**
@@ -176,7 +181,7 @@ export const LINES = {
     synthia('Places, everyone. Rex, that one is not yours.'),
   ],
   'raceStart.field': [
-    both("Derek Payola's waving from the stewards' box!", 'He is not a steward. He has a key.'),
+    both("Derek Payola's waving from the stewards' box!", 'Not a steward. There is, however, a key.'),
     synthia('Lights out. Eight cars ahead. All of them passable.'),
   ],
 
@@ -493,7 +498,7 @@ weigh(linesOf(venueBanks.filter((b) => b.player)), 4);
 
 /** `PLAYER_LINES` and the rest of the bank, once they are here. */
 let players: Readonly<Record<string, McBank>> = {};
-let more: Pick<typeof import('./lines-more'), 'BAND_LINES' | 'CLASSIC_LINES' | 'ZINGERS_THERE' | 'PRESENCE_LINES'> | null = null;
+let more: Pick<typeof import('./lines-more'), 'BAND_LINES' | 'EXTRA_LINES' | 'CLASSIC_LINES' | 'ZINGERS_THERE' | 'PRESENCE_LINES'> | null = null;
 
 /** Most of the bank is in two files of their own, as nobody needs it on the title. Until they have come, `linesFor` does without. */
 export async function loadLines(): Promise<void> {
@@ -538,7 +543,7 @@ export function linesFor(player: string | null, field = false, place?: McPlace, 
   const racing = field ? [player ?? '', ...rivals] : [player ?? ''];
   const zingers = racing.some((id) => findDriver(id)?.band === 'zingers');
   const company = field && band ? (zingers ? more?.ZINGERS_THERE : more?.CLASSIC_LINES[band]) : undefined;
-  const banks = [band && more?.BAND_LINES[band], company, players[player ?? ''], ...racing.map((id) => more?.PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
+  const banks = [more?.EXTRA_LINES, band && more?.BAND_LINES[band], company, players[player ?? ''], ...racing.map((id) => more?.PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
   const slots = Object.entries(LINES) as [McSlot, McBeat[]][];
   return Object.fromEntries(
     slots.map(([slot, beats]) => {

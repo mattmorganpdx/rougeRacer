@@ -3,8 +3,8 @@ import type { TrickContext, TrickDef } from './types';
 
 /** Seconds off the next checkpoint. */
 const FINE = 5;
-/** Seconds of sliding that win the stewards over. */
-const SHOW = 1;
+/** Seconds of it that a second of sliding wins back. */
+const CHARM = 2;
 const WARN = 3;
 /** Seconds there have to be from the announcement to the checkpoint, so that there is a corner to slide in. */
 const NOTICE = 11;
@@ -26,7 +26,8 @@ const over = ({ self, racers, track }: TrickContext) => {
 
 /**
  * Derek Payola has a word with a steward, who finds something to look into about the car in the lead: the next checkpoint
- * is worth less. Unless they put on a show first. A steward who is clapping is not writing.
+ * is worth less. Unless they put on a show first: every slide on the way there takes something off it, and Showtime all of it. A steward
+ * who is clapping is not writing.
  */
 export const inquiry: TrickDef = {
   owner: { office: 'derek', for: 'misfires' },
@@ -43,9 +44,11 @@ export const inquiry: TrickDef = {
   move(hazard, { racers }) {
     return racers.find((r) => r.id === hazard.target)?.car ?? hazard;
   },
-  judge({ car }, clock, { first }) {
-    if (car.driftTime >= SHOW || car.showtime > 0) return 'dodged';
+  judge({ car }, clock, { first, dt }) {
     if (first) clock.fine = FINE;
-    return clock.fine > 0 ? null : 'hit';
+    // The checkpoint has had it.
+    if (clock.fine === 0) return 'hit';
+    if (car.drifting) clock.fine = Math.max(0, clock.fine - CHARM * dt);
+    return car.showtime > 0 || clock.fine === 0 ? 'dodged' : null;
   },
 };

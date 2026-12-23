@@ -16,7 +16,7 @@ export interface HubActions {
   changeStory(): void;
 }
 
-const STORY: Record<StoryOption, string> = { new: 'STORY: WHAT IS NEW', all: 'STORY: ALL OF IT', off: 'STORY: OFF' };
+const STORY: Record<StoryOption, string> = { new: 'STORY: NEW', all: 'STORY: ALL', off: 'STORY: OFF' };
 
 /** Milliseconds in which giving up has to be confirmed. */
 const SURE = 3000;

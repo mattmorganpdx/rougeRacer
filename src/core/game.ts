@@ -108,6 +108,8 @@ export interface GameView {
   readonly hazards: readonly Readonly<Hazard>[];
   /** Whether Free Race has them. */
   readonly tricksOn: boolean;
+  /** Whole seconds that the player's next checkpoint is going to award less on account of one of them. */
+  readonly fine: number;
   /** The player's own trick, or answer to one: `CarInput.trick` sets it off. Null for a driver who has none, and in a race without tricks. */
   readonly gadget: Gadget | null;
 }
@@ -291,6 +293,10 @@ export class Game implements GameView {
 
   get gadget(): Gadget | null {
     return this.tricks?.gadget ?? null;
+  }
+
+  get fine(): number {
+    return Math.ceil(this.currentRace.fine);
   }
 
   get tricksOn(): boolean {

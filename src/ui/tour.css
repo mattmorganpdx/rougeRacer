@@ -12,6 +12,8 @@
 
 .rr-hub { box-sizing: border-box; padding: 0.75em 1em 0; background: linear-gradient(#1a0833d9, #1a083360 45%, #1a083340 70%, #1a0833a6); }
 .rr-hub .rr-headline { font-size: 2.1em; }
+/* Three of them, between the cards of the MCs. */
+.rr-hub .rr-prompts { font-size: 0.6em; gap: 0.5em; }
 .rr-hub-columns { flex: 1; min-height: 0; display: flex; align-items: center; gap: 1.3em; }
 .rr-hub-bill { display: flex; flex-direction: column; gap: 0.6em; width: 37em; }
 .rr-hub .rr-plate, .rr-tour-end .rr-plate, .rr-tally .rr-plate { transform: skewX(-4deg); }

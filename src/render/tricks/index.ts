@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type Hazard, type TrickId, TRICKS } from '../../race/tricks';
 import { disposeTree } from '../world';
+import { bouquet } from './bouquet';
 import { coneSpill } from './cone-spill';
 import { feedback } from './feedback';
 import { inquiry } from './inquiry';
@@ -20,6 +21,7 @@ const LOOKS: Readonly<Record<TrickId, (hazard: Readonly<Hazard>, scene: TrickSce
   feedback,
   inquiry,
   'synthia-encore': ({ by }, { racers }) => synthiaEncore(racers.get(by), TRICKS['synthia-encore'].duration),
+  bouquet: () => bouquet(TRICKS.bouquet.duration),
 };
 
 /** Draws the dirty tricks that are on the road, and a sign over whoever is about to do one. */

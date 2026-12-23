@@ -13,4 +13,5 @@ export const TRICK_CUES: Readonly<Record<TrickId, { cue: StingerName; thump?: nu
   feedback: { cue: 'trickFeedback' },
   inquiry: { cue: 'trickInquiry' },
   'synthia-encore': { cue: 'trickEncore' },
+  bouquet: { cue: 'trickBouquet', thump: 3 },
 };
