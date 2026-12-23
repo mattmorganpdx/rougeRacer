@@ -1,12 +1,11 @@
-import { type Action, DEFAULT_BINDINGS } from '../core/bindings';
 import { EventBus, type GameEvents } from '../core/events';
 import { Game } from '../core/game';
-import { Input } from '../core/input';
 import { STEP } from '../core/loop';
 import type { Transmission } from '../core/transmission';
 import type { DriverDef } from '../race/roster';
 import type { Track } from '../track/types';
-import { Bot, type BotKeys, type BotProfile } from './bot';
+import { Bot, type BotProfile } from './bot';
+import { BotKeyboard, packKeys } from './bot-keys';
 import { FieldWatch } from './field-watch';
 
 export interface GateReport {
@@ -52,9 +51,6 @@ export interface PlaytestReport {
   field: Pick<FieldWatch, 'racers' | 'contacts' | 'leadChanges'> | null;
 }
 
-const KEYS = ['left', 'right', 'throttle', 'brake', 'showtime', 'shiftUp', 'shiftDown'] as const satisfies readonly (keyof BotKeys & Action)[];
-export const packKeys = (keys: Readonly<BotKeys>): number => KEYS.reduce((bits, k, i) => bits | (keys[k] ? 1 << i : 0), 0);
-
 /** Seconds of racing after which a bot that is stuck gives up. */
 const GIVE_UP = 600;
 
@@ -66,8 +62,8 @@ const GIVE_UP = 600;
 export function playtest(track: Track, driver: DriverDef, profile: BotProfile, rivals: readonly DriverDef[] = [], transmission: Transmission = 'automatic'): PlaytestReport {
   const spec = profile.driftChance > 0 ? driver.spec : { ...driver.spec, driftMinSpeed: Infinity };
   const bus = new EventBus();
-  const target = new EventTarget();
-  const input = new Input({ target, pads: () => [] });
+  const keyboard = new BotKeyboard();
+  const { input } = keyboard;
   const game = new Game({ track: track.def.id, roster: [{ ...driver, spec }, ...rivals], pick: driver.id, transmission, bus });
   const bot = new Bot(track, spec, profile);
 
@@ -116,22 +112,13 @@ export function playtest(track: Track, driver: DriverDef, profile: BotProfile, r
   });
   bus.on('raceFinish', () => report.gates.push({ lap: game.race.lap, index: track.def.checkpoints.length, spare: game.race.clock }));
 
-  const held = new Set<string>();
-  const hold = (action: (typeof KEYS)[number], on: boolean) => {
-    const code = DEFAULT_BINDINGS[action].keys[0];
-    if (held.has(code) === on) return;
-    if (on) held.add(code);
-    else held.delete(code);
-    target.dispatchEvent(Object.assign(new Event(on ? 'keydown' : 'keyup', { cancelable: true }), { code, repeat: false }));
-  };
-
   game.start();
   while (game.phase === 'countdown') game.update(STEP, input.read(STEP).car);
   const watch = rivals.length > 0 ? new FieldWatch(game, bus) : null;
   while (game.phase === 'racing' && game.race.elapsed < GIVE_UP) {
     const keys = bot.update(game.car, STEP);
     report.keys.push(packKeys(keys));
-    for (const k of KEYS) hold(k, keys[k]);
+    keyboard.press(keys);
     game.update(STEP, input.read(STEP).car);
     watch?.step();
 

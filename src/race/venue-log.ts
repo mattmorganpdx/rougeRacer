@@ -1,19 +1,21 @@
 import { hasRaceTime, type KeyValueStore } from './records';
-import type { Feat } from './wardrobe';
+import type { RaceFeat } from './unlocks';
 
-const KEY = 'rouge-racer:tour';
-const FEATS: readonly Feat[] = ['finish', 'win'];
+const KEY = 'rouge-racer:venue-log';
+/** Where it was kept before there was a tour to be in the middle of. */
+const OLD_KEY = 'rouge-racer:tour';
+const FEATS: readonly RaceFeat[] = ['finish', 'win'];
 
-/** What the player has done in races on each track, by track id. Tracks they have not finished a race on are left out. */
-export type TourMarks = Readonly<Record<string, readonly Feat[]>>;
+/** What the player has done in Free Race on each track, by track id. Tracks they have not finished a race on are left out. */
+export type VenueMarks = Readonly<Record<string, readonly RaceFeat[]>>;
 
 /**
- * How far the player has got on the tour, as whoever they drove. Unlike a time, a win still counts after the layout has
+ * How far the player has got round the venues in Free Race, as whoever they drove. Unlike a time, a win still counts after the layout has
  * been changed. Keeps working in memory if the store is missing, full or blocked.
  */
-export class TourLog {
+export class VenueLog {
   /** Another object whenever something is added. */
-  marks: TourMarks;
+  marks: VenueMarks;
 
   /** `ids` are the tracks to look for in saves from before this was kept, which only tell of races finished. */
   constructor(
@@ -26,7 +28,7 @@ export class TourLog {
   }
 
   /** Adds to what has been done on this track, and saves if any of it is new. */
-  add(id: string, feats: readonly Feat[]): void {
+  add(id: string, feats: readonly RaceFeat[]): void {
     const before = this.marks[id] ?? [];
     const after = FEATS.filter((feat) => before.includes(feat) || feats.includes(feat));
     if (after.length === before.length) return;
@@ -38,9 +40,9 @@ export class TourLog {
     }
   }
 
-  private saved(): Record<string, readonly Feat[]> {
+  private saved(): Record<string, readonly RaceFeat[]> {
     try {
-      const saved: Record<string, unknown> = Object(JSON.parse(this.store?.getItem(KEY) ?? '{}'));
+      const saved: Record<string, unknown> = Object(JSON.parse(this.store?.getItem(KEY) ?? this.store?.getItem(OLD_KEY) ?? '{}'));
       const known = Object.entries(saved).map(([id, feats]) => [id, FEATS.filter((feat) => Array.isArray(feats) && feats.includes(feat))] as const);
       return Object.fromEntries(known.filter(([, feats]) => feats.length > 0));
     } catch {

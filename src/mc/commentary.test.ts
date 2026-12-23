@@ -6,6 +6,7 @@ import { Commentary } from './commentary';
 import { linesFor } from './lines';
 import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
+import { PRESENCE_LINES } from './lines-presence';
 import { seeded } from './seeded';
 import type { McBank, McCaption } from './types';
 
@@ -718,5 +719,102 @@ describe('Commentary on the field', () => {
     const texts = heard.map((c) => c.text);
     expect(texts.length).toBeGreaterThan(24);
     expect(texts.some((t, i) => texts.slice(Math.max(0, i - 4), i).includes(t))).toBe(false);
+  });
+});
+
+describe('on tour', () => {
+  let bus: EventBus;
+  let mc: Commentary;
+  let slots: string[];
+  let texts: string[];
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) mc.update(1 / 60);
+  };
+  beforeEach(() => {
+    bus = new EventBus();
+    mc = new Commentary(bus, { random: seeded(3), total: 9, venue: 'neon-boardwalk' });
+    [slots, texts] = [[], []];
+    mc.onCaption((c) => {
+      if (!c) return;
+      slots.push(c.slot);
+      texts.push(c.text);
+    });
+    bus.emit('gridReset', { player: 'kit' });
+  });
+  const hub = (rival: string | null) => {
+    bus.emit('phase', { phase: 'tour', previous: 'results' });
+    bus.emit('stopAnnounced', { stop: 1, rival });
+  };
+  const once = () => slots.filter((s, i) => s !== slots[i - 1]);
+
+  it('welcomes the player to the hub, names the rival, and then introduces the venue', () => {
+    hub('moxie');
+    run(14);
+    expect(once().slice(0, 2)).toEqual(['rivalNamed', 'venueIntro']);
+    expect(texts.slice(0, 2).join()).toContain('Moxie');
+  });
+
+  it('has no rival to name before the first stop', () => {
+    hub(null);
+    run(1);
+    expect(slots).toEqual(['tourHub']);
+  });
+
+  it('follows the result with the standings', () => {
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+    bus.emit('raceFinish', { totalTime: 190, bestLap: 62, record: false, position: 2, total: 9 });
+    bus.emit('phase', { phase: 'results', previous: 'racing' });
+    bus.emit('stopFinished', { points: 9, standingsBefore: 4, standingsAfter: 2 });
+    run(14);
+    expect(once()).toEqual(['finish.podium', 'standings.up']);
+    expect(texts.join()).toContain('second');
+  });
+
+  it('starts an encore as one', () => {
+    bus.emit('encoreUsed', { left: 1 });
+    bus.emit('gridReset', { player: 'kit' });
+    bus.emit('phase', { phase: 'countdown', previous: 'results' });
+    bus.emit('countdown', { n: 3 });
+    expect(slots).toEqual(['countdown.encore']);
+  });
+
+  it.each([
+    [{ place: 1, bandPlace: 1, cut: false }, 'tourWon'],
+    [{ place: 4, bandPlace: 1, cut: false }, 'tourLost'],
+    [{ place: 1, bandPlace: 1, cut: true }, 'tourLost.cut'],
+  ])('has the last word on a tour that ends with %o', (end, slot) => {
+    bus.emit('phase', { phase: 'tour', previous: 'results' });
+    bus.emit('tourFinished', end);
+    run(1);
+    expect(slots).toEqual([slot]);
+  });
+
+  it('warns the player of a trick, over anything less urgent, and says what came of it', () => {
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+    bus.emit('checkpoint', { index: 0, bonus: 20 });
+    run(0.2);
+    const cones = { id: 'cone-spill', by: 'moxie', target: 'kit', at: 100 } as const;
+    bus.emit('trick', { ...cones, phase: 'warn' });
+    run(0.2);
+    bus.emit('trick', { ...cones, phase: 'active' });
+    run(1);
+    bus.emit('trickResult', { id: 'cone-spill', by: 'moxie', who: 'kit', result: 'hit' });
+    run(8);
+    expect(once()).toEqual(['checkpoint', 'trickWarn.cone-spill', 'trickHit.cone-spill']);
+    expect(texts.join()).toContain('Moxie');
+  });
+
+  it('leaves tricks on others alone', () => {
+    bus.emit('phase', { phase: 'racing', previous: 'countdown' });
+    bus.emit('trick', { id: 'cone-spill', by: 'moxie', target: 'rev', phase: 'warn', at: 100 });
+    bus.emit('trickResult', { id: 'cone-spill', by: 'moxie', who: 'rev', result: 'dodged' });
+    run(3);
+    expect(slots).toEqual([]);
+  });
+
+  it('only talks about who is there', () => {
+    const [gag] = PRESENCE_LINES.glim.raceStart!;
+    expect(linesFor('kit', true).raceStart).toContain(gag);
+    expect(linesFor('kit', true, undefined, ['razz', 'moxie']).raceStart).not.toContain(gag);
   });
 });

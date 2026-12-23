@@ -4,12 +4,13 @@
 
 A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Nine drivers to
 pick from, eight rivals, four venues, each also in reverse, at night and the long way round, and a clock that only checkpoints can feed.
+Race anywhere in Free Race, or take one driver on the Glamour Prix tour: twelve stops, points, a rival, three encores, and Misfires who cheat.
 
 ![Razz off the back of the grid on Neon Boardwalk, with Kit alongside and the pack ahead](docs/screens/field.png)
 
 ![Tonight's line-up: Cortina and the Duchess on the turntable, in the Crown Jewels livery](docs/screens/select.png)
 
-## The tour
+## The venues
 
 | | |
 |---|---|
@@ -27,16 +28,17 @@ pnpm dev
 
 | | Keyboard | Gamepad |
 |---|---|---|
-| Steer, choose a driver or venue | ← → or A D | Left stick or D-pad |
+| Steer, choose from the title, a driver or a venue | ← → or A D | Left stick or D-pad |
 | Throttle | ↑ or W | RT or A |
 | Brake / reverse | ↓ or S | LT or X |
 | Showtime | Space | B |
 | Change up / down (manual only) | E / Q | RB / LB |
 | Pause | Esc or P | Start |
 | Start / continue | Enter or Space | A |
-| Retry (results, pause) | R | Y |
-| Back (driver select, venue, results, pause) | Backspace | View |
-| Automatic or manual gearbox (driver select) | T | Y |
+| Retry (results, pause; on tour it takes an encore), give up the tour (hub, twice) | R | Y |
+| Back (driver select, venue, hub, results, pause) | Backspace | View |
+| Next venue (results), tour difficulty (driver select) | N | X |
+| Automatic or manual gearbox (driver select), dirty tricks (venue) | T | Y |
 | Livery (driver select), variant (venue screen) | ↑ ↓ or W S | Left stick or D-pad |
 | Sound on/off | M | |
 
@@ -56,9 +58,10 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest` | Bots race the real simulation in Node and report laps, clock margins, drifts and wall hits. `--seeds 30` for a spread, `--trace` for speed along the lap, `--rivals` for the full field instead of solo; with `--seeds` that adds the spread of finishing places and how each rival did. `--as razz` puts the bots in another driver's car. |
 | `pnpm playtest cars` | The good bot in each of the nine cars: ratings, lap times, wall hits. Takes `--seeds N`, and `--rivals` for how it places in the field. |
 | `pnpm playtest gears` | Automatic against manual in each car, and against never changing gear. Takes `--seeds N`. The two above take `--manual`. |
+| `pnpm playtest tour` | Whole tours with each bot at each difficulty, on every core: final places, encores, points gap, how each leg and stop went, tricks hit and dodged. `--seeds N`, `--as id,id`, `--difficulty openingAct\|headliner\|legend`. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
-| `pnpm balance` | How often the good bot wins in each of the nine cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues. Takes about twenty minutes and saves screenshots; `--venue` for just one venue takes nine. |
+| `pnpm balance` | How often the good bot wins in each of the nine cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues and the start of a tour. Takes about twenty-five minutes and saves screenshots; `--venue` for just one venue takes fourteen. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
 | `pnpm worlds` | Builds every venue in one renderer: time to build, draw calls and triangles at the heaviest view, and a check that switching leaks nothing. `GPU=1` draws on the real graphics card and times a frame. |

@@ -1,10 +1,11 @@
-// Plays the built game in headless Chrome, start to finish and in real time (about twenty minutes):
+// Plays the built game in headless Chrome, start to finish and in real time (about twenty-five minutes):
 //   title -> select -> venue -> race as Glim -> results -> retry, abandoned -> title -> select -> venue, in reverse -> race as Rev
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
+// then the first stop of a tour, tricks and all, saved and gone on with after a reload, the second out of time, an encore, and giving up,
 // then ten times round the tour on the venue screen, looking for leaks, a venue that is slow to arrive, and a race at each of
 // the other venues, going from one to the next.
 // `pnpm e2e [shotDir] [--venue id] [--variant v]`, by default at Neon Boardwalk, standard; the second race is always in reverse.
-// With --venue it stops before the leaks (about nine minutes). The driving is recorded by the bots, faster than real time, and
+// With --venue it stops before the leaks (about fourteen minutes). The driving is recorded by the bots, faster than real time, and
 // replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
 // Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
@@ -23,6 +24,7 @@ const { ordinal, formatTime, placeName } = await vite.ssrLoadModule('/src/ui/for
 const { headline } = await vite.ssrLoadModule('/src/ui/view.ts');
 const { ROSTER } = await vite.ssrLoadModule('/src/race/roster.ts');
 const tracks = await vite.ssrLoadModule('/src/track/tracks/index.ts');
+const tour = { ...(await vite.ssrLoadModule('/src/race/tour.ts')), ...(await vite.ssrLoadModule('/src/race/glamour-prix.ts')) };
 const track = trackFrom(tracks);
 const venue = tracks.venues.find((v) => v.name === track.def.name);
 const REVERSE = tracks.venueTrack(venue.id, 'reverse');
@@ -41,17 +43,18 @@ async function record() {
   const page = await browser.newPage();
   await page.goto(vite.resolvedUrls.local[0]);
   const reports = await page.evaluate(async ({ venue, variant, tour }) => {
-    const paths = ['/src/dev/bot.ts', '/src/dev/playtest.ts', '/src/track/tracks/index.ts', '/src/race/roster.ts'];
-    const [{ PROFILES }, { playtest }, { venueTrack }, { findDriver, rivalsOf }] = await Promise.all(paths.map((p) => import(p)));
+    const paths = ['/src/dev/bot.ts', '/src/dev/playtest.ts', '/src/track/tracks/index.ts', '/src/race/roster.ts', '/src/dev/tour-run.ts'];
+    const [{ PROFILES }, { playtest }, { venueTrack }, { findDriver, rivalsOf }, { playTour }] = await Promise.all(paths.map((p) => import(p)));
     const races = [['glim', PROFILES.clean, variant], ['rev', PROFILES.sloppy, 'reverse']];
     const here = races.map(([id, profile, v]) => playtest(venueTrack(venue, v), findDriver(id), profile, rivalsOf(id)));
-    return [...here, ...tour.map((stop) => playtest(venueTrack(stop.id, stop.variant), findDriver('glim'), PROFILES.clean, rivalsOf('glim')))];
+    const [stop] = playTour({ profile: 'clean', driver: 'glim', difficulty: 'headliner', seed: 0, races: 1 }).races;
+    return [stop, ...here, ...tour.map((stop) => playtest(venueTrack(stop.id, stop.variant), findDriver('glim'), PROFILES.clean, rivalsOf('glim')))];
   }, { venue: venue.id, variant, tour: TOUR });
   await page.close();
   await vite.close();
   return reports;
 }
-const [clean, sloppy, ...onTour] = await record();
+const [firstStop, clean, sloppy, ...onTour] = await record();
 
 const problems = [];
 /** Software rendering grumbles. */
@@ -299,7 +302,7 @@ await drive(clean.keys, 'keyboard');
 await page.keyboard.press('Enter');
 await reach('select');
 expect('first pick', await picked(), 'GLIM');
-expect('liveries locked at first', await padlocks(), 2);
+expect('liveries locked at first', await padlocks(), 3);
 await page.waitForTimeout(1500);
 await shot('02-select');
 await travel(variant, KEYS);
@@ -409,7 +412,7 @@ await shot('15-next-venue');
 await tap(8);
 await reach('select');
 expect('livery until asked', await livery(), nameOf('Rev', 'house'));
-expect('liveries still locked', await padlocks(), 2 - earned(sloppy).length);
+expect('liveries still locked', await padlocks(), 3 - earned(sloppy).length);
 await dress(() => tap(13), 'Rev', 'tour');
 await page.waitForTimeout(1500);
 await shot('15-select-livery');
@@ -417,6 +420,7 @@ await shot('15-select-livery');
 console.log('\nRace 3: as Moxie, with nobody at the wheel');
 await drive([], 'keyboard');
 await choose('MOXIE', () => page.keyboard.press('ArrowRight'));
+await dress(() => page.keyboard.press('ArrowUp'), 'Moxie', 'gold', 'WIN A TOUR AS MOXIE');
 await dress(() => page.keyboard.press('ArrowUp'), 'Moxie', 'encore', 'WIN A RACE AS MOXIE');
 await page.waitForTimeout(1500);
 await shot('16-select-locked');
@@ -475,11 +479,103 @@ expect('a locked livery is not kept', await livery(), nameOf('Moxie', 'house'));
 await choose('REV', () => page.keyboard.press('ArrowRight'));
 expect('livery remembered', await livery(), nameOf('Rev', 'tour'));
 await choose('GLIM', () => page.keyboard.press('ArrowRight'));
-expect('liveries earned remembered', await padlocks(), 2 - earned(clean).length);
+expect('liveries earned remembered', await padlocks(), 3 - earned(clean).length);
 await page.keyboard.press('Enter');
 await reach('venue');
 expect('venue remembered', (await text('.rr-venue-name'))[0], venue.name.toUpperCase());
 expect('variant remembered', (await text('.rr-variant.rr-picked .rr-variant-name'))[0], variant.toUpperCase());
+
+/** One stop driven to the flag, one out of time, an encore, and giving up, with the page closed in between. */
+async function goOnTour() {
+  console.log('\nThe first stop of a tour');
+  await page.close();
+  page = await openGame();
+  await reach('title');
+  const menu = async () => (await text('.rr-menu-item')).join(', ');
+  const me = async () => (await text('.rr-hub .rr-me > *')).join(' ');
+  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR');
+  await page.keyboard.press('ArrowRight');
+  await KEYS.confirm();
+  await reach('select');
+  expect('difficulty', (await text('.rr-select-foot .rr-prompts .rr-prompt-label'))[0], 'HEADLINER');
+  await rest(1);
+  await shot('30-tour-select');
+  await KEYS.confirm();
+  await reach('tour');
+  const { GLAMOUR_PRIX } = tour;
+  const nameAt = (i) => {
+    const { venue: id, variant: v } = tour.stopsOf(GLAMOUR_PRIX)[i];
+    return placeName(tracks.venues.find((s) => s.id === id), v);
+  };
+  expect('first stop', (await text('.rr-hub-venue'))[0], nameAt(0));
+  expect('drivers in the standings', (await text('.rr-hub .rr-tour-drivers .rr-tour-row')).length, ROSTER.length);
+  expect('nobody to beat yet', await page.isVisible('.rr-hub-rival'), false);
+  await rest(3);
+  await shot('30-hub');
+  await drive(firstStop.keys, 'keyboard');
+  await KEYS.confirm();
+  await reach('racing');
+  // Each of them during the warning and on the road, wherever the player is by then.
+  const tricks = firstStop.events.filter((e) => e.type === 'trick' && e.payload.phase !== 'end').map(({ t, payload: { phase } }, i) => [`${Math.floor(i / 2) + 1}-${phase}`, Math.round((t + (phase === 'warn' ? 0.7 : 1.2)) * 60)]);
+  expect('tricks in the race', tricks.length, (n) => n > 0);
+  for (const [name, step] of tricks) {
+    await atStep(step);
+    await shot(`31-trick-${name}`);
+  }
+  await reach('results', RACE_TIMEOUT);
+  await rest(1.2);
+  await shot('32-tour-results');
+  const at = tour.stopsOf(GLAMOUR_PRIX)[0];
+  await checkResults('first stop', firstStop, GLIM, tracks.venueTrack(at.venue, at.variant).def, at.variant, tracks.venues.find((v) => v.id === at.venue));
+  expect('points gained', (await text('.rr-gain-points'))[0], `+${firstStop.points} POINTS`);
+  expect('no going back', (await text('.rr-results .rr-prompt-label')).join(', '), 'CONTINUE, TITLE');
+  await KEYS.confirm();
+  await reach('tour');
+  const standing = `${firstStop.standing} GLIM ${firstStop.points}`;
+  expect('standings', await me(), standing);
+  expect('second stop', (await text('.rr-hub-venue'))[0], nameAt(1));
+  expect('somebody to beat', await page.isVisible('.rr-hub-rival'), true);
+  await rest(3);
+  await shot('33-hub');
+  await page.keyboard.press('Backspace');
+  await reach('title');
+
+  console.log('\nThe tour on the next visit');
+  await page.reload();
+  await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR');
+  await shot('34-title-tour');
+  await KEYS.confirm();
+  await reach('tour');
+  expect('standings remembered', await me(), standing);
+  await drive([], 'keyboard');
+  await KEYS.confirm();
+  await reach('results', 120);
+  await rest(1.2);
+  await shot('35-tour-time-up');
+  expect('what to do about it', (await text('.rr-results .rr-prompt-label')).join(', '), 'ENCORE! 3 LEFT, TAKE THE ZERO, TITLE');
+  await page.keyboard.press('KeyR');
+  await reach('countdown');
+  await page.keyboard.press('Escape');
+  await reach('paused');
+  await rest(0.5);
+  expect('restarting takes an encore', (await text('.rr-pause .rr-prompt-label'))[1], 'ENCORE! 2 LEFT');
+  await page.keyboard.press('Backspace');
+  await reach('title');
+  await KEYS.confirm();
+  await reach('tour');
+  expect('encores left', (await text('.rr-hub-encores'))[0], 'ENCORES LEFT: 2');
+  expect('same stop', (await text('.rr-hub-venue'))[0], nameAt(1));
+  await page.keyboard.press('KeyR');
+  await rest(0.3);
+  expect('giving up asks first', await phase(), 'tour');
+  await page.keyboard.press('KeyR');
+  await reach('title');
+  await rest(0.3);
+  expect('title menu', await menu(), 'FREE RACE, GO ON TOUR');
+  console.log('\nCaptions');
+  for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
+}
 
 const stopName = async () => (await text('.rr-stop.rr-picked .rr-stop-name'))[0];
 const onStop = (name) => until((n) => document.querySelector('.rr-stop.rr-picked .rr-stop-name').textContent === n, name.toUpperCase(), 10);
@@ -594,9 +690,10 @@ async function restOfTour() {
 }
 if (TOUR.length) {
   await leaks();
+  await goOnTour();
   await slowVenue();
   await restOfTour();
-}
+} else await goOnTour();
 
 await browser.close();
 await server.close();

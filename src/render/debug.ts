@@ -1,6 +1,7 @@
 import type { CarState } from '../car/types';
 import type { Racer } from '../race/racers';
 import { type CarColors, ROSTER } from '../race/roster';
+import type { Hazard, TrickId } from '../race/tricks';
 import { surfaceY } from '../track/query';
 import type { Track } from '../track/types';
 import type { CameraPose } from './chase-camera';
@@ -16,6 +17,7 @@ import type { CameraPose } from './chase-camera';
  *   ?lineup=rear|quarter|side|front  the whole field parked three by three in roster order, seen from there through a
  *                       long lens; with `view`, at that fraction of the lap
  *   ?paint=plain|tour|encore  everyone in the same grey, to judge the cars by shape alone, or in that livery
+ *   ?trick=cone-spill&phase=warn|active  that dirty trick 14 m ahead of the player, by default active
  * They only change what is drawn; the simulation never sees them.
  */
 export interface DebugView {
@@ -25,6 +27,8 @@ export interface DebugView {
   rivalFx: string | null;
   lineup: string | null;
   paint: string | null;
+  trick: string | null;
+  phase: string | null;
 }
 
 /** Metres ahead of the player and right of the centreline. */
@@ -57,7 +61,7 @@ const PAINTED = new Map(
 export function readDebugView(search: string): DebugView | null {
   const q = new URLSearchParams(search);
   const view = q.get('view');
-  const debug = { at: view === null ? null : Number(view) || 0, fx: q.get('fx'), rivals: q.get('rivals'), rivalFx: q.get('rivalfx'), lineup: q.get('lineup'), paint: q.get('paint') };
+  const debug = { at: view === null ? null : Number(view) || 0, fx: q.get('fx'), rivals: q.get('rivals'), rivalFx: q.get('rivalfx'), lineup: q.get('lineup'), paint: q.get('paint'), trick: q.get('trick'), phase: q.get('phase') };
   return Object.values(debug).every((v) => v === null) ? null : debug;
 }
 
@@ -80,6 +84,10 @@ export function applyDebugView(debug: DebugView, racers: readonly Readonly<Racer
     return { ...racer, car, input };
   });
 }
+
+export const fakeHazard = ({ trick, phase }: DebugView, car: Readonly<CarState>, track: Track, time: number): Hazard => ({
+  id: 'debug', kind: trick as TrickId, by: '', target: null, phase: phase === 'warn' ? 'warn' : 'active', time, s: track.sampleAt(car.s + 14).s, lateral: 0, halfLength: 2, halfWidth: 2,
+});
 
 /** On the beach straight, unless told otherwise. */
 const lineupAt = (debug: DebugView, track: Track) => (debug.at ?? 0.02) * track.length;

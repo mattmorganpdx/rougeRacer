@@ -1,4 +1,7 @@
+import { type RivalTuning, tuned } from '../ai/tuning';
+import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import { findDriver, ROSTER, rivalsOf } from '../race/roster';
+import type { TourDifficulty } from '../race/tour';
 import { venues, venueTrack } from '../track/tracks';
 import type { VariantId } from '../track/types';
 import { variantsOf } from '../track/variants';
@@ -15,6 +18,8 @@ export interface BalanceJob {
   seed: number;
   /** In place of the track's own `RivalRules.lead`. */
   lead?: Record<string, number>;
+  /** Added to every rival. */
+  tuning?: readonly RivalTuning[];
 }
 
 export interface BalanceRace {
@@ -44,22 +49,26 @@ export const STOPS = venues.flatMap((venue) =>
 
 export const leadsAt = (venue: string, variant: VariantId): Readonly<Record<string, number>> => venueTrack(venue, variant).def.rivals?.lead ?? {};
 
-export function runJob({ venue, variant, profile, driver, seed, lead }: BalanceJob): BalanceRace {
+/** How the rivals are tuned in this leg of the tour, from 1. */
+export const tourTuning = (difficulty: TourDifficulty, leg: number): RivalTuning[] => [GLAMOUR_PRIX.difficulties[difficulty], GLAMOUR_PRIX.legs[leg - 1].rivals];
+
+export function runJob({ venue, variant, profile, driver, seed, lead, tuning = [] }: BalanceJob): BalanceRace {
   const track = venueTrack(venue, variant);
   if (lead) track.def.rivals = { ...track.def.rivals, lead };
   const me = findDriver(driver)!;
-  const { outcome, position, total, walls, gates, field } = playtest(track, me, { ...PROFILES[profile], seed: seed + 1 }, reseeded(rivalsOf(driver), seed));
-  const rivals = field!.racers.slice(1);
+  const rivals = reseeded(rivalsOf(driver), seed).map((r) => (tuning.length > 0 ? { ...r, ai: tuned(r.ai, tuning) } : r));
+  const { outcome, position, total, walls, gates, field } = playtest(track, me, { ...PROFILES[profile], seed: seed + 1 }, rivals);
+  const others = field!.racers.slice(1);
   const finished = outcome === 'finish';
   return {
     finished,
     position,
     total,
-    margin: Math.min(...rivals.map((r) => r.finishTime ?? Infinity)) - total,
+    margin: Math.min(...others.map((r) => r.finishTime ?? Infinity)) - total,
     spare: finished ? gates[gates.length - 1].spare : null,
     walls: walls.length,
-    rivalHits: rivals.reduce((sum, r) => sum + r.hits.length, 0),
-    rivalLaps: rivals.reduce((sum, r) => sum + r.laps.length, 0),
-    stuck: rivals.filter((r) => r.stuck > 3).length,
+    rivalHits: others.reduce((sum, r) => sum + r.hits.length, 0),
+    rivalLaps: others.reduce((sum, r) => sum + r.laps.length, 0),
+    stuck: others.filter((r) => r.stuck > 3).length,
   };
 }

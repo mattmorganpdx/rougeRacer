@@ -40,9 +40,9 @@ function oklab(color: number): number[] {
 const apart = (a: number, b: number) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));
 
 describe('liveries', () => {
-  it('has three for everyone, starting with the one on the roster, each with a name of its own that fits', () => {
+  it('has four for everyone, starting with the one on the roster, each with a name of its own that fits', () => {
     for (const { colors, liveries } of ROSTER) {
-      expect(liveries.map((l) => l.id)).toEqual(['house', 'tour', 'encore']);
+      expect(liveries.map((l) => l.id)).toEqual(['house', 'tour', 'encore', 'gold']);
       expect(liveries[0].colors).toBe(colors);
     }
     const names = ROSTER.flatMap((d) => d.liveries.map((l) => l.name));
@@ -61,11 +61,11 @@ describe('liveries', () => {
     }
   });
 
-  it('is a change: from the other two of the same car, and between the colours of one', () => {
+  it('is a change: from the others of the same car, and between the colours of one', () => {
     for (const { liveries } of ROSTER) {
-      const [house, tour, encore] = liveries;
-      for (const [a, b] of [[house, tour], [house, encore], [tour, encore]]) expect(apart(a.colors.body, b.colors.body), `${a.name} and ${b.name}`).toBeGreaterThan(14);
-      for (const { name, colors } of [tour, encore]) {
+      const pairs = liveries.flatMap((a, i) => liveries.slice(i + 1).map((b) => [a, b]));
+      for (const [a, b] of pairs) expect(apart(a.colors.body, b.colors.body), `${a.name} and ${b.name}`).toBeGreaterThan(14);
+      for (const { name, colors } of liveries.slice(1)) {
         for (const other of [colors.accent, colors.third!]) expect(apart(colors.body, other), name).toBeGreaterThan(14);
       }
     }

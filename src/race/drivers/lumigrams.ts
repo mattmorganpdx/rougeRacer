@@ -1,0 +1,80 @@
+import { bluenote, comet, kickdrum, minuet, sashay } from '../../car/specs';
+import { type DriverDef, driver, GOLD, VINYL } from './define';
+
+export const LUMIGRAMS: readonly DriverDef[] = [
+  driver({
+    id: 'glim',
+    name: 'Glim',
+    band: 'lumigrams',
+    outfits: {
+      house: ['Showstopper', 0xff3fa4, 0x2ff3ff],
+      tour: ['After Hours', 0x3b1fb0, 0xff3fa4, 0x2ff3ff],
+      encore: ['Hologram', 0x2cc0ff, 0xff3fa4, 0x7a2cd6],
+      gold: ['Gold Standard', GOLD, 0xff3fa4, VINYL],
+    },
+    body: 'wedge',
+    spec: comet,
+    ai: { pace: 0.59, aggression: 0.3, drift: 1, line: 0.9, erratic: 0.2, defend: 0, station: 45, seed: 1 },
+    grid: 2,
+  }),
+  driver({
+    id: 'kit',
+    name: 'Kit',
+    band: 'lumigrams',
+    outfits: {
+      house: ['Lemon Fizz', 0xffe14d, 0xff1f8f],
+      tour: ['Travel Sick', 0x8ede10, 0xfff4ff, 0x9a4dff],
+      encore: ['Hit Single', 0xc9a2ff, 0xffe14d, 0xff1f8f],
+      gold: ['Golden Syrup', GOLD, 0xffe14d, VINYL],
+    },
+    body: 'hatchback',
+    spec: minuet,
+    ai: { pace: 0.23, aggression: 0.4, drift: 0.5, line: 0.8, erratic: 0.4, defend: 0, station: -170, seed: 9 },
+    grid: 9,
+  }),
+  driver({
+    id: 'azure',
+    name: 'Azure',
+    band: 'lumigrams',
+    outfits: {
+      house: ['True Blue', 0x2f7bff, 0xfff4ff],
+      tour: ['Bare Metal', 0x98a2bc, 0xff8a3c, 0x3a3352],
+      encore: ['Twelve Bar', 0x1c35b4, 0xffd23c, 0x2ff3ff],
+      gold: ['Fourteen Carat', GOLD, 0x2f7bff, VINYL],
+    },
+    body: 'tourer',
+    spec: bluenote,
+    ai: { pace: 0.47, aggression: 0.5, drift: 0.2, line: 1, erratic: 0.1, defend: 0, station: 36, seed: 3 },
+    grid: 3,
+  }),
+  driver({
+    id: 'shay',
+    name: 'Shay',
+    band: 'lumigrams',
+    outfits: {
+      house: ['Ultraviolet', 0x9a4dff, 0x52ffc0],
+      tour: ['Swatch Book', 0x0f8f9a, 0xff7a6a, 0xffe14d],
+      encore: ['Last Look', 0x9a1f8f, 0x52ffc0, 0xffd23c],
+      gold: ['Gold Lamé', GOLD, 0x9a4dff, VINYL],
+    },
+    body: 'fastback',
+    spec: sashay,
+    ai: { pace: 0.35, aggression: 0.3, drift: 1, line: 1, erratic: 0.1, defend: 0, station: -85, seed: 7 },
+    grid: 7,
+  }),
+  driver({
+    id: 'rev',
+    name: 'Rev',
+    band: 'lumigrams',
+    outfits: {
+      house: ['Backbeat', 0xff8a3c, 0x2ff3ff],
+      tour: ['Drum-Off', 0x86104f, 0xfff0d8, 0xffb02e],
+      encore: ['Quarter Mile', 0x23a03a, 0xffe14d, 0xfff4ff],
+      gold: ['Brass Section', GOLD, 0xff8a3c, VINYL],
+    },
+    body: 'muscle',
+    spec: kickdrum,
+    ai: { pace: 0.39, aggression: 0.6, drift: 0.4, line: 0.85, erratic: 0.2, defend: 0, station: -130, seed: 5 },
+    grid: 5,
+  }),
+];

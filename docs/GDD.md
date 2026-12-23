@@ -109,7 +109,7 @@ understatement. Rex is the hype; SYNTHIA is the data.
 - **Any of the nine can be the player**, Misfires included. The pick is made on
   the select screen before the race, survives a retry and is remembered on the
   next visit. Whoever is not picked races as a rival, Glim included.
-- **The field**: the player and the other eight. They line up in staggered pairs
+- **The field** is nine cars: the player and eight others, however many there are in the cast. They line up in staggered pairs
   behind the start line in a fixed order, less the player, who starts last.
 - **The clock is the player's alone.** Rivals have none: they race the full
   distance and are ranked by finish time, then by progress. It is set so that a
@@ -135,6 +135,7 @@ understatement. Rex is the hype; SYNTHIA is the data.
   place is part of the result. On a time-up they are classified by progress.
 - Rivals who have finished lift off and roll round slowly; the rest race on
   behind the results screen.
+- **Two ways to play**: Free Race is one race, anywhere, as anybody. The tour (§3.5) strings races into a career.
 - The simulation still supports a solo race, which is what `pnpm playtest`
   measures handling and clock balance with.
 
@@ -175,10 +176,11 @@ everything and is the one to start with; every other car is worse than that at
 something. The records of each venue and variant are shared by all nine and by both gearboxes, and say
 who set them, with an (M) if it was in a manual.
 
-**Liveries.** Stage outfits for the cars: three each, the house livery and two to earn.
+**Liveries.** Stage outfits for the cars: four each, the house livery and three to earn.
 
 - The **tour** livery is for finishing a race as that driver, the **encore** one for winning as them. A first win gives
   both. Running out of time gives nothing.
+- The **gold record** is for winning a tour as them. All nine are in the same old gold and black vinyl, with a touch of the driver's own colour.
 - They are named and coloured in the driver's taste. A livery has a body colour, a second and a third; the bands wear
   them in different places, so a Misfire still looks like one.
 - Rivals always wear the house livery, and no livery makes the player harder to tell from a rival than two rivals are
@@ -186,17 +188,17 @@ who set them, with an (M) if it was in a manual.
 - A locked one can be tried on on the select screen, which says what it takes. It cannot be raced in: the race is in the
   last one chosen that is theirs. That is remembered for each driver.
 
-| Car | House | Tour | Encore |
-|---|---|---|---|
-| Comet | Showstopper | After Hours: midnight violet, pink, cyan | Hologram: holo-blue, pink, violet |
-| Minuet | Lemon Fizz | Travel Sick: queasy green, white, violet | Hit Single: lilac, yellow, hot pink |
-| Bluenote | True Blue | Bare Metal: unpainted, workshop orange, charcoal | Twelve Bar: deep blue, gold bars, cyan |
-| Sashay | Ultraviolet | Swatch Book: teal, coral, yellow | Last Look: plum, mint, gold |
-| Kickdrum | Backbeat | Drum-Off: berry, cream, brass | Quarter Mile: green, yellow, white |
-| Tantrum | Front Row | Old Money: bottle green, old gold, claret | New Money: black, gold, hot pink |
-| Knuckle | Blackout | Unmarked: petrol, white roof, red bars | Loophole: acid green, black, pink |
-| Drizzle | Light Drizzle | Silver Lining: storm grey, silver, mint | Sunny Spell: sky, sunshine, orange |
-| Duchess | Faded Ermine | High Tea: tea-rose, jade, cream | Crown Jewels: purple, gold, emerald |
+| Car | House | Tour | Encore | Gold record |
+|---|---|---|---|---|
+| Comet | Showstopper | After Hours: midnight violet, pink, cyan | Hologram: holo-blue, pink, violet | Gold Standard |
+| Minuet | Lemon Fizz | Travel Sick: queasy green, white, violet | Hit Single: lilac, yellow, hot pink | Golden Syrup |
+| Bluenote | True Blue | Bare Metal: unpainted, workshop orange, charcoal | Twelve Bar: deep blue, gold bars, cyan | Fourteen Carat |
+| Sashay | Ultraviolet | Swatch Book: teal, coral, yellow | Last Look: plum, mint, gold | Gold Lamé |
+| Kickdrum | Backbeat | Drum-Off: berry, cream, brass | Quarter Mile: green, yellow, white | Brass Section |
+| Tantrum | Front Row | Old Money: bottle green, old gold, claret | New Money: black, gold, hot pink | Gilt Trip |
+| Knuckle | Blackout | Unmarked: petrol, white roof, red bars | Loophole: acid green, black, pink | Fool's Gold |
+| Drizzle | Light Drizzle | Silver Lining: storm grey, silver, mint | Sunny Spell: sky, sunshine, orange | Pot of Gold |
+| Duchess | Faded Ermine | High Tea: tea-rose, jade, cream | Crown Jewels: purple, gold, emerald | Family Silver |
 
 ### 3.3 Glam Meter & Showtime
 
@@ -211,7 +213,7 @@ who set them, with an (M) if it was in a manual.
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
-| Steer, choose a driver or venue | ← → / A D | Left stick / D-pad |
+| Steer, choose from the title, a driver or a venue | ← → / A D | Left stick / D-pad |
 | Throttle | ↑ / W | RT / A |
 | Brake / reverse | ↓ / S | LT / X |
 | Showtime | Space | B |
@@ -220,12 +222,54 @@ who set them, with an (M) if it was in a manual.
 | Confirm (menus) | Enter / Space | A |
 | Back (menus) | Backspace | View |
 | Livery (driver select), variant (venue screen) | ↑ ↓ / W S | Left stick / D-pad |
-| Retry (results, pause) | R | Y |
-| Next venue (results) | N | X |
-| Automatic / manual (driver select) | T | Y |
+| Retry (results, pause), give up (tour hub, twice) | R | Y |
+| Next venue (results), difficulty (driver select, for a tour) | N | X |
+| Automatic / manual (driver select), dirty tricks (venue screen) | T | Y |
 | Sound on/off | M | — |
 
 Touch controls are post-MLP.
+
+### 3.5 The Glamour Prix tour
+
+A career in twelve races, about forty minutes of driving, with one driver from start to finish.
+
+- **Three legs of four stops**, every venue once in each: *The Opening Night* has the standard layouts, *The Difficult Second Leg* reverse
+  and night, *The Farewell Leg* the extended ones. Between two legs there is room for a Music Video (§4.3).
+- **Points** by finishing position: 12, 9, 7, 5, 4, 3, 2, 1, 0, and one more for the fastest lap. There are standings for the drivers,
+  and for the bands, whose points are their members' together. On equal points, whoever has more of the better places is ahead. The tour
+  is won on driver points.
+- **Encores.** Running out of time scores nothing. It can be taken back by driving the stop again, for one of three encores that have to last the
+  whole tour, or be left at that. Restarting from the pause screen takes one too. Running out of time with none left ends the tour.
+- **The rival** is whoever is nearest the player on points, of those at the next stop. They are named in the hub, and against the player alone they leave
+  less room and move over to block (`AiProfile.grudge`).
+- **It gets harder** from leg to leg, and there are three difficulties: Opening Act, Headliner and Legend. Both work by adding to what the rivals
+  are like already: how fast they corner, how pushy they are, and how far up the road they mean to be (`ai/tuning.ts`), on top of
+  what the track and the car call for. The numbers are in `race/glamour-prix.ts`.
+- What that should come to: a good player on Headliner is always in the top three and wins about half their tours; a first-timer gets to the end, in the middle
+  of the table. On Legend the good player wins about one in five. `pnpm playtest tour` measures it.
+- **Saved after every race.** There is one tour under way at a time. It can be left at any point and gone on with from the title, at the stop it had
+  got to; a race left in the middle starts again. Finished tours are remembered: who, how hard, and which place.
+- It leaves Free Race alone: the driver, venue and marks there are as they were. Lap records and liveries count in both.
+
+### 3.6 Dirty tricks
+
+The Misfires cheat. On every stop of the tour, a little more of it in each leg, and in Free Race if asked for on the venue screen, where it is off by default.
+
+- **Always announced.** At least 1.2 seconds pass between the first sign of a trick, which can be seen, heard and is called by the MCs, and
+  the moment it can touch anybody.
+- **Always avoidable**, and never more than a second or two lost. Rivals steer round them as well, or do not. Whoever did it is immune.
+- They are aimed at whoever is in the right place, the player or not. A race has at most three of them in the first leg, five in the second and
+  eight in the third.
+- The same race with the same seed has the same tricks.
+
+| Trick | Who | What |
+|---|---|---|
+| **Cone spill** | Any Misfire | A stack of traffic cones rattles loose on the boot, and falls off in front of the car behind. Costs 15% of the speed of anybody who drives through it |
+
+### 3.7 Unlocks
+
+What has to be earned is one table, `race/unlocks.ts`: a livery by its own driver, a driver by anybody. What is not in it is there from the start. A driver who
+is still locked is a silhouette on the select screen. All nine are open, and so is every variant of every venue.
 
 ## 4. Content
 
@@ -248,7 +292,7 @@ Touch controls are post-MLP.
 
 ### 4.2 Venues and variants
 
-The Glamour Prix is a tour. Each venue is a circuit with a look, a song and an introduction from Rex and SYNTHIA of its own.
+The Glamour Prix goes to four venues (§3.5 has the tour itself). Each is a circuit with a look, a song and an introduction from Rex and SYNTHIA of its own.
 
 | Stop | What it is |
 |---|---|
@@ -300,18 +344,21 @@ clock leaves a first-timer about as much at every stop of the tour, and the leas
 
 ### 5.3 Screens
 
-`Title → Select → Venue → (countdown) Race → Results → Select`, and back to the title from
-either end. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue, and
-Next venue to the venue screen with the tour moved on by a stop.
+Free Race: `Title → Select → Venue → (countdown) Race → Results → Select`, and back to the title from
+either end. On tour: `Title → Select → Hub → (countdown) Race → Results → Hub`, a bonus stage before the hub between two legs, and the
+closing screen in its place at the end. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue, and
+Next venue to the venue screen with the next of them picked.
 
-- **Title**: logo, "PRESS START", the records at the last venue picked, how much of the tour has been played
-  and won, controls hint.
+- **Title**: logo, a menu, the records at the last venue picked, how many of the venues have been played
+  and won, controls hint. The menu is Free Race and Go on tour; with a tour under way it starts with Continue tour.
 - **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
   portraits along the top, Lumigrams v Misfires; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
   car's name, four ratings, automatic or manual and livery on the right. In the middle,
-  their car on a turntable out at sea in front of the sunset.
-- **Venue**: the tour's poster, "The Glamour Prix '8X tour". The dates along the top, each with a mark per variant: a
+  their car on a turntable out at sea in front of the sunset. For a tour there is the difficulty to choose as well.
+- **Tour hub** (plain for now): the next stop, the rival, the encores left, every date with how it went, and the standings.
+- **Closing screen** (plain for now): how the tour ended, the final standings, and what it has unlocked.
+- **Venue**: a tour poster, "The Glamour Prix". The venues along the top, each with a mark per variant: a
   chequered flag for a race finished there and a star for one won. Below them the bill for the venue picked: a map with
   the start line and an arrow for the direction, a line about it, its length and laps, the records with the faces of who
   holds them, and a ticket for each variant, "not on sale" if the venue does not have it. The map and the records follow
@@ -325,7 +372,7 @@ Next venue to the venue screen with the tour moved on by a stop.
   shadows take the driver's colour, and their portrait is next to their place.
   Small windows show only the cars ahead and behind.
 - **Pause**: the running order with gaps to the leader.
-- **Results**: the venue and variant, the driver's portrait and a headline for the outcome (the Misfires
+- **Results**: on tour, what the stop was worth and where that puts the player, and an encore if there is one to be had. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
   them, new-record callout, retry / next venue / drivers / title. Any livery the race earned is stamped on below, with a fanfare of
@@ -347,11 +394,12 @@ Next venue to the venue screen with the tour moved on by a stop.
 | `track/` | The tour: venues, their layouts and variants; spline sampling, projection queries |
 | `car/` | Car specs, car state, arcade physics step, car-to-car contact |
 | `ai/` | Rival drivers: read the sim, return the same inputs a player gives |
-| `race/` | The cast, the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence |
-| `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue, and loads it |
+| `race/` | The cast (`drivers/`), the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence; the tour (`tour.ts`, `glamour-prix.ts`), dirty tricks (`tricks/`) and unlocks |
+| `bonus/` | Bonus stages between the legs of a tour: pure simulation, stepped by `Game` in the `bonus` phase. None yet |
+| `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue, and loads it; `tricks/` has that of each trick |
 | `ui/` | DOM overlay: title, HUD, results |
 | `audio/` | WebAudio engine/tyre SFX, music sequencer; `songs/` has the music |
-| `mc/` | Rex & SYNTHIA line bank, event → caption director; `venues/` has the lines about each venue |
+| `mc/` | Rex & SYNTHIA line bank, event → caption director; `venues/` has the lines about each venue, `tricks/` about each trick |
 
 - **Venues are data.** A venue is a `VenueDef`: a standard `TrackDef`, optional rules for its variants, and an optional
   extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
@@ -363,7 +411,9 @@ Next venue to the venue screen with the tour moved on by a stop.
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
   player; rivals only appear in events that carry a racer id. Presentation
   modules subscribe. No presentation module mutates sim state.
-- **Persistence**: `localStorage` for best times and what has been finished and won by venue and variant, the last driver and venue, the transmission, liveries earned and worn, and settings.
+- **A tour is data, and so is its state.** `race/tour.ts` has plain functions from one state to the next and everything worked out from it: standings, the rival, what comes
+  next. `Game` applies them and saves the result after every race.
+- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, the last driver and venue, the transmission, tricks in Free Race, liveries earned and worn, and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB of JS before the first race, whichever venue it is at, and
   < 60 kB more for each other venue, both of which the build enforces (`vite.config.ts`); no network requests once the title has been
   up for a moment.

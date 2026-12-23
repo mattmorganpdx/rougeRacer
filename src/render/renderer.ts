@@ -4,18 +4,20 @@ import type { CarInput, CarState } from '../car/types';
 import type { EventBus, GamePhase } from '../core/events';
 import type { Racer } from '../race/racers';
 import type { DriverDef } from '../race/roster';
+import type { Hazard } from '../race/tricks';
 import type { Track } from '../track/types';
 import { attractPose, previewPose } from './attract-camera';
 import { CarFx, type FxCar } from './car-fx';
 import { carModel } from './car-models';
 import { CarView } from './car-view';
 import { ChaseCamera, type CameraPose } from './chase-camera';
-import { applyDebugView, lineupPose, readDebugView, type DebugView } from './debug';
+import { applyDebugView, fakeHazard, lineupPose, readDebugView, type DebugView } from './debug';
 import { Fleet, glowColor } from './fleet';
 import { Overlay, Particles } from './fx';
 import { gridPan } from './grid-pan';
 import { NameTags } from './name-tags';
 import { loadTheme, themeNow } from './themes';
+import { TrickLooks } from './tricks';
 import { World } from './world';
 
 const INTERNAL_HEIGHT = 270;
@@ -44,6 +46,7 @@ export class Renderer {
   private particles = new Particles();
   private fx!: CarFx;
   private overlay = new Overlay();
+  private tricks = new TrickLooks();
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
   /** 0..1, how far the light has gone over from the sun to that of the inside of a building. */
@@ -75,7 +78,7 @@ export class Renderer {
     this.renderer.info.autoReset = false;
     this.debug = import.meta.env.DEV ? readDebugView(window.location.search) : null;
 
-    this.scene.add(this.hemi, this.key, this.key.target, this.particles.points);
+    this.scene.add(this.hemi, this.key, this.key.target, this.particles.points, this.tricks.group);
     this.moveTo(track);
 
     bus.on('phase', ({ phase, previous }) => {
@@ -161,9 +164,9 @@ export class Renderer {
 
   /**
    * Draw one frame. The camera and full-screen effects follow the first racer, the player, whose brake lamps
-   * `input.brake` lights; the others' come from `Racer.input`.
+   * `input.brake` lights; the others' come from `Racer.input`. `hazards` are the dirty tricks on the road.
    */
-  render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>): void {
+  render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>, hazards: readonly Readonly<Hazard>[] = []): void {
     const dt = this.frameTime();
     this.time += dt;
     if (this.moving) {
@@ -198,6 +201,7 @@ export class Renderer {
       fleet.place(racer.id, this.views[i].pose, this.time, i > 0);
     });
     fleet.end();
+    this.tricks.update(this.debug?.trick ? [fakeHazard(this.debug, car, world.track, this.time)] : hazards, world.track, this.time);
     const { showtime } = this.views[0].pose;
     this.lightCars(car, dt);
     this.key.position.set(...(showcase.group.visible ? showcase.light : world.scenery.light.from));
@@ -287,7 +291,7 @@ export class Renderer {
     if (this.debug?.lineup) return lineupPose(this.debug, track);
     const parked = this.debug?.at != null;
     if (this.phase === 'title' && !parked) return attractPose(track, flights, this.phaseTime, car.s);
-    if (this.phase === 'venue' && !parked) return previewPose(track, flights, this.phaseTime);
+    if ((this.phase === 'venue' || this.phase === 'tour') && !parked) return previewPose(track, flights, this.phaseTime);
     if (this.world.showcase.group.visible) return this.world.showcase.view(this.camera.aspect);
     // A pause during the countdown must not end the grid view.
     const onGrid = this.phase === 'countdown' || this.pausedOnGrid;

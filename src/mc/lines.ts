@@ -1,15 +1,17 @@
-import { findDriver, ROSTER } from '../race/roster';
+import { findDriver, rivalsOf } from '../race/roster';
 import type { VariantId } from '../track/types';
 import { both, rex, synthia } from './beats';
 import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
+import { TOUR_LINES } from './lines-tour';
+import { TRICK_LINES } from './tricks';
 import type { McBank, McBeat, McFacts, McSlot, VenueBank } from './types';
 import { ANYWHERE, VENUE_LINES } from './venues';
 
 export const MAX_LINE_LENGTH = 60;
 
-const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
 
 /** Puts names and numbers into a line. */
 export function fillLine(text: string, { rival, place, speed, driver, livery }: McFacts): string {
@@ -37,7 +39,7 @@ export function fillLine(text: string, { rival, place, speed, driver, livery }: 
  *
  * `{rival}` is only filled in for `contact`, `rivalWin`, `rivalHome`, `leadLost.misfires` and the sets about one rival;
  * `{speed}` for `contact`; `{place}` for changes of place and endings (the player's), and `rivalHome` (the rival's);
- * `{driver}` and `{livery}` for `unlock`.
+ * `{driver}` and `{livery}` for `unlock`. For the tour and the tricks, see `lines-tour.ts` and `tricks/`.
  * `contact.own` lines are for when the player did the hitting. The other `contact` sets also cover the bumps that were
  * nobody's fault in particular: Rex may accuse, but SYNTHIA may not agree.
  */
@@ -419,6 +421,9 @@ export const LINES: Record<McSlot, McBeat[]> = {
     rex('{driver} in {livery}! I need a new JACKET!'),
     synthia('Unlocked for {driver}: {livery}. It suits the car.'),
   ],
+
+  ...TOUR_LINES,
+  ...TRICK_LINES,
 };
 
 /** How likely a beat is to be picked over its neighbours: the more it is about this driver or this place, the more. */
@@ -454,12 +459,12 @@ function venueLines(player: string | null, { venue, variant }: McPlace): McBank[
 }
 
 /**
- * Everything that can be said with this driver as the player, alone on the road or in a field of the whole roster.
- * Without a `place`, only what holds anywhere.
+ * Everything that can be said with this driver as the player, alone on the road or in a field: against these rivals, by id, or
+ * the usual ones. Without a `place`, only what holds anywhere.
  */
-export function linesFor(player: string | null, field = false, place?: McPlace): Record<McSlot, McBeat[]> {
+export function linesFor(player: string | null, field = false, place?: McPlace, rivals: readonly string[] = rivalsOf(player ?? '').map((d) => d.id)): Record<McSlot, McBeat[]> {
   const band = findDriver(player)?.band;
-  const racing = field ? ROSTER.map((d) => d.id) : [player ?? ''];
+  const racing = field ? [player ?? '', ...rivals] : [player ?? ''];
   const banks = [band && BAND_LINES[band], PLAYER_LINES[player ?? ''], ...racing.map((id) => PRESENCE_LINES[id]), ...(place ? venueLines(player, place) : [])];
   const slots = Object.entries(LINES) as [McSlot, McBeat[]][];
   return Object.fromEntries(

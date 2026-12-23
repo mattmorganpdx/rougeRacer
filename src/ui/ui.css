@@ -294,13 +294,13 @@
 .rr-option .rr-key { font-size: 0.65em; }
 .rr-option-value { margin-left: auto; font-size: 0.85em; color: var(--yellow); text-shadow: 0.12em 0.12em 0 var(--ink); }
 
-.rr-swatches { display: flex; gap: 0.45em; margin-left: auto; }
+.rr-swatches { display: flex; gap: 0.35em; margin-left: auto; }
 /* A strip of each of its paints, in about the shares the car has of them. */
 .rr-swatch {
   position: relative;
   flex: none;
-  width: 1.7em;
-  height: 1.15em;
+  width: 1.35em;
+  height: 1.1em;
   background: linear-gradient(105deg, var(--body) 52%, var(--accent) 52% 78%, var(--third) 78%);
   border: 0.12em solid #fff;
   box-shadow: 0.15em 0.15em 0 var(--ink);

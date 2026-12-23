@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCar } from '../car/physics';
 import { createRacers, type Racer } from '../race/racers';
 import { findDriver, rivalsOf } from '../race/roster';
+import type { Hazard } from '../race/tricks';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { racingLine } from './line';
@@ -21,7 +22,7 @@ const WIDTH = 2 * GLIM.spec.halfWidth;
 type Spot = { gap: number; lateral: number; speed: number };
 
 /** Plan for a second, everybody keeping their distance, for a driver in the middle of the straight at 40 m/s. */
-function plan(others: Spot[], ai: Partial<AiProfile> = {}): TrafficPlan {
+function plan(others: Spot[], ai: Partial<AiProfile> = {}, hazards: Hazard[] = []): TrafficPlan {
   const racers = createRacers(track, GLIM, RIVALS.slice(0, others.length));
   const place = (r: Racer, { gap, lateral, speed }: Spot) => {
     Object.assign(r.car, createCar(track, START + gap, lateral));
@@ -30,8 +31,8 @@ function plan(others: Spot[], ai: Partial<AiProfile> = {}): TrafficPlan {
   place(racers[0], { gap: 0, lateral: 0, speed: 40 });
   others.forEach((spot, i) => place(racers[i + 1], spot));
   const traffic = new Traffic({ ...GLIM.ai, defend: 0, ...ai }, GLIM.spec, track, middle);
-  let last = traffic.plan(racers[0], racers, DT);
-  for (let t = DT; t < 1; t += DT) last = traffic.plan(racers[0], racers, DT);
+  let last = traffic.plan(racers[0], racers, DT, hazards);
+  for (let t = DT; t < 1; t += DT) last = traffic.plan(racers[0], racers, DT, hazards);
   return last;
 }
 
@@ -89,5 +90,47 @@ describe('traffic', () => {
     const chaser = [{ gap: -10, lateral: 3, speed: 45 }];
     expect(plan(chaser).offset).toBe(0);
     expect(plan(chaser, { defend: 1 }).offset).toBeGreaterThan(2);
+  });
+
+  const cones = (gap: number, lateral: number, by = 'razz'): Hazard => ({
+    id: 'cones', kind: 'cone-spill', by, target: null, phase: 'active', time: 0, s: START + gap, lateral, halfLength: 2, halfWidth: 1.7,
+  });
+
+  it('steers round a hazard, from the side it is on, without slowing for it', () => {
+    expect(plan([], {}, [cones(40, -0.5)])).toMatchObject({ speed: Infinity });
+    expect(plan([], {}, [cones(40, -0.5)]).offset).toBeGreaterThan(1.5);
+    expect(plan([], {}, [cones(40, 0.5)]).offset).toBeLessThan(-1.5);
+  });
+
+  it('takes no notice of one far off, behind, well to the side, or of its own doing', () => {
+    for (const hazard of [cones(200, 0), cones(-20, 0), cones(40, 6), cones(40, 0, 'glim')]) expect(plan([], {}, [hazard]).offset).toBe(0);
+  });
+});
+
+describe('a grudge', () => {
+  /** What Razz does about somebody 10 m behind and faster, or alongside: the player or somebody else. */
+  const about = (who: 'player' | 'other', gap: number, lateral: number, ai: Partial<AiProfile>) => {
+    const racers = createRacers(track, GLIM, RIVALS.slice(0, 2));
+    const [self, other] = [racers[1], who === 'player' ? racers[0] : racers[2]];
+    const far = who === 'player' ? racers[2] : racers[0];
+    for (const [r, g, l, speed] of [[self, 0, 0, 40], [other, gap, lateral, 45], [far, 300, 0, 45]] as const) {
+      Object.assign(r.car, createCar(track, START + g, l));
+      Object.assign(r.car, { vx: Math.sin(r.car.heading) * speed, vz: Math.cos(r.car.heading) * speed, speed });
+    }
+    const traffic = new Traffic({ ...GLIM.ai, defend: 0, aggression: 0.2, ...ai }, GLIM.spec, track, middle);
+    let last = traffic.plan(self, racers, DT);
+    for (let t = DT; t < 1; t += DT) last = traffic.plan(self, racers, DT);
+    return last.offset;
+  };
+
+  it('defends against the player and nobody else', () => {
+    expect(about('player', -10, 3, {})).toBe(0);
+    expect(about('player', -10, 3, { grudge: 0.5 })).toBeGreaterThan(1);
+    expect(about('other', -10, 3, { grudge: 0.5 })).toBe(0);
+  });
+
+  it('leaves the player less room, and everybody else as much as ever', () => {
+    expect(about('player', 0, 2, { grudge: 0.5 })).toBeGreaterThan(about('player', 0, 2, {}));
+    expect(about('other', 0, 2, { grudge: 0.5 })).toBe(about('other', 0, 2, {}));
   });
 });

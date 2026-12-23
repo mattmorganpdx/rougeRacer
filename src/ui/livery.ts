@@ -1,17 +1,18 @@
 import type { GameView } from '../core/game';
 import type { CarColors, DriverDef, Livery, LiveryId } from '../race/roster';
-import { EARNED_BY, type Feat } from '../race/wardrobe';
+import { type Feat, featFor } from '../race/unlocks';
 import { button, CAPS, el, keyCaps, Readout } from './dom';
 import { cssColor } from './field';
 
-const PADLOCK =
+export const PADLOCK =
   '<svg class="rr-padlock" viewBox="0 0 12 14"><path d="M3 7V4.5a3 3 0 0 1 6 0V7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M1 6.5h10V14H1z" fill="currentColor"/></svg>';
 
-const FEATS: Record<Feat, string> = { finish: 'FINISH A RACE', win: 'WIN A RACE' };
+/** What it takes, in up to 13 characters. */
+export const FEATS: Record<Feat, string> = { finish: 'FINISH A RACE', win: 'WIN A RACE', tourFinish: 'FINISH A TOUR', tourWin: 'WIN A TOUR' };
 
 /** What it takes to be given a livery. Blank for the one that is there from the start. */
 export function howToEarn(livery: LiveryId, { name }: Pick<DriverDef, 'name'>): string {
-  const feat = EARNED_BY[livery];
+  const feat = featFor('livery', livery);
   return feat === null ? '' : `${FEATS[feat]} AS ${name.toUpperCase()}`;
 }
 

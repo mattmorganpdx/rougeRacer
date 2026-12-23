@@ -701,13 +701,13 @@ describe('Game with a choice of venue', () => {
   it('marks the tour with what was done where, in time for the results', () => {
     const store = memory();
     const { game, openVenue, race } = setupTour(store);
-    expect(game.tour).toEqual({});
+    expect(game.venueLog).toEqual({});
     openVenue();
     game.selectVenue('elsewhere', 'night');
     race();
     expect(game.lastResult?.position).toBe(1);
-    expect(game.tour).toEqual({ 'elsewhere:night': ['finish', 'win'] });
-    expect(setupTour(store).game.tour).toEqual(game.tour);
+    expect(game.venueLog).toEqual({ 'elsewhere:night': ['finish', 'win'] });
+    expect(setupTour(store).game.venueLog).toEqual(game.venueLog);
   });
 
   it('marks nothing for running out of time', () => {
@@ -715,7 +715,7 @@ describe('Game with a choice of venue', () => {
     game.start();
     run(3.1 + 49);
     expect(game.lastResult?.outcome).toBe('timeUp');
-    expect(game.tour).toEqual({});
+    expect(game.venueLog).toEqual({});
   });
 
   it('remembers the pick across visits, ahead of the one it is given, while it is on the tour', () => {

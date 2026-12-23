@@ -75,7 +75,7 @@ export type VariantId = 'standard' | 'reverse' | 'night' | 'extended';
 /** What a variant may set for itself instead of taking it from the standard layout. */
 export type VariantRules = Partial<Pick<TrackDef, 'laps' | 'startTime' | 'checkpointBonus' | 'checkpoints' | 'rivals'>>;
 
-/** A stop on the tour. */
+/** A place to race, with its variants. */
 export interface VenueDef {
   id: string;
   name: string;

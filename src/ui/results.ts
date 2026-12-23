@@ -9,6 +9,8 @@ import { formatTime, placeName } from './format';
 import { paintSwatch } from './livery';
 import { portrait } from './portraits';
 import type { RaceTiming } from './timing';
+import { TourGain } from './tour-gain';
+import { encoreLabel } from './tour-table';
 import { resultsView } from './view';
 
 export interface ResultsActions {
@@ -16,6 +18,8 @@ export interface ResultsActions {
   venue(): void;
   drivers(): void;
   title(): void;
+  /** On with the tour. */
+  onward(): void;
 }
 
 interface RecordRow {
@@ -44,12 +48,14 @@ export class ResultsScreen {
   private best: Readout;
   private records: { lap: RecordRow; total: RecordRow };
   private callout: Readout;
+  private tour: TourGain;
+  private prompts: { again: Readout; free: Readout[]; tour: Readout };
   private unlocks: HTMLElement;
   private place: Readout;
   private lapList: HTMLElement;
   private laps: { row: HTMLElement; time: Readout }[] = [];
 
-  constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, venue, drivers, title }: ResultsActions) {
+  constructor(bus: EventBus, root: HTMLElement, game: GameView, private timing: RaceTiming, { retry, venue, drivers, title, onward }: ResultsActions) {
     this.screen = el('rr-screen rr-results', root);
     const head = el('rr-results-head', this.screen);
     this.face = el('rr-results-face', head);
@@ -73,10 +79,13 @@ export class ResultsScreen {
 
     this.callout = new Readout('rr-callout', board);
 
+    this.tour = new TourGain(this.screen);
     const prompts = el('rr-prompts', this.screen);
-    prompt(prompts, CAPS.retry, 'RETRY', retry);
-    prompt(prompts, CAPS.next, game.venues.length > 1 ? 'NEXT VENUE' : 'VENUE', venue);
-    prompt(prompts, CAPS.confirm, 'DRIVERS', drivers);
+    this.prompts = {
+      again: prompt(prompts, CAPS.retry, '', retry),
+      free: [prompt(prompts, CAPS.next, game.venues.length > 1 ? 'NEXT VENUE' : 'VENUE', venue), prompt(prompts, CAPS.confirm, 'DRIVERS', drivers)],
+      tour: prompt(prompts, CAPS.confirm, '', onward),
+    };
     prompt(prompts, CAPS.back, 'TITLE', title);
 
     this.unlocks = el('rr-unlocks', this.screen);
@@ -84,6 +93,7 @@ export class ResultsScreen {
     bus.on('phase', ({ phase }) => {
       if (phase === 'results') this.fill(game);
     });
+    bus.on('stopFinished', (stop) => this.tour.fill(game, stop));
     bus.on('unlock', ({ livery }) => {
       const earned = game.driver.liveries.find((l) => l.id === livery);
       if (earned) this.present(earned);
@@ -111,8 +121,16 @@ export class ResultsScreen {
   }
 
   private fill(game: GameView): void {
-    const { lastResult, race, records, roster, driver, venue, variant } = game;
+    const { lastResult, race, records, roster, driver, venue, variant, mode, tour, canRetry } = game;
     if (!lastResult) return;
+    const onTour = mode === 'tour';
+    this.tour.root.hidden = !onTour;
+    const show = (label: Readout, shown: boolean) => (label.el.parentElement!.hidden = !shown);
+    show(this.prompts.again, canRetry);
+    this.prompts.again.set(onTour ? encoreLabel(tour) : 'RETRY');
+    for (const label of this.prompts.free) show(label, !onTour);
+    show(this.prompts.tour, onTour);
+    this.prompts.tour.set(canRetry ? 'TAKE THE ZERO' : 'CONTINUE');
     this.unlocks.replaceChildren();
     this.place.set(placeName(venue, variant));
     this.listLaps(race.laps);

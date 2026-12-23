@@ -140,13 +140,13 @@ class RacingDriver implements Driver {
     this.traffic.reset();
   }
 
-  update({ self, racers, dt }: DriverContext): CarInput {
+  update({ self, racers, hazards, dt }: DriverContext): CarInput {
     const { car } = self;
     const v = Math.hypot(car.vx, car.vz);
     const road = this.track.samples[this.index(car.s)];
     const off = wrapAngle(car.heading - Math.atan2(road.tangent.x, road.tangent.z));
 
-    const plan = this.traffic.plan(self, racers, dt);
+    const plan = this.traffic.plan(self, racers, dt, hazards);
     const recovery = this.recover(car, v, off, plan.lateral, dt);
     if (recovery) return recovery;
 

@@ -60,6 +60,17 @@ export const RULES: Record<McCategory, CueRule> = {
   longDrift: { priority: 20, ttl: 0.8, cooldown: 12, gap: CHATTER_GAP },
   // Follows whatever ending the race had.
   unlock: { priority: 100, ttl: 20, cooldown: 0 },
+  // Follows that in turn.
+  standings: { priority: 99, ttl: 20, cooldown: 0 },
+  tourWon: { priority: 100, ttl: 5, cooldown: 0 },
+  tourLost: { priority: 100, ttl: 5, cooldown: 0 },
+  // No use to anybody once it has happened.
+  trickWarn: { priority: 72, ttl: 0.5, cooldown: 0, field: true },
+  trickHit: { priority: 66, ttl: 1.5, cooldown: 0, field: true, supersedes: ['trickWarn'] },
+  trickDodged: { priority: 41, ttl: 2, cooldown: 0, field: true, supersedes: ['trickWarn'] },
+  // Welcome to the hub. The venue is introduced after it.
+  tourHub: { priority: 2, ttl: 1, cooldown: 0 },
+  rivalNamed: { priority: 2, ttl: 1, cooldown: 0 },
   // Cuts off idle chatter.
   venueIntro: { priority: 1, ttl: 1, cooldown: 0 },
   titleIdle: { priority: 0, ttl: 1, cooldown: 0 },
@@ -85,11 +96,11 @@ const bandOf = (id: string | null) => findDriver(id)?.band;
 
 const TITLE_FIRST_IDLE = 3;
 const TITLE_IDLE_GAP = 9;
-/** Seconds the highlight has to rest on a venue before it is introduced. */
+/** Seconds the highlight has to rest on a venue before it is introduced, or after the welcome to the tour hub. */
 const INTRO_AFTER = 1;
 
 /** Where there is no race to talk about yet. */
-const MENUS: readonly (GamePhase | null)[] = ['title', 'select', 'venue'];
+const MENUS: readonly (GamePhase | null)[] = ['title', 'select', 'venue', 'tour', 'bonus'];
 
 /** Seconds a line has the floor: typing it out, then time to finish reading. */
 export function lineDuration(line: McLine, last: boolean): number {
@@ -139,6 +150,8 @@ export class Commentary {
   private lines: Record<McSlot, McBeat[]>;
   /** Id of the player's driver, as of the last grid; null before the first. */
   private player: string | null = null;
+  /** Ids of the others there. */
+  private rivals: readonly string[] | undefined;
   /** The player in the last race to be counted down. On the select screen `player` changes with every step. */
   private raced: string | null = null;
 
@@ -165,6 +178,8 @@ export class Commentary {
   /** A new grid has been set and its countdown has not begun. */
   private newGrid = false;
   private retry = false;
+  /** This go at the race was paid for with an encore. */
+  private encore = false;
   private readonly fight = new PlaceFight();
   /** The player's, as last announced. */
   private place: number;
@@ -182,9 +197,10 @@ export class Commentary {
     this.place = this.total;
 
     bus.on('phase', ({ phase, previous }) => this.onPhase(phase, previous));
-    bus.on('gridReset', ({ player }) => {
-      const other = player !== this.player;
+    bus.on('gridReset', ({ player, rivals }) => {
+      const other = player !== this.player || rivals?.join() !== this.rivals?.join();
       this.player = player;
+      this.rivals = rivals;
       if (other) this.lines = this.gather();
       this.resetRace();
     });
@@ -192,14 +208,15 @@ export class Commentary {
       this.where = { venue, variant };
       this.laps = track.def.laps;
       this.lines = this.gather();
-      this.introAt = this.now + INTRO_AFTER;
+      if (this.phase === 'venue') this.introAt = this.now + INTRO_AFTER;
     });
     // Moving along the line-up, the liveries or the tour cuts the chatter off each time, so let it settle before starting again.
     for (const moved of ['driverSelected', 'liverySelected', 'venueSelected'] as const) bus.on(moved, () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
     bus.on('countdown', ({ n }) => {
       if (n !== 3) return;
       const known = field ? (this.retry ? 'retry' : 'grid') : undefined;
-      this.cueRace('countdown', this.player === this.raced ? known : 'pick');
+      this.cueRace('countdown', this.encore ? 'encore' : this.player === this.raced ? known : 'pick');
+      this.encore = false;
       this.raced = this.player;
     });
     bus.on('raceStart', () => this.cueRace('raceStart', field && !this.retry ? 'field' : undefined));
@@ -244,6 +261,22 @@ export class Commentary {
       // Of several, they talk about the last, which is the best.
       this.dropQueued(['unlock']);
       this.cue('unlock', undefined, { driver, livery: name });
+    });
+
+    bus.on('stopAnnounced', ({ rival }) => (rival === null ? this.cue('tourHub') : this.cue('rivalNamed', undefined, { rival })));
+    bus.on('stopFinished', ({ standingsBefore: before, standingsAfter: after }) => {
+      this.cue('standings', after < before ? 'up' : after > before ? 'down' : undefined, { place: after });
+    });
+    bus.on('encoreUsed', () => (this.encore = true));
+    bus.on('tourFinished', ({ place, cut }) => {
+      if (place === 1 && !cut) this.cue('tourWon');
+      else this.cue('tourLost', cut ? 'cut' : undefined, { place });
+    });
+    bus.on('trick', ({ id, by, target, phase }) => {
+      if (phase === 'warn' && target === this.player) this.cueRace('trickWarn', id, { rival: by });
+    });
+    bus.on('trickResult', ({ id, by, who, result }) => {
+      if (who === this.player) this.cueRace(result === 'hit' ? 'trickHit' : 'trickDodged', id, { rival: by });
     });
 
     bus.on('position', (change) => {
@@ -322,7 +355,7 @@ export class Commentary {
   }
 
   private gather(): Record<McSlot, McBeat[]> {
-    return this.fixed ?? linesFor(this.player, this.total > 1, this.where);
+    return this.fixed ?? linesFor(this.player, this.total > 1, this.where, this.rivals);
   }
 
   private inMenus(): boolean {
@@ -450,6 +483,7 @@ export class Commentary {
     if (p.t < lineDuration(p.beat[p.index], last)) return;
     if (last) {
       this.playing = null;
+      if (p.category === 'tourHub' || p.category === 'rivalNamed') this.introAt = this.now + INTRO_AFTER;
       this.silentSince = this.now;
       this.idleAt = this.now + TITLE_IDLE_GAP;
     } else {

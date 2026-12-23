@@ -29,14 +29,7 @@ export class Tower {
     this.root = el('rr-tower', parent);
     this.root.hidden = racers.length < 2;
     this.root.style.setProperty('--rows', String(racers.length));
-    for (const { id, driver } of racers) {
-      const root = el('rr-tower-row', this.root);
-      root.dataset.band = driver.band;
-      const position = new Readout('rr-tower-pos', root);
-      const chip = el('rr-chip', root);
-      el('rr-tower-name', root, driver.name.toUpperCase());
-      this.rows.set(id, { root, chip, position, gap: new Readout('rr-tower-gap', root) });
-    }
+    this.setField(racers);
     this.ticker = new Readout('rr-ticker', this.root);
 
     bus.on('racerFinish', ({ id, position }) => {
@@ -48,6 +41,24 @@ export class Tower {
     bus.on('gridReset', () => this.ticker.el.classList.remove('rr-flash'));
   }
 
+  /** A row for each of these and nobody else: on tour, not everybody is at every stop. */
+  private setField(racers: GameView['racers']): void {
+    for (const [id, { root }] of this.rows) {
+      if (racers.some((r) => r.id === id)) continue;
+      root.remove();
+      this.rows.delete(id);
+    }
+    for (const { id, driver } of racers) {
+      if (this.rows.has(id)) continue;
+      const root = el('rr-tower-row', this.root);
+      root.dataset.band = driver.band;
+      const position = new Readout('rr-tower-pos', root);
+      const chip = el('rr-chip', root);
+      el('rr-tower-name', root, driver.name.toUpperCase());
+      this.rows.set(id, { root, chip, position, gap: new Readout('rr-tower-gap', root) });
+    }
+  }
+
   /**
    * `place` is the one on show. While the player's live position differs it is not settled yet, and the tower waits
    * too, so that the two always agree.
@@ -56,6 +67,7 @@ export class Tower {
     if (racers !== this.field) {
       this.field = racers;
       this.tick = -1;
+      this.setField(racers);
       for (const { id, isPlayer, driver } of racers) {
         const row = this.rows.get(id);
         if (!row) continue;

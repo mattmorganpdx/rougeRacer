@@ -54,3 +54,7 @@ export function trackOf(venue: VenueDef, variant: VariantId): Track | undefined 
   if (def) known.set(variant, buildTrack(def));
   return known.get(variant);
 }
+
+/** The same road for another number of laps, with records of its own; the same object for the number it has. */
+export const withLaps = (track: Track, laps = track.def.laps): Track =>
+  laps === track.def.laps ? track : { ...track, def: { ...track.def, id: `${track.def.id}:x${laps}`, laps } };

@@ -7,12 +7,13 @@ import { holder } from './field';
 import { formatTime } from './format';
 import { TrackMap } from './minimap';
 import { portrait } from './portraits';
-import { type Mark, posterSize, ticketsFor } from './tour';
+import { type Mark, posterSize, ticketsFor } from './venue-marks';
 
 export interface VenueActions {
   select(id: string, variant: VariantId): void;
   race(): void;
   back(): void;
+  toggleTricks(): void;
 }
 
 /** What the poster says over the name of the venue. */
@@ -60,7 +61,7 @@ class RecordCard {
 }
 
 /**
- * Where to race, as the tour's poster: its dates in a strip, each with a pip per variant for how the player did, and
+ * Where to race, as a tour poster: the venues in a strip, each with a pip per variant for how the player did, and
  * below them the bill for the one picked, with its map, records and a ticket for every variant.
  */
 export class VenueScreen {
@@ -73,19 +74,20 @@ export class VenueScreen {
   private laps: Readout;
   private map: TrackMap;
   private go: Readout;
+  private tricks: Readout;
   private tickets: HTMLElement;
   private bestLap: RecordCard;
   private bestTotal: RecordCard;
   private variant: VariantId;
   /** What was last filled in. */
-  private shown: { track: GameView['track'] | null; tour: GameView['tour'] | null } = { track: null, tour: null };
+  private shown: { track: GameView['track'] | null; venueLog: GameView['venueLog'] | null } = { track: null, venueLog: null };
 
   constructor(root: HTMLElement, { venues, variant, track }: GameView, private actions: VenueActions) {
     this.variant = variant;
     const screen = el('rr-screen rr-venues', root);
     const head = el('rr-tour-head', screen);
     el('rr-headline', head, 'THE GLAMOUR PRIX');
-    el('rr-tour-year', head, '’8X TOUR');
+    el('rr-tour-year', head, 'FREE RACE');
 
     const dates = el('rr-stops', screen);
     keyCaps(el('rr-venue-keys', dates), CAPS.steer);
@@ -115,23 +117,26 @@ export class VenueScreen {
 
     const foot = el('rr-venue-foot', screen);
     this.go = prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', actions.race);
-    prompt(el('rr-prompts', foot), CAPS.back, 'DRIVERS', actions.back);
+    const prompts = el('rr-prompts', foot);
+    this.tricks = prompt(prompts, CAPS.transmission, '', actions.toggleTricks);
+    prompt(prompts, CAPS.back, 'DRIVERS', actions.back);
   }
 
-  update({ venues, venue, variant, track, records, roster, tour, ready }: GameView): void {
+  update({ venues, venue, variant, track, records, roster, venueLog, ready, tricksOn }: GameView): void {
     this.go.set(ready ? 'RACE!' : 'LOADING...');
+    this.tricks.set(tricksOn ? 'TRICKS: ON' : 'TRICKS: OFF');
     this.bestLap.set(roster, records.bestLap, records.bestLapDriver, records.bestLapManual);
     this.bestTotal.set(roster, records.bestTotal, records.bestTotalDriver, records.bestTotalManual);
     this.variant = variant;
     const { shown } = this;
-    if (track === shown.track && tour === shown.tour) return;
-    this.shown = { track, tour };
+    if (track === shown.track && venueLog === shown.venueLog) return;
+    this.shown = { track, venueLog };
 
     for (const v of venues) {
       const { stop, pips } = this.stops.get(v.id)!;
       stop.classList.toggle('rr-picked', v === venue);
       pips.replaceChildren();
-      for (const ticket of ticketsFor(v, tour)) {
+      for (const ticket of ticketsFor(v, venueLog)) {
         if (!ticket.onSale) continue;
         const pip = el('rr-mark', pips);
         pip.dataset.mark = ticket.mark ?? '';
@@ -140,7 +145,7 @@ export class VenueScreen {
     }
 
     this.tickets.replaceChildren();
-    for (const { variant: v, onSale, mark } of ticketsFor(venue, tour)) {
+    for (const { variant: v, onSale, mark } of ticketsFor(venue, venueLog)) {
       const ticket = button('rr-variant', this.tickets, () => this.actions.select(venue.id, v));
       ticket.classList.toggle('rr-picked', v === variant);
       ticket.disabled = !onSale;

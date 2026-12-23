@@ -1,8 +1,16 @@
 import type { LiveryId } from '../race/roster';
+import type { TourDifficulty } from '../race/tour';
+import type { TrickId, TrickPhase } from '../race/tricks';
 import type { Track, VariantId } from '../track/types';
 
-/** `select` is the driver select screen and `venue` the one after it, with the field parked on the grid behind them. */
-export type GamePhase = 'title' | 'select' | 'venue' | 'countdown' | 'racing' | 'paused' | 'results';
+/** Free Race is one race anywhere; the tour is a string of them, in an order of its own. */
+export type GameMode = 'free' | 'tour';
+
+/**
+ * `select` is the driver select screen, with the field parked on the grid behind it. After it comes `venue` in Free Race and
+ * `tour` in a tour: the hub between its stops, and at the end of it the closing screen. `bonus` is the stage between two legs.
+ */
+export type GamePhase = 'title' | 'select' | 'venue' | 'tour' | 'bonus' | 'countdown' | 'racing' | 'paused' | 'results';
 
 /**
  * Everything the simulation announces. Presentation modules subscribe; they never mutate sim state.
@@ -18,9 +26,9 @@ export interface GameEvents {
    * New cars and a new race have replaced the old ones: on start, retry, quit, going back to select and going on to the next
    * venue, just before the `phase` they lead to, and on every change of driver, livery or venue. Drop anything left over
    * from the race before. An unfinished drift or Showtime has already been ended. `player` is the id of the player's driver, who may be somebody else than
-   * last time; the rest of the roster are the rivals.
+   * last time. `rivals` are the ids of the others on the grid, from pole; if left out, the usual ones for that player.
    */
-  gridReset: { player: string };
+  gridReset: { player: string; rivals?: readonly string[] };
   /**
    * The highlight on the select screen has moved to this driver, who is now the player: `GameView` and `gridReset` have
    * already caught up. The driver remembered from the last visit is not announced; read `GameView.driver`.
@@ -34,7 +42,8 @@ export interface GameEvents {
   /**
    * The highlight on the venue screen has moved to this venue and variant, and the field is on the grid there:
    * `GameView` and `gridReset` have already caught up. `track` is `GameView.track`. Going on to the next stop
-   * from the results is announced as well, just after the `phase`; the one remembered from the last visit is not.
+   * from the results is announced as well, just after the `phase`; the one remembered from the last visit is not. A tour
+   * announces its stops in the same way, as it gets to them, and the return to where Free Race was left.
    */
   venueSelected: { venue: string; variant: VariantId; track: Track };
   /** n = 3, 2, 1, then 0 for GO. From the venue screen the 3 comes `TITLE_CARD` seconds into the `countdown` phase, otherwise at once. */
@@ -66,9 +75,34 @@ export interface GameEvents {
 
   /**
    * The player has earned a livery for this driver with the race just finished. After its `raceFinish` and the `phase`
-   * to results. A first win can earn two, the better one last.
+   * to results. A first win can earn two, the better one last. Or with a whole tour: after its `tourFinished`.
    */
   unlock: { driver: string; livery: LiveryId };
+  /** Somebody can be picked from now on who could not before. Comes at the end of a tour, after `tourFinished`. */
+  driverUnlocked: { id: string };
+
+  /** A new tour, before the `phase` to its hub, or the return to one, `resumed`. */
+  tourStarted: { driver: string; difficulty: TourDifficulty; resumed: boolean };
+  /** The hub is up, for the stop with this index: after the `phase` and `venueSelected`. `rival` is the id of the driver to beat there, null at the first. */
+  stopAnnounced: { stop: number; rival: string | null };
+  /**
+   * A race of the tour has been counted, after the `phase` to results. `points` are the player's; the standings are their
+   * places among the drivers. Running out of time is worth nothing, but can still be taken back for an encore.
+   */
+  stopFinished: { points: number; standingsBefore: number; standingsAfter: number };
+  /** The stop is about to be driven again, before its `gridReset`. `left` is without this one. */
+  encoreUsed: { left: number };
+  /** The closing screen is up: after the `phase`. `cut` if the player ran out of time with no encores left. */
+  tourFinished: { place: number; bandPlace: number; cut: boolean };
+
+  /**
+   * One of the dirty tricks: `warn` gives it away, it can do something from `active` on, and it is over at `end`. `by` and
+   * `target` are racer ids, the target null if it is for nobody in particular. `at` is metres round the lap. Where
+   * it is from step to step is in `GameView.hazards`.
+   */
+  trick: { id: TrickId; by: string; target: string | null; phase: TrickPhase; at: number };
+  /** What came of it for this racer: anybody at all can be hit, once per trick, and its target can dodge it. */
+  trickResult: { id: TrickId; by: string; who: string; result: 'hit' | 'dodged' };
 
   /**
    * The player gained or lost places; lower is better. Waits for the new place to hold for a moment, so running side

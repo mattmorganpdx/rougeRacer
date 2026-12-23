@@ -21,8 +21,8 @@ describe('the liveries', () => {
   it('go round in both directions, locked ones included', () => {
     const { liveries } = ROSTER[0];
     expect(nextLivery(liveries, 'house', 1)).toBe('tour');
-    expect(nextLivery(liveries, 'encore', 1)).toBe('house');
-    expect(nextLivery(liveries, 'house', -1)).toBe('encore');
+    expect(nextLivery(liveries, 'gold', 1)).toBe('house');
+    expect(nextLivery(liveries, 'house', -1)).toBe('gold');
   });
 
   it('say what they take', () => {
