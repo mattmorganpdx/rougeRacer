@@ -185,6 +185,8 @@ export class AudioRig {
         return this.instruments.arp(t, midi, velocity, out);
       case 'pad':
         return this.instruments.pad(t, midi, seconds, velocity, out);
+      case 'brass':
+        return this.instruments.brass(t, midi, seconds, velocity, out);
       case 'lead':
         return this.instruments.lead(t, midi, seconds, velocity, out);
     }

@@ -1,5 +1,6 @@
 import { both } from '../beats';
 import type { VenueBank } from '../types';
+import { backlot } from './backlot';
 import { boardwalk } from './boardwalk';
 import { galleriaLoop } from './galleria-loop';
 import { laserPeak } from './laser-peak';
@@ -9,6 +10,7 @@ export const VENUE_LINES: Readonly<Record<string, readonly VenueBank[]>> = {
   'neon-boardwalk': boardwalk,
   'galleria-loop': galleriaLoop,
   'laser-peak': laserPeak,
+  'backlot-boulevard': backlot,
 };
 
 /** For every venue. */
