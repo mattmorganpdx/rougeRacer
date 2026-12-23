@@ -1,10 +1,12 @@
 import { atNight, type Song } from '../song';
 import { boardwalk } from './boardwalk';
+import { galleria } from './galleria';
 import { laserpeak } from './laserpeak';
 
 /** By `TrackDef.song`. */
 export const SONGS: Readonly<Record<string, Song>> = {
   boardwalk,
+  galleria,
   laserpeak,
 };
 
