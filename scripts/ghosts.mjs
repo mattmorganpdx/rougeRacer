@@ -10,6 +10,8 @@ const args = process.argv.slice(2);
 const seeds = args.includes('--seeds') ? Number(args[args.indexOf('--seeds') + 1]) : 48;
 const { source, work, dismiss } = await crew('src/dev/staff-run.ts', 'runStaff');
 const { PLACES, OPEN, EVERYBODY } = source;
+/** Neighbouring seeds have the bot wander about its line nearly alike. These have it do so in every way there is. */
+const luck = (i) => i * 61;
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const sorted = (v) => [...v].sort((a, b) => a - b);
 const middle = (v) => sorted(v)[v.length >> 1];
@@ -27,8 +29,8 @@ if (args.includes('--check')) {
   for (const [profile, against] of [['clean', 0], ['clean', 1], ['sloppy', 0]]) {
     console.log(`\n${profile.toUpperCase()} bot against ${against ? 'the harder one' : 'the first'}`);
     for (const place of PLACES) {
-      const own = await work(range(seeds).map((seed) => ({ ...place, profile, seed: seed + 100, driver: source.driverOf(place), against })));
-      const others = await work(EVERYBODY.flatMap((d) => range(Math.ceil(seeds / 4)).map((seed) => ({ ...place, profile, seed: seed + 200, driver: d, against }))));
+      const own = await work(range(seeds).map((i) => ({ ...place, profile, seed: luck(i) + 7, driver: source.driverOf(place), against })));
+      const others = await work(EVERYBODY.flatMap((d) => range(Math.ceil(seeds / 4)).map((i) => ({ ...place, profile, seed: luck(i * 4) + 23, driver: d, against }))));
       const behind = sorted(own.flatMap((r) => r.behind ?? []));
       const beat = (races) => `${Math.round((100 * races.filter((r) => r.behind < 0).length) / races.length)}%`.padStart(4);
       const line = behind.length ? [behind[0], middle(behind), behind.at(-1)].map((v) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`.padStart(7)).join(' ') : 'never finished';
@@ -38,14 +40,14 @@ if (args.includes('--check')) {
 } else {
   const files = {};
   for (const place of PLACES) {
-    const clean = await work(OPEN.flatMap((driver) => range(seeds).map((seed) => ({ ...place, driver, seed, profile: 'clean' }))));
+    const clean = await work(OPEN.flatMap((driver) => range(seeds).map((i) => ({ ...place, driver, seed: luck(i), profile: 'clean' }))));
     const times = OPEN.map((driver, d) => ({ driver, times: sorted(clean.slice(d * seeds, (d + 1) * seeds).map((r) => r.steps ?? Infinity)) }));
     const usual = middle(times.map((t) => middle(t.times)));
     const { driver, times: own } = times.find((t) => middle(t.times) === usual);
     const slow = own[Math.floor(own.length * 0.9)] + MARGIN.staff * 60;
     const quick = own[Math.floor(own.length * 0.1)] - MARGIN.ace * 60;
     const pick = async (twists, target) => {
-      const jobs = twists.flatMap((twist) => range(Math.ceil(seeds / 2)).map((seed) => ({ ...place, driver, seed, profile: 'clean', twist })));
+      const jobs = twists.flatMap((twist) => range(Math.ceil(seeds / 2)).map((i) => ({ ...place, driver, seed: luck(i * 2), profile: 'clean', twist })));
       const found = (await work(jobs)).map((r, i) => ({ steps: r.steps ?? Infinity, job: jobs[i] })).sort((a, b) => Math.abs(a.steps - target) - Math.abs(b.steps - target))[0];
       return (await work([{ ...found.job, code: true }]))[0];
     };

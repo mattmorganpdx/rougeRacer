@@ -28,6 +28,8 @@ const TRIES = [55, 70, 45, 90, 110, 35];
 const LOOK = 6;
 /** The rest take turns. */
 const TURNS = ['nose', 'crane', 'kerb'] as const;
+/** Metres round a camera that goes along in which another car is in its way, how much it goes up for one, and how fast, a frame. */
+const CLEAR = { near: 5, up: 1.7, ease: 0.08 };
 /** Metres clear above a road without a roof before a crane goes up. */
 const CRANE = { up: 9, back: 15 };
 
@@ -101,20 +103,23 @@ export function planShots(track: Track, isIndoors: (s: number) => boolean): Shot
 export class TvCamera {
   private shots: readonly Shot[];
   private shot: Shot | null = null;
+  private lift = 0;
   readonly pose: CameraPose = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 1, fov: 50 };
 
   constructor(readonly track: Track, isIndoors: (s: number) => boolean) {
     this.shots = planShots(track, isIndoors);
   }
 
-  update(car: Readonly<CarState>, others: readonly Pick<CarState, 'progress'>[] = []): CameraPose {
+  update(car: Readonly<CarState>, others: readonly Pick<CarState, 'progress' | 'x' | 'z'>[] = []): CameraPose {
     const planned = this.shots.find((s) => car.s >= s.from && car.s < s.to) ?? this.shots[0];
-    if (this.shot?.from !== planned.from) {
+    const cut = this.shot?.from !== planned.from;
+    if (cut) {
       // Somebody just ahead would fill the picture.
       const crowded = planned.kind === 'nose' && others.some((o) => o.progress > car.progress && o.progress < car.progress + 16);
       this.shot = crowded ? { ...planned, kind: 'kerb' } : planned;
     }
-    const { track, pose, shot } = this;
+    const { track, pose } = this;
+    const shot = this.shot!;
     const look = (x: number, y: number, z: number, fov: number) => Object.assign(pose, { tx: x, ty: y, tz: z, fov });
     if (shot.kind === 'spot') {
       Object.assign(pose, spotAt(track, shot));
@@ -127,7 +132,10 @@ export class TvCamera {
     const c = track.sampleAt(car.s + along);
     const limit = c.width / 2 - 0.8;
     const lateral = clamp(car.lateral * 0.8 + (shot.kind === 'crane' ? 0 : shot.side * 1.1), -limit, limit);
-    Object.assign(pose, { x: c.pos.x + c.right.x * lateral, y: surfaceY(c, lateral) + up, z: c.pos.z + c.right.z * lateral });
+    const [x, z] = [c.pos.x + c.right.x * lateral, c.pos.z + c.right.z * lateral];
+    const lift = shot.kind !== 'crane' && others.some((o) => Math.hypot(o.x - x, o.z - z) < CLEAR.near) ? CLEAR.up : 0;
+    this.lift = cut ? lift : this.lift + (lift - this.lift) * CLEAR.ease;
+    Object.assign(pose, { x, y: surfaceY(c, lateral) + up + this.lift, z });
     return look(car.x, car.y + (shot.kind === 'crane' ? 0.5 : 0.9), car.z, shot.kind === 'crane' ? 46 : 58);
   }
 }
