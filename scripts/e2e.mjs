@@ -607,7 +607,7 @@ async function comfort() {
 
   console.log('\nTab, and the options by pad');
   await until(() => document.querySelector('.rr-settings'), null, 20);
-  await press('Tab', 'Tab', 'Tab');
+  await press('Tab', 'Tab', 'Tab', 'Tab');
   expect('Tab goes along the menu', await page.evaluate(() => `${document.activeElement.textContent} ${document.activeElement.classList.contains('rr-picked')}`), 'OPTIONS true');
   await press('Enter');
   expect('Enter opens it once', await page.isVisible('.rr-settings'), true);
