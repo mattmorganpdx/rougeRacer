@@ -32,6 +32,15 @@ describe('rubber band', () => {
     expect(bandScale(racers[1], racers, 0)).toBeLessThan(1.05);
   });
 
+  it('has everyone further up the road of a car that the track says suits it', () => {
+    const racers = createRacers(track, GLIM, RIVALS.slice(0, 1));
+    racers[0].car.progress = 1000;
+    racers[1].car.progress = 1025;
+    expect(bandScale(racers[1], racers, 0, { lead: { comet: 25 } })).toBe(1);
+    expect(bandScale(racers[1], racers, 0, { lead: { comet: 60 } })).toBeGreaterThan(1);
+    expect(bandScale(racers[1], racers, 0, { lead: { minuet: 60 } })).toBe(bandScale(racers[1], racers, 0));
+  });
+
   it('is bounded and never jumps', () => {
     let last = scaleAt(-3000);
     for (let ahead = -3000; ahead <= 3000; ahead += 5) {

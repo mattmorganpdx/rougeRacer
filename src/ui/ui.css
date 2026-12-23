@@ -818,6 +818,9 @@
 
 /* No room between the cards for the prompts of the venue screen, so those go up beside the title. */
 @media (max-width: 800px) and (min-aspect-ratio: 1/1) {
+  /* Nor is there on the title: the records go beside the logo. */
+  .rr-title { padding-right: 19.5em; }
+  .rr-title-best { right: 0.6em; bottom: auto; top: 5em; width: 17.5em; }
   .rr-venues { padding-bottom: calc(2.6vh + 84px); }
   .rr-tour-head { align-self: flex-start; }
   .rr-venues .rr-headline { font-size: 1.6em; }
@@ -830,6 +833,9 @@
 @media (max-width: 800px) and (min-aspect-ratio: 1/1) and (max-height: 440px) {
   .rr-poster { padding: 0.5em 1em; }
   .rr-poster-billing, .rr-venue-blurb { display: none; }
+  .rr-logo { width: 28em; }
+  .rr-controls { margin-top: 0.7em; }
+  .rr-tip { margin-top: 0.4em; }
   .rr-poster-map { width: 12em; height: 12em; }
   .rr-results .rr-headline { font-size: 2.6em; }
   .rr-results-words { gap: 0.4em; }
@@ -843,6 +849,7 @@
 }
 
 @media (max-aspect-ratio: 1/1) {
+  .rr-title-best { position: static; margin-top: 1.6em; }
   .rr-ui { font-size: min(2.6vw, 1.9vh, 40px); }
   .rr-headline { font-size: 3em; }
   .rr-tower { font-size: 1.35em; }

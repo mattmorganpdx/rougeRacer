@@ -15,6 +15,7 @@ import { Fleet, glowColor } from './fleet';
 import { Overlay, Particles } from './fx';
 import { gridPan } from './grid-pan';
 import { NameTags } from './name-tags';
+import { loadTheme, themeNow } from './themes';
 import { World } from './world';
 
 const INTERNAL_HEIGHT = 270;
@@ -62,6 +63,7 @@ export class Renderer {
   private internalHeight = INTERNAL_HEIGHT;
   private size = new THREE.Vector2();
 
+  /** The theme of `track` has to have been loaded; those of later venues are fetched as they are selected. */
   constructor(
     private canvas: HTMLCanvasElement,
     track: Track,
@@ -83,7 +85,10 @@ export class Renderer {
       if (phase === 'select') this.world.showcase.restart();
     });
     bus.on('gridReset', () => this.reset());
-    bus.on('venueSelected', ({ track }) => (this.moving = { track, waited: 0 }));
+    bus.on('venueSelected', ({ track }) => {
+      this.moving = { track, waited: 0 };
+      void loadTheme(track.def.theme);
+    });
     // Keeps the pan across the grid in step with the clock when frames are slow.
     bus.on('countdown', ({ n }) => (this.gridTime = Math.max(this.gridTime ?? 0, 3 - n)));
     bus.on('checkpoint', ({ index }) => this.world.gates[index]?.hit());
@@ -110,6 +115,7 @@ export class Renderer {
     this.hemi.color.setHex(hemi.sky);
     this.hemi.groundColor.setHex(hemi.ground);
     this.scene.fog = world.fog;
+    this.overlay.setGlare(world.glare);
     this.scene.add(world.root);
     this.chase = new ChaseCamera(track);
     this.particles.clear();
@@ -162,7 +168,8 @@ export class Renderer {
     this.time += dt;
     if (this.moving) {
       this.moving.waited += dt;
-      if (this.phase !== 'venue' || this.moving.waited >= PREVIEW_DELAY) this.moveTo(this.moving.track);
+      const rested = this.phase !== 'venue' || this.moving.waited >= PREVIEW_DELAY;
+      if (rested && themeNow(this.moving.track.def.theme)) this.moveTo(this.moving.track);
     }
     const { world } = this;
     const field = this.debug ? applyDebugView(this.debug, racers, world.track) : racers;

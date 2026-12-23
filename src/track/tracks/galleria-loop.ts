@@ -111,6 +111,10 @@ export const galleriaLoop: TrackDef = {
   defaultWidth: WIDTH,
   startTime: 48,
   checkpointBonus: 20,
+  // From `pnpm balance --tune`, like those of the other layouts
+  rivals: {
+    lead: { comet: 40, minuet: 45, bluenote: 5, sashay: 15, kickdrum: -10, tantrum: -15, knuckle: -10, drizzle: -5, duchess: 10 },
+  },
   checkpoints: [0.355, 0.65],
   zones: zonesOf(nodes),
   nodes,
@@ -119,8 +123,12 @@ export const galleriaLoop: TrackDef = {
 const extended: TrackDef = {
   ...galleriaLoop,
   laps: 3,
-  startTime: 48,
+  startTime: 43,
   checkpointBonus: 25,
+  rivals: {
+    slideFrom: 0.85,
+    lead: { comet: -35, minuet: 105, bluenote: -35, sashay: -25, kickdrum: -45, tantrum: -20, knuckle: -20, drizzle: -20, duchess: -45 },
+  },
   checkpoints: [0.44, 0.705],
   zones: zonesOf(longNodes),
   nodes: longNodes,
@@ -133,5 +141,10 @@ export const galleriaLoopVenue: VenueDef = {
   standard: galleriaLoop,
   extended,
   // A first-timer loses more in the multi-storey from this side.
-  reverse: { startTime: 52 },
+  reverse: {
+    startTime: 51,
+    rivals: {
+      lead: { comet: 45, minuet: 15, bluenote: -10, sashay: -10, kickdrum: -30, tantrum: -20, knuckle: -5, drizzle: -20, duchess: -20 },
+    },
+  },
 };

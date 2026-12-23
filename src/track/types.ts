@@ -24,6 +24,24 @@ export interface TrackZone {
   indoors?: boolean;
 }
 
+/**
+ * How the rivals race on a track. Cars and rivals are balanced on Neon Boardwalk, which does without; these make up for
+ * what another road does to that. Measured with the bots: see `pnpm balance`.
+ */
+export interface RivalRules {
+  /**
+   * 0..1. A rival short of their place by enough for this share of the rubber band's push slides every corner a player
+   * would, for the Glam and the kick, and not only those that need it. On a road that is nearly flat out, corner speed
+   * alone catches nobody. Never if left out.
+   */
+  slideFrom?: number;
+  /**
+   * Metres further up the road that everyone means to be of a player in this car, by `CarSpec.id`; negative is further
+   * back. For cars that suit this road better, or worse, than they suit Neon Boardwalk. 0 if left out.
+   */
+  lead?: Readonly<Record<string, number>>;
+}
+
 export interface TrackDef {
   /** `trackId` of the venue and variant: what records are kept under. */
   id: string;
@@ -49,12 +67,13 @@ export interface TrackDef {
   startTime: number;
   /** Seconds added at each checkpoint and at the start line. */
   checkpointBonus: number;
+  rivals?: RivalRules;
 }
 
 export type VariantId = 'standard' | 'reverse' | 'night' | 'extended';
 
 /** What a variant may set for itself instead of taking it from the standard layout. */
-export type VariantRules = Partial<Pick<TrackDef, 'laps' | 'startTime' | 'checkpointBonus' | 'checkpoints'>>;
+export type VariantRules = Partial<Pick<TrackDef, 'laps' | 'startTime' | 'checkpointBonus' | 'checkpoints' | 'rivals'>>;
 
 /** A stop on the tour. */
 export interface VenueDef {

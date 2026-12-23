@@ -46,6 +46,8 @@ export interface GameView {
   readonly variant: VariantId;
   /** Of that venue and variant. Another object after `venueSelected`. */
   readonly track: Track;
+  /** False while what it takes to show `track` is still on its way. The venue screen does not go on to a race until then. */
+  readonly ready: boolean;
   /** Everyone there is to pick from, in the order to show them. All of them race. */
   readonly roster: readonly DriverDef[];
   /** The player's pick, in the colours of `livery`. The same as `player.driver`, in every phase. */
@@ -84,6 +86,8 @@ export interface GameOptions {
   transmission?: Transmission;
   /** Keeps the records, the last driver and venue, the liveries and the transmission. */
   store?: KeyValueStore | null;
+  /** Whether everything needed to show a track is there. Default always. */
+  isReady?: (track: Track) => boolean;
   /** Physics step; replaceable in tests. */
   step?: typeof stepCar;
 }
@@ -110,6 +114,7 @@ export class Game implements GameView {
   /** Race time at which each pair of cars, keyed by ids, can next be said to hit each other. */
   private contactAgain = new Map<string, number>();
   private bus: EventBus;
+  private isReady: (track: Track) => boolean;
   private step: typeof stepCar;
   /** Seconds until GO; runs on below zero while GO is showing, and starts above `COUNTDOWN_FROM` for the title card. */
   private timer = COUNTDOWN_FROM;
@@ -117,7 +122,7 @@ export class Game implements GameView {
   private phaseTime = 0;
   private resumeTo: GamePhase = 'racing';
 
-  constructor({ venues = tour, track, roster, pick, transmission, bus, store = null, step = stepCar }: GameOptions) {
+  constructor({ venues = tour, track, roster, pick, transmission, bus, store = null, isReady = () => true, step = stepCar }: GameOptions) {
     this.venues = venues;
     this.roster = roster;
     this.store = store;
@@ -127,6 +132,7 @@ export class Game implements GameView {
     this.log = new TourLog(venues.flatMap((v) => variantsOf(v).map((variant) => trackId(v.id, variant))), store);
     this.gearbox = new TransmissionPick(transmission, store);
     this.bus = bus;
+    this.isReady = isReady;
     this.step = step;
     this.moveIn();
     this.resetRace();
@@ -142,6 +148,10 @@ export class Game implements GameView {
 
   get track(): Track {
     return this.place.track;
+  }
+
+  get ready(): boolean {
+    return this.isReady(this.track);
   }
 
   get driver(): DriverDef {
@@ -250,9 +260,9 @@ export class Game implements GameView {
     if (this.phase === 'select') this.gearbox.toggle();
   }
 
-  /** Start a race with the current driver and venue: from the venue screen, or again from results or pause. Bots start straight from the title. */
+  /** Start a race with the current driver and venue, once it is `ready`: from the venue screen, or again from results or pause. Bots start straight from the title. */
   start(): void {
-    if (this.phase === 'countdown' || this.phase === 'racing') return;
+    if (this.phase === 'countdown' || this.phase === 'racing' || !this.ready) return;
     const card = this.phase === 'venue';
     this.resetRace();
     if (card) this.timer += TITLE_CARD;

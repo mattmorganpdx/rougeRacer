@@ -1,7 +1,8 @@
 // Lays the venue screen out with a full tour of stand-ins (src/dev/fake-tour.ts), in every shape of window, and checks that
 // nothing on it runs into the MC cards, the edge of the window or each other: `node scripts/venue-screens.mjs [shotDir]`
+// The title gets the same check.
 // The cards are filled with a line as long as the line bank allows. Then the same for the prompts of the results, which
-// takes a minute more, because somebody has to run out of time first. `--no-results` leaves that out.
+// takes a minute more, because somebody has to run out of time first. `--no-results` leaves that out, and `--title` everything but the title.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -9,6 +10,7 @@ import { createServer } from 'vite';
 
 const args = process.argv.slice(2);
 const results = !args.includes('--no-results');
+const titleOnly = args.includes('--title');
 const shotDir = args.find((a) => !a.startsWith('--')) ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
@@ -70,12 +72,14 @@ const collisions = (page, parts) =>
       const text = card.querySelector('.mc-text');
       [text.firstChild.data, text.querySelector('span').firstChild.data] = [line, ''];
     }
+    // The longer of the two things it says; the next frame puts it back.
+    for (const label of document.querySelectorAll('.rr-venue-foot .rr-prompt-main .rr-prompt-label')) label.firstChild.data = 'LOADING...';
     // The name of an MC stands out over the top of the card.
     const top = (n) => Math.min(...[n, ...n.querySelectorAll('.mc-name')].map((m) => m.getBoundingClientRect().top));
     const boxes = [...parts, '.mc-rex', '.mc-synthia'].flatMap((selector) =>
       [...document.querySelectorAll(selector)].filter((n) => n.getClientRects().length).map((n) => {
         const { left, right, bottom } = n.getBoundingClientRect();
-        return { name: n.className, r: { left, right, bottom, top: top(n) } };
+        return { name: n.getAttribute('class'), r: { left, right, bottom, top: top(n) } };
       }));
     const found = boxes.filter(({ r }) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map(({ name }) => `${name} leaves the window`);
     boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => {
@@ -103,8 +107,18 @@ async function check(page, label, parts) {
   }
 }
 
+{
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: 'reduce' });
+  await page.goto(server.resolvedUrls.local[0]);
+  await reach(page, 'title');
+  // Past the first idle remark.
+  await page.waitForTimeout(9000);
+  await check(page, 'title', ['.rr-logo', '.rr-start', '.rr-controls', '.rr-tip', '.rr-title-best']);
+  await page.close();
+}
+
 const SCREEN = ['.rr-tour-head', '.rr-stop', '.rr-poster', '.rr-venue-foot .rr-prompt'];
-for (const [venue, variant, records] of [['neon-boardwalk', 'standard', true], ['fake-compact', 'extended', false], ['fake-thin', 'reverse', true], ['fake-tall', 'night', true]]) {
+for (const [venue, variant, records] of titleOnly ? [] : [['neon-boardwalk', 'standard', true], ['fake-compact', 'extended', false], ['fake-thin', 'reverse', true], ['fake-tall', 'night', true]]) {
   const page = await open(venue, variant, records);
   // Until the introduction is over, or the MCs would type over the lines put on their cards.
   await page.waitForTimeout(9000);

@@ -4,7 +4,7 @@ import { comet } from '../car/specs';
 import { buildTrack } from '../track/build';
 import { neonBoardwalk } from '../track/tracks/neon-boardwalk';
 import { racingLine } from './line';
-import { cornerSpeed, driftZones, flyingLap, speedLimits } from './speed';
+import { cornerSpeed, driftZones, flyingLap, showZones, speedLimits } from './speed';
 
 const track = buildTrack(neonBoardwalk);
 const line = racingLine(track, 2.3);
@@ -29,6 +29,14 @@ describe('drift zones', () => {
     const bends = zones.map(({ from, to }) => Math.max(...Array.from({ length: to - from }, (_, d) => Math.abs(line.curvature[(from + d) % n]))));
     expect(bends).toEqual([...bends].sort((a, b) => b - a));
     for (const { from, to, side } of zones) for (let i = from; i < to; i++) expect(Math.sign(line.curvature[i % n])).toBe(side);
+  });
+});
+
+describe('zones to slide for show', () => {
+  it('take in every one worth drifting, and corners that grip alone would do for', () => {
+    const show = showZones(line, comet);
+    expect(show.length).toBeGreaterThan(zones.length);
+    for (const { from, side } of zones) expect(show.some((z) => z.side === side && [0, n].some((lap) => from + lap >= z.from && from + lap < z.to))).toBe(true);
   });
 });
 

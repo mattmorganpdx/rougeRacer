@@ -1,7 +1,7 @@
 import { surfaceY } from '../../../track/query';
 import type { TrackSample } from '../../../track/types';
 import { smoothstep, type TrackField } from '../../field';
-import { add, type GeoBuilder, mul, rng, scaleHex, type SectorBuilder, UP, type V3 } from '../../geometry';
+import { add, cross, type GeoBuilder, mul, norm, rng, scaleHex, type SectorBuilder, UP, type V3 } from '../../geometry';
 import { PAL } from '../../palette';
 import { forwardOf, onRoad, rightOf, VERGE } from '../../road';
 import type { SignBuilder } from '../../signs';
@@ -127,6 +127,35 @@ function mast(g: GeoBuilder, base: V3): void {
   for (const across of [[1, 0, 0], [0, 0, 1]] as const) g.star(top, across, UP, 3.2, 0.5, PAL.yellow);
 }
 
+/** One of the relay's ears, on a post with its hub `height` up, turned towards `aim`. */
+function dish(g: GeoBuilder, base: V3, aim: V3, radius: number, height: number): void {
+  const hub = add(base, [0, height, 0]);
+  const side = norm([aim[2], 0, -aim[0]]);
+  const up = cross(aim, side);
+  const rim = (i: number, r: number, out: number): V3 => {
+    const a = (i / 12) * Math.PI * 2;
+    return add(hub, add(mul(aim, out * radius), add(mul(side, Math.cos(a) * r * radius), mul(up, Math.sin(a) * r * radius))));
+  };
+  g.tube(add(base, [0, -3, 0]), hub, radius * 0.16, radius * 0.1, 6, PAL.steel);
+  g.tube(add(hub, mul(aim, -radius * 0.25)), hub, radius * 0.2, radius * 0.3, 6, PAL.plaza);
+  for (let i = 0; i < 12; i++) {
+    const face = i % 2 ? PAL.white : 0xd8ccff;
+    for (const [from, to] of [[hub, 0.6], [null, 1]] as const) {
+      const [a, b] = [rim(i, to, to * to * 0.35), rim(i + 1, to, to * to * 0.35)];
+      if (from) doubleTri(g, from, a, b, face);
+      else {
+        const [c, d] = [rim(i, 0.6, 0.126), rim(i + 1, 0.6, 0.126)];
+        doubleTri(g, c, a, b, scaleHex(face, 0.9));
+        doubleTri(g, c, b, d, scaleHex(face, 0.9));
+      }
+    }
+    g.tube(rim(i, 1, 0.35), rim(i + 1, 1, 0.35), 0.16, 0.16, 3, i % 2 ? PAL.cyan : PAL.hotPink, true);
+  }
+  const focus = add(hub, mul(aim, radius * 0.8));
+  for (const i of [0, 4, 8]) g.tube(rim(i, 0.9, 0.28), focus, 0.1, 0.1, 3, PAL.steel);
+  g.box(add(focus, [0, -0.4, 0]), [0.8, 0.8, 0.8], PAL.yellow, { unlit: true });
+}
+
 function lamp(g: GeoBuilder, c: TrackSample, side: 1 | -1, glow: number): void {
   const base = onRoad(c, side * (c.width / 2 + 1.2), -0.3);
   const inward = mul(rightOf(c), -side);
@@ -238,7 +267,32 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
     return true;
   };
 
+  // The top of the hill may have the relay station on it, which is part of the way over.
+  const hills = (track.def.zones ?? []).filter((z) => z.kind === 'hill' || z.kind === 'relay');
+  const [hillFrom, hillTo] = [Math.min(...hills.map((z) => z.from)), Math.max(...hills.map((z) => z.to))];
+  const overTheHill = (c: TrackSample): number => {
+    const along = (c.s / track.length - hillFrom) / (hillTo - hillFrom);
+    return track.def.reversed ? 1 - along : along;
+  };
+
   let mastUp = false;
+  const relay = field.landmark('relay', 0.45);
+  if (relay !== null) {
+    // In the middle of the loop, with the road going round it.
+    const c = S[relay];
+    const at = roadside(c, -field.outerSide as 1 | -1, 105);
+    mast(sectors.at(c.s), at);
+    claim(at, 6);
+    mastUp = true;
+    // They all listen out to sea, some higher than others.
+    const out = field.seaDir ?? { x: 0, z: 1 };
+    for (const [fraction, inside, off, radius] of [[0.1, true, 24, 8], [0.26, true, 34, 11], [0.46, false, 22, 9], [0.6, true, 26, 10], [0.74, true, 48, 11], [0.86, true, 22, 7], [0.97, false, 22, 8]] as const) {
+      const d = S[field.landmark('relay', fraction)!];
+      const p = roadside(d, (inside ? -field.outerSide : field.outerSide) as 1 | -1, off);
+      if (field.clearance(p[0], p[2]) < radius + 4 || !claim(p, radius)) continue;
+      dish(sectors.at(d.s), p, norm([out.x + (rand() - 0.5) * 0.7, 0.55 + rand() * 0.3, out.z]), radius, radius * 1.1);
+    }
+  }
   S.forEach((c, i) => {
     const zone = field.zones[i];
     const g = sectors.at(c.s);
@@ -279,11 +333,12 @@ export function buildScenery(field: TrackField, sectors: SectorBuilder, signs: S
         }
       }
 
-      if (zone === 'hill') {
+      if (zone === 'hill' || zone === 'relay') {
         // Pine woods on the climb, blossom over the top, then festival lights down to the stage.
-        const along = field.zoneProgress(i);
+        const along = overTheHill(c);
         const summit = smoothstep(0.3, 0.42, along) * (1 - smoothstep(0.72, 0.8, along));
-        if (every(7, i)) {
+        // Around the relay only on the outside, and thinly: nothing may stand in the way of the dishes.
+        if (every(zone === 'relay' ? 26 : 7, i) && (zone === 'hill' || side === field.outerSide)) {
           for (const out of [9 + rand() * 8, 24 + rand() * 40]) {
             const p = roadside(c, side, out, -0.3);
             const pink = rand() < summit;

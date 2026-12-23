@@ -90,8 +90,13 @@ export const backlotBoulevard: TrackDef = {
   song: 'backlot',
   laps: 3,
   defaultWidth: WIDTH,
-  startTime: 46,
+  startTime: 44,
   checkpointBonus: 22,
+  // From `pnpm balance --tune`, like those of the other layouts
+  rivals: {
+    slideFrom: 0.85,
+    lead: { comet: -35, minuet: -55, bluenote: 5, sashay: -30, kickdrum: -20, tantrum: 20, knuckle: 5, drizzle: -30, duchess: -25 },
+  },
   checkpoints: [0.365, 0.67],
   zones: zonesOf(standardNodes, ON_THE_LOT),
   nodes: standardNodes,
@@ -102,10 +107,20 @@ export const backlotBoulevardVenue: VenueDef = {
   name: backlotBoulevard.name,
   blurb: 'A studio lot at dawn. Four sets, one road, and nobody has yelled cut.',
   standard: backlotBoulevard,
+  reverse: {
+    rivals: {
+      slideFrom: 0.85,
+      lead: { comet: -10, minuet: -35, bluenote: 55, sashay: -30, kickdrum: 5, tantrum: 40, knuckle: 15, drizzle: -10, duchess: -5 },
+    },
+  },
   extended: {
     ...backlotBoulevard,
-    startTime: 56,
+    startTime: 57,
     checkpointBonus: 24,
+    rivals: {
+      slideFrom: 0.85,
+      lead: { comet: -40, minuet: -55, bluenote: -5, sashay: -35, kickdrum: -45, tantrum: 30, knuckle: -20, drizzle: -30, duchess: -35 },
+    },
     zones: zonesOf(extendedNodes, [...ON_THE_LOT, TANK]),
     nodes: extendedNodes,
   },

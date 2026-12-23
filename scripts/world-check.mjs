@@ -1,5 +1,6 @@
 // Puts up every venue in headless Chrome, one after the other in one renderer: `pnpm worlds [--venue id]`
 // Reports how long each takes to build and the most it has to draw anywhere on the lap, with the field ahead of the player.
+// With GPU=1 it draws on the real graphics card, not in software, and says how long a frame takes at the heaviest view.
 // Then goes round them all ten times and fails if the GPU is left holding more and more.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -10,7 +11,7 @@ const venue = at < 0 ? null : process.argv[at + 1];
 
 const server = await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' });
 await server.listen();
-const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl', '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const problems = [];
 page.on('pageerror', (e) => problems.push(String(e)));
@@ -18,18 +19,22 @@ page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
 await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
 await page.goto(`${server.resolvedUrls.local[0]}src/render/renderer.ts`);
 
-const { tracks, held } = await page.evaluate(
-  async ({ venue, ROUNDS }) => {
-    const paths = ['/src/render/renderer.ts', '/src/core/events.ts', '/src/track/tracks/index.ts', '/src/track/variants.ts', '/src/race/roster.ts', '/src/race/racers.ts'];
-    const [{ Renderer }, { EventBus }, { venues, venueTrack }, { variantsOf }, { ROSTER, rivalsOf }, { createRacers }] = await Promise.all(paths.map((p) => import(p)));
+const { card, tracks, held } = await page.evaluate(
+  async ({ venue, ROUNDS, timed }) => {
+    const paths = ['/src/render/renderer.ts', '/src/core/events.ts', '/src/track/tracks/index.ts', '/src/track/variants.ts', '/src/race/roster.ts', '/src/race/racers.ts', '/src/render/themes/index.ts'];
+    const [{ Renderer }, { EventBus }, { venues, venueTrack }, { variantsOf }, { ROSTER, rivalsOf }, { createRacers }, { loadTheme }] = await Promise.all(paths.map((p) => import(p)));
     const stops = venues.filter((v) => !venue || v.id === venue).flatMap((v) => variantsOf(v).map((variant) => ({ venue: v.id, variant, track: venueTrack(v.id, variant) })));
     if (!stops.length) throw new Error(`No venue "${venue}". There are: ${venues.map((v) => v.id).join(', ')}`);
+
+    await Promise.all(stops.map((s) => loadTheme(s.track.def.theme)));
 
     document.body.innerHTML = '<canvas style="position:fixed;inset:0;width:100vw;height:100vh"></canvas>';
     const bus = new EventBus();
     const renderer = new Renderer(document.querySelector('canvas'), stops[0].track, bus);
     bus.emit('phase', { phase: 'racing', previous: 'countdown' });
 
+    const gl = document.querySelector('canvas').getContext('webgl2');
+    const card = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
     const visit = (stop, spots) => {
       const racers = createRacers(stop.track, ROSTER[0], rivalsOf(ROSTER[0].id));
       bus.emit('gridReset', { player: ROSTER[0].id });
@@ -38,19 +43,31 @@ const { tracks, held } = await page.evaluate(
       renderer.render(racers);
       const built = performance.now() - from;
       let [calls, triangles, where] = [0, 0, 0];
-      for (let i = 0; i < spots; i++) {
-        const { length } = stop.track;
+      const { length } = stop.track;
+      const drive = (i) => {
         racers.forEach(({ car }, k) => {
           const c = stop.track.sampleAt((i / spots) * length + k * 9);
           const lateral = ((k % 3) - 1) * 3;
           Object.assign(car, { s: c.s, lateral, x: c.pos.x + c.right.x * lateral, y: c.pos.y, z: c.pos.z + c.right.z * lateral, heading: Math.atan2(c.tangent.x, c.tangent.z) });
         });
         renderer.render(racers);
+      };
+      for (let i = 0; i < spots; i++) {
+        drive(i);
         const { stats } = renderer;
         calls = Math.max(calls, stats.calls);
         if (stats.triangles > triangles) [triangles, where] = [stats.triangles, i / spots];
       }
-      return { id: stop.track.def.id, built, calls, triangles, where };
+      // Reading a pixel back waits for the card to be done.
+      const frames = [];
+      for (let k = 0; timed && spots > 2 && k < 200; k++) {
+        const from = performance.now();
+        drive(where * spots);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        frames.push(performance.now() - from);
+      }
+      frames.sort((a, b) => a - b);
+      return { id: stop.track.def.id, built, calls, triangles, where, frame: frames[100], slow: frames[190] };
     };
     const holding = () => {
       const { geometries, textures, programs } = renderer.stats;
@@ -63,13 +80,14 @@ const { tracks, held } = await page.evaluate(
       for (const stop of stops) visit(stop, 2);
       held.push(holding());
     }
-    return { tracks, held };
+    return { card, tracks, held };
   },
-  { venue, ROUNDS },
+  { venue, ROUNDS, timed: Boolean(process.env.GPU) },
 );
 
-for (const { id, built, calls, triangles, where } of tracks) {
-  console.log(`${id.padEnd(30)} built in ${built.toFixed(0).padStart(4)} ms   at most ${calls} draw calls, ${triangles} triangles (at ${where.toFixed(2)} of the lap)`);
+console.log(`Drawn by ${card}`);
+for (const { id, built, calls, triangles, where, frame, slow } of tracks) {
+  console.log(`${id.padEnd(30)} built in ${built.toFixed(0).padStart(4)} ms   at most ${calls} draw calls, ${triangles} triangles (at ${where.toFixed(2)} of the lap)${frame ? `   a frame takes ${frame.toFixed(1)} ms, one in twenty over ${slow.toFixed(1)}` : ''}`);
 }
 for (const kind of Object.keys(held[0])) {
   const counts = held.map((h) => h[kind]);

@@ -72,6 +72,7 @@ export class VenueScreen {
   private length: Readout;
   private laps: Readout;
   private map: TrackMap;
+  private go: Readout;
   private tickets: HTMLElement;
   private bestLap: RecordCard;
   private bestTotal: RecordCard;
@@ -113,11 +114,12 @@ export class VenueScreen {
     this.tickets = el('rr-variant-list', booth);
 
     const foot = el('rr-venue-foot', screen);
-    prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', actions.race);
+    this.go = prompt(el('rr-prompt-main', foot), CAPS.confirm, 'RACE!', actions.race);
     prompt(el('rr-prompts', foot), CAPS.back, 'DRIVERS', actions.back);
   }
 
-  update({ venues, venue, variant, track, records, roster, tour }: GameView): void {
+  update({ venues, venue, variant, track, records, roster, tour, ready }: GameView): void {
+    this.go.set(ready ? 'RACE!' : 'LOADING...');
     this.bestLap.set(roster, records.bestLap, records.bestLapDriver, records.bestLapManual);
     this.bestTotal.set(roster, records.bestTotal, records.bestTotalDriver, records.bestTotalManual);
     this.variant = variant;

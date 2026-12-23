@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { TrackSample } from '../track/types';
 import { GeoBuilder, mul, UP, type V3 } from './geometry';
+import { OVER_GLARE } from './light-show';
 import { PAL } from './palette';
 import { forwardOf, onRoad, rightOf } from './road';
 
@@ -9,7 +10,8 @@ export class HoloGate {
   readonly mesh: THREE.Mesh;
   private uniforms;
 
-  constructor(c: TrackSample) {
+  /** `glare` as in `light-show.ts`. */
+  constructor(c: TrackSample, glare: number) {
     const g = new GeoBuilder();
     const half = c.width / 2;
     const outline: [number, number][] = [[-half, 0], [-half, 4.6], [-half * 0.62, 6.5], [half * 0.62, 6.5], [half, 4.6], [half, 0]];
@@ -30,6 +32,7 @@ export class HoloGate {
     this.uniforms = {
       time: { value: 0 },
       flash: { value: 0 },
+      glare: { value: glare },
       cA: { value: new THREE.Color(PAL.cyan) },
       cB: { value: new THREE.Color(PAL.hotPink) },
     };
@@ -41,7 +44,7 @@ export class HoloGate {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
+        ...OVER_GLARE,
         vertexShader: `
           varying float vLevel;
           varying vec3 vWorld;
@@ -53,14 +56,18 @@ export class HoloGate {
         fragmentShader: `
           varying float vLevel;
           varying vec3 vWorld;
-          uniform float time, flash;
+          uniform float time, flash, glare;
           uniform vec3 cA, cB;
           void main() {
             float scan = step(0.4, fract(vWorld.y * 1.7 - time * 1.4));
             float shimmer = 0.85 + 0.15 * sin(time * 23.0);
             float level = mix(vLevel * (0.55 + 0.9 * scan), vLevel, step(0.5, vLevel) * 0.6) * shimmer;
             vec3 c = mix(cA, cB, flash);
-            gl_FragColor = vec4(c * level * (0.8 + flash * 2.0), 1.0);
+            vec3 light = c * level * (0.8 + flash * 2.0);
+            // By day it is made of something: solid colour with dark lines in it, and a tinted pane.
+            vec3 paint = mix(vec3(0.12, 0.05, 0.42), c, max(scan, flash));
+            float cover = glare * mix(0.25 + 0.3 * flash, 0.95, step(0.5, vLevel));
+            gl_FragColor = vec4(mix(light, paint * cover, glare), cover);
           }`,
       }),
     );

@@ -98,8 +98,8 @@ function build(field: TrackField): Scenery {
 
 /** Neon Boardwalk: a seaside city at permanent sunset, or after it. */
 export const boardwalk: Theme = {
-  zones: ['stage', 'beach', 'tunnel', 'city', 'hill'],
-  land: { coast: 'beach', relief: { hill: { rise: 14, rough: 46 } } },
+  zones: ['stage', 'beach', 'tunnel', 'city', 'hill', 'relay'],
+  land: { coast: 'beach', relief: { hill: { rise: 14, rough: 46 }, relay: { rise: 5, rough: 16 } } },
   flights: [
     { at: 0.12, speed: 16, height: 6, lateral: -3 },
     { at: 0.335, speed: 14, height: 3.2, lateral: 2 },

@@ -121,9 +121,16 @@ understatement. Rex is the hype; SYNTHIA is the data.
   lap so that no two finishes are alike. On a straight that only ever
   stops a rival gaining speed; it never slows them. Against a player in a manual they all mean to be 20 m further up
   the road, which gives back part of what a manual is worth.
+- **A different road suits different cars.** At every track but Neon Boardwalk, where the cars were balanced, the rivals mean
+  to be further up the road of a player whose car suits the place, and further back of one whose car does not
+  (`TrackDef.rivals`). It takes most of the difference away, not all of it: each car has venues it is good at. The numbers are
+  measured with the bots, by `pnpm balance`.
+- **Rivals catch up by sliding.** One who is well short of their place slides every corner a player would, for the Glam and the
+  kick, at venues so fast that corner speed alone would never bring them back: Backlot Boulevard, Laser Peak and the long way
+  round the Galleria.
 - What that should come to, in the Comet: a good player reaches the podium nearly every time
   and wins about half; one who never drifts finishes 4th to 6th; a first-timer
-  passes somebody. In any of the nine cars a good player wins between about 30% and 50% of the time.
+  passes somebody. In any of the nine cars, at any venue, a good player wins between about 30% and 50% of the time.
 - The race ends when the player takes the flag or runs out of time, and their
   place is part of the result. On a time-up they are classified by progress.
 - Rivals who have finished lift off and roll round slowly; the rest race on
@@ -245,19 +252,20 @@ The Glamour Prix is a tour. Each venue is a circuit with a look, a song and an i
 
 | Stop | What it is |
 |---|---|
-| **Neon Boardwalk** | The seaside city of §4.1, at permanent sunset |
-| **Galleria Loop** | A shopping mall and its car park, at midday. Short, tight and technical |
+| **Neon Boardwalk** | The seaside city of §4.1, at permanent sunset. Extended goes round the relay station, a field of big dishes under the transmitter on the hill |
+| **Galleria Loop** | A shopping mall and its car park, at midday. Short, tight and technical: four laps, or three of the extended route, which goes round the crazy golf |
 | **Laser Peak** | A mountain ski resort on a clear night, with a laser show from the summit. Long and flowing, with real elevation: two laps. Extended goes through the snow bowl |
 | **Backlot Boulevard** | A television studio lot at dawn. Fast, with quick changes of scene: the road goes through four indoor sets. Extended goes round the water tank |
 
-Neon Boardwalk, Laser Peak and Backlot Boulevard are in the game; the others are M4 issues. Every venue comes in variants:
+All four are in the game, and each comes in the same four variants:
 
 - **Standard**: the layout as designed.
 - **Reverse**: the same road from the same start line, driven the other way. Landmarks stay where they are and signs face the traffic.
 - **Night**: the standard layout after dark, with a moon, lit windows and headlights. The song drops a tone and its cymbals step back.
-- **Extended**: an alternative route, for the venues that have one.
+- **Extended**: a longer route, which shares most of the lap with the standard one.
 
-The number of laps differs so that a race is always about three minutes. Reverse and night may have a clock and checkpoints of their own.
+The number of laps differs so that a race is always about three minutes, three and a half at the longest. Reverse and night may have a clock and checkpoints of their own. The
+clock leaves a first-timer about as much at every stop of the tour, and the least at the last.
 
 ### 4.3 Full-game content (target)
 
@@ -308,6 +316,7 @@ Next venue to the venue screen with the tour moved on by a stop.
   the start line and an arrow for the direction, a line about it, its length and laps, the records with the faces of who
   holds them, and a ticket for each variant, "not on sale" if the venue does not have it. The map and the records follow
   the variant. The camera flies round the venue behind it and the MCs introduce it.
+  While a venue's scenery is still on its way the prompt says so, and the race waits for it.
   The last pick is remembered. Confirming cuts to
   a title card for the driver, which is swept away as the countdown starts: the 3 waits for it.
 - **Race HUD**: place, running order with the gaps to the cars ahead and behind,
@@ -339,7 +348,7 @@ Next venue to the venue screen with the tour moved on by a stop.
 | `car/` | Car specs, car state, arcade physics step, car-to-car contact |
 | `ai/` | Rival drivers: read the sim, return the same inputs a player gives |
 | `race/` | The cast, the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence |
-| `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue |
+| `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue, and loads it |
 | `ui/` | DOM overlay: title, HUD, results |
 | `audio/` | WebAudio engine/tyre SFX, music sequencer; `songs/` has the music |
 | `mc/` | Rex & SYNTHIA line bank, event → caption director; `venues/` has the lines about each venue |
@@ -348,14 +357,16 @@ Next venue to the venue screen with the tour moved on by a stop.
   extended layout. `track/variants.ts` turns a variant into an ordinary `TrackDef`, so the sim has no special cases. A track names its
   `theme` and `song`, which are looked up in a registry each, and `night` is a flag for the two of them to read. Its id,
   `venue` or `venue:variant`, is what records are kept under. The renderer builds a `World` per track and disposes of it on
-  a change of venue.
+  a change of venue. Themes are fetched one by one: the one for the venue last picked before the title, the others
+  while the title is up. `Game` will not start a race until the theme is there (`GameView.ready`).
 - **Communication**: sim emits typed events on the bus (`lap`, `checkpoint`,
   `driftStart`, `wallHit`, `position`, `contact`, …). Car events are about the
   player; rivals only appear in events that carry a racer id. Presentation
   modules subscribe. No presentation module mutates sim state.
 - **Persistence**: `localStorage` for best times and what has been finished and won by venue and variant, the last driver and venue, the transmission, liveries earned and worn, and settings.
-- **Performance budget**: 60 fps on integrated graphics; < 1 MB shipped JS;
-  no network requests after first load.
+- **Performance budget**: 60 fps on integrated graphics; < 1 MB of JS before the first race, whichever venue it is at, and
+  < 60 kB more for each other venue, both of which the build enforces (`vite.config.ts`); no network requests once the title has been
+  up for a moment.
 
 ## 7. Definition of "Minimum Lovable Product"
 

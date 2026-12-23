@@ -63,8 +63,13 @@ export const laserPeak: TrackDef = {
   song: 'laserpeak',
   laps: 2,
   defaultWidth: WIDTH,
-  startTime: 58,
+  startTime: 56,
   checkpointBonus: 28,
+  // From `pnpm balance --tune`, like those of the other layouts
+  rivals: {
+    slideFrom: 0.85,
+    lead: { comet: -20, minuet: -30, bluenote: 35, sashay: -35, kickdrum: -15, tantrum: 30, knuckle: -15, drizzle: -25, duchess: -50 },
+  },
   checkpoints: [0.3, 0.6],
   zones: [
     { kind: 'village', from: 0.931, to: 0.975 },
@@ -83,6 +88,10 @@ const withBowl: TrackDef = {
   ...laserPeak,
   startTime: 66,
   checkpointBonus: 32,
+  rivals: {
+    slideFrom: 0.85,
+    lead: { comet: -15, minuet: -50, bluenote: 10, sashay: -20, kickdrum: -10, tantrum: 35, knuckle: -5, drizzle: -35, duchess: -40 },
+  },
   checkpoints: [0.27, 0.62],
   zones: [
     { kind: 'village', from: 0.94, to: 0.978 },
@@ -104,6 +113,12 @@ export const laserPeakVenue: VenueDef = {
   blurb: 'Up through the pines, over the top under the lasers, and down to the ice.',
   standard: laserPeak,
   // The hairpins come last, which is where a first-timer loses the most.
-  reverse: { startTime: 60 },
+  reverse: {
+    startTime: 57,
+    rivals: {
+      slideFrom: 0.85,
+      lead: { comet: -45, minuet: -35, bluenote: -45, sashay: -40, kickdrum: -55, tantrum: -5, knuckle: -50, drizzle: -55, duchess: -65 },
+    },
+  },
   extended: withBowl,
 };

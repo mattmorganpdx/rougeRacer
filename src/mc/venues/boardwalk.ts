@@ -42,6 +42,18 @@ export const boardwalk: readonly VenueBank[] = [
     },
   },
   {
+    variants: ['extended'],
+    lines: {
+      venueIntro: [
+        both('The long way! Right round the relay station!', 'It carries my voice. Do not park on it.'),
+        both('Those are BIG dishes! What are they listening to?', 'You, mostly. They have asked for a day off.'),
+      ],
+      lapComplete: [
+        both('All the way round the mast and back to the stage!', 'Reception was excellent. So was the cornering.'),
+      ],
+    },
+  },
+  {
     player: 'glim',
     lines: {
       'bestLap.fastest': [

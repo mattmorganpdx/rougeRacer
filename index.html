@@ -9,6 +9,7 @@
       html, body { margin: 0; height: 100%; background: #12061f; overflow: hidden; }
       #game { width: 100vw; height: 100vh; display: block; image-rendering: pixelated; }
       #ui { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, sans-serif; color: #fff; }
+      #ui:empty::before { content: 'TUNING IN...'; position: absolute; inset: 0; display: grid; place-items: center; font: italic 900 28px 'Arial Black', Impact, sans-serif; color: #ff3fa4; }
     </style>
   </head>
   <body>

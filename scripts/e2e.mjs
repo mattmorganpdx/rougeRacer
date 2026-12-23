@@ -1,15 +1,19 @@
-// Plays the built game in headless Chrome, start to finish and in real time (about nine minutes):
+// Plays the built game in headless Chrome, start to finish and in real time (about twenty minutes):
 //   title -> select -> venue -> race as Glim -> results -> retry, abandoned -> title -> select -> venue, in reverse -> race as Rev
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
-// `pnpm e2e [shotDir] [--venue id] [--variant v]`, by default at Neon Boardwalk, standard; the second race is always in reverse. The driving is recorded by the bots, faster than real time, and replayed step for step, first as key presses and
-// then on a pretend gamepad, so lap times on screen must match the recording. Fails on any page error or surprise.
+// then ten times round the tour on the venue screen, looking for leaks, a venue that is slow to arrive, and a race at each of
+// the other venues, going from one to the next.
+// `pnpm e2e [shotDir] [--venue id] [--variant v]`, by default at Neon Boardwalk, standard; the second race is always in reverse.
+// With --venue it stops before the leaks (about nine minutes). The driving is recorded by the bots, faster than real time, and
+// replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
+// Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
 import { venueArgs } from './venue-args.mjs';
 
-const { args, variant, trackFrom } = venueArgs();
+const { args, venue: only, variant, trackFrom } = venueArgs();
 const shotDir = args[0] ?? 'shots';
 mkdirSync(shotDir, { recursive: true });
 
@@ -22,6 +26,8 @@ const tracks = await vite.ssrLoadModule('/src/track/tracks/index.ts');
 const track = trackFrom(tracks);
 const venue = tracks.venues.find((v) => v.name === track.def.name);
 const REVERSE = tracks.venueTrack(venue.id, 'reverse');
+/** Where the rest of the tour is raced, in its order: every variant comes up somewhere. */
+const TOUR = only ? [] : tracks.venues.slice(1).map(({ id }, i) => ({ id, variant: ['standard', 'night', 'extended'][i % 3] }));
 const [GLIM, REV] = ['glim', 'rev'].map((id) => ROSTER.find((d) => d.id === id));
 
 const server = await preview({ preview: { port: 0 }, logLevel: 'silent' });
@@ -34,17 +40,18 @@ const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU
 async function record() {
   const page = await browser.newPage();
   await page.goto(vite.resolvedUrls.local[0]);
-  const reports = await page.evaluate(async ({ venue, variant }) => {
+  const reports = await page.evaluate(async ({ venue, variant, tour }) => {
     const paths = ['/src/dev/bot.ts', '/src/dev/playtest.ts', '/src/track/tracks/index.ts', '/src/race/roster.ts'];
     const [{ PROFILES }, { playtest }, { venueTrack }, { findDriver, rivalsOf }] = await Promise.all(paths.map((p) => import(p)));
     const races = [['glim', PROFILES.clean, variant], ['rev', PROFILES.sloppy, 'reverse']];
-    return races.map(([id, profile, v]) => playtest(venueTrack(venue, v), findDriver(id), profile, rivalsOf(id)));
-  }, { venue: venue.id, variant });
+    const here = races.map(([id, profile, v]) => playtest(venueTrack(venue, v), findDriver(id), profile, rivalsOf(id)));
+    return [...here, ...tour.map((stop) => playtest(venueTrack(stop.id, stop.variant), findDriver('glim'), PROFILES.clean, rivalsOf('glim')))];
+  }, { venue: venue.id, variant, tour: TOUR });
   await page.close();
   await vite.close();
   return reports;
 }
-const [clean, sloppy] = await record();
+const [clean, sloppy, ...onTour] = await record();
 
 const problems = [];
 /** Software rendering grumbles. */
@@ -237,10 +244,10 @@ async function travel(to, { confirm, right, down }) {
 const KEYS = { confirm: () => page.keyboard.press('Enter'), right: () => page.keyboard.press('ArrowRight'), down: () => page.keyboard.press('ArrowDown') };
 const PAD = { confirm: () => tap(0), right: () => tap(15), down: () => tap(13) };
 
-async function checkResults(label, run, driver, { laps: distance }, at) {
+async function checkResults(label, run, driver, { laps: distance }, at, where = venue) {
   expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: ROSTER.length }, driver));
   expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
-  expect(`${label} venue`, (await text('.rr-results-place'))[0], placeName(venue, at));
+  expect(`${label} venue`, (await text('.rr-results-place'))[0], placeName(where, at));
   const field = await text('.rr-results .rr-field-row[data-band]');
   expect(`${label} cars classified`, field.length, ROSTER.length);
   expect(`${label} player's row`, (await text('.rr-results .rr-me'))[0], (row) => row === field[run.position - 1] && row.startsWith(`${run.position}${driver.name.toUpperCase()}`));
@@ -473,6 +480,123 @@ await page.keyboard.press('Enter');
 await reach('venue');
 expect('venue remembered', (await text('.rr-venue-name'))[0], venue.name.toUpperCase());
 expect('variant remembered', (await text('.rr-variant.rr-picked .rr-variant-name'))[0], variant.toUpperCase());
+
+const stopName = async () => (await text('.rr-stop.rr-picked .rr-stop-name'))[0];
+const onStop = (name) => until((n) => document.querySelector('.rr-stop.rr-picked .rr-stop-name').textContent === n, name.toUpperCase(), 10);
+
+/** Once each way along the tour and through every variant is a round; what the page holds on to must not grow with them. */
+async function leaks() {
+  console.log('\nTen times round the tour');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const holding = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { metrics } = await cdp.send('Performance.getMetrics');
+    const of = (name) => metrics.find((m) => m.name === name).value;
+    return { nodes: of('Nodes'), listeners: of('JSEventListeners'), audio: of('AudioHandlers'), megabytes: of('JSHeapUsedSize') / 1e6 };
+  };
+  const round = async () => {
+    for (const { name } of [...tracks.venues.slice(tracks.venues.indexOf(venue) + 1), ...tracks.venues.slice(0, tracks.venues.indexOf(venue) + 1)]) {
+      await KEYS.right();
+      await onStop(name);
+      await KEYS.down();
+      // Long enough for it to be put up.
+      await rest(0.5);
+    }
+  };
+  await round();
+  await round();
+  const before = await holding();
+  for (let i = 0; i < 10; i++) await round();
+  const after = await holding();
+  expect('page nodes and listeners held', after.nodes - before.nodes + after.listeners - before.listeners, (n) => n <= 5);
+  // The music comes and goes, a few notes at a time.
+  expect('audio nodes held', [before.audio, after.audio], ([a, b]) => b < a + 150);
+  expect('megabytes held', [before.megabytes, after.megabytes].map((n) => Number(n.toFixed(1))), ([a, b]) => b < a + 6);
+}
+
+/** The file with the next venue's scenery fails once and then takes its time. */
+async function slowVenue() {
+  console.log('\nA venue that is slow to arrive');
+  await page.close();
+  page = await openGame();
+  let [asked, release] = [0, () => {}];
+  const held = new Promise((go) => (release = go));
+  await page.route('**/assets/galleria-*.js', async (route) => {
+    if (asked++ === 0) return route.abort();
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+  await KEYS.confirm();
+  await reach('select');
+  await KEYS.confirm();
+  await reach('venue');
+  await KEYS.right();
+  await onStop('Galleria Loop');
+  const go = async () => (await text('.rr-venue-foot .rr-prompt-main .rr-prompt-label'))[0];
+  expect('the race prompt while it is on its way', await go(), 'LOADING...');
+  await KEYS.confirm();
+  const from = await page.evaluate(() => window.__e2e.polls);
+  await page.waitForTimeout(3000);
+  expect('steps of the game in the 3 s after pressing it', (await page.evaluate(() => window.__e2e.polls)) - from, (n) => n > 90);
+  expect('still on the venue screen', await phase(), 'venue');
+  await shot('18-setting-up');
+  release();
+  await until(() => document.querySelector('.rr-venue-foot .rr-prompt-main .rr-prompt-label').textContent === 'RACE!', null, 20);
+  await KEYS.confirm();
+  await reach('racing');
+  await page.close();
+  // The first failure is reported by the browser and by the game, and was asked for.
+  const expected = /ERR_FAILED|theme did not load/;
+  problems.splice(0, problems.length, ...problems.filter((p) => !expected.test(p)));
+}
+
+async function restOfTour() {
+  page = await openGame();
+  await KEYS.confirm();
+  await reach('select');
+  await KEYS.confirm();
+  await reach('venue');
+  await KEYS.right();
+  for (const [i, { id, variant: v }] of TOUR.entries()) {
+    const at = tracks.venues.find((s) => s.id === id);
+    const { def } = tracks.venueTrack(id, v);
+    console.log(`\nOn tour: ${at.name}, ${v}`);
+    await onStop(at.name);
+    for (let k = 0; k < 4 && (await text('.rr-variant.rr-picked .rr-variant-name'))[0] !== v.toUpperCase(); k++) {
+      await KEYS.down();
+      await rest(0.2);
+    }
+    await drive(onTour[i].keys, 'keyboard');
+    await rest(3);
+    await shot(`20-${id}-venue`);
+    await KEYS.confirm();
+    await reach('racing');
+    const moments = { gate: ['checkpoint', -12], showtime: ['showtimeStart', 8], later: ['showtimeStart', 60], wall: ['wallHit', 3] };
+    const shots = Object.entries(moments).map(([name, [type, off]]) => ({ name, step: Math.round((onTour[i].events.find((e) => e.type === type)?.t ?? 0) * 60) + off }));
+    for (const { name, step } of shots.sort((a, b) => a.step - b.step)) {
+      await atStep(step);
+      await shot(`20-${id}-${name}`);
+    }
+    await reach('results', RACE_TIMEOUT);
+    await rest(1.2);
+    await shot(`20-${id}-results`);
+    await checkResults(id, onTour[i], GLIM, def, v, at);
+    await page.keyboard.press('KeyN');
+    await reach('venue');
+  }
+  expect('and round to the start', await stopName(), tracks.venues[0].name.toUpperCase());
+  expect('venues with a race on the poster', await page.evaluate(() => [...document.querySelectorAll('.rr-stop')].filter((s) => s.querySelector('.rr-mark[data-mark]:not([data-mark=""])')).length), TOUR.length);
+  console.log('\nCaptions');
+  for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
+}
+if (TOUR.length) {
+  await leaks();
+  await slowVenue();
+  await restOfTour();
+}
 
 await browser.close();
 await server.close();
