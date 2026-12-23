@@ -1,5 +1,5 @@
 import { surfaceY } from '../track/query';
-import type { TrackSample, ZoneKind } from '../track/types';
+import type { Track, TrackSample, ZoneKind } from '../track/types';
 import type { TrackField } from './field';
 import { add, mixHex, mul, scaleHex, UP, type GeoBuilder, type SectorBuilder, type V3 } from './geometry';
 import { PAL } from './palette';
@@ -12,7 +12,7 @@ export const HEADROOM = 6.8;
 const KERB_CURVATURE = 1 / 260;
 /** Bends tighter than this get arrow boards on the outside. */
 const CHEVRON_CURVATURE = 1 / 90;
-const KERB_WIDTH = 0.9;
+export const KERB_WIDTH = 0.9;
 const LINE_WIDTH = 0.28;
 const LANES = 3;
 
@@ -54,10 +54,13 @@ export const rightOf = (c: TrackSample): V3 => [c.right.x, 0, c.right.z];
 /** Horizontal unit direction of travel. */
 export const forwardOf = (c: TrackSample): V3 => [c.right.z, 0, -c.right.x];
 
+/** Where the stripe across the road at a checkpoint starts, as an index into the samples; it goes on to the next one. */
+export const gateSample = ({ samples: { length } }: Track, f: number): number => Math.round(f * length) % length;
+
 export function buildRoad(field: TrackField, sectors: SectorBuilder, look: RoadLook): void {
   const S = field.track.samples;
   const n = S.length;
-  const gates = new Set(field.track.def.checkpoints.map((f) => Math.round(f * n) % n));
+  const gates = new Set(field.track.def.checkpoints.map((f) => gateSample(field.track, f)));
 
   const verge = ([-1, 1] as const).map((side) => {
     const raw = S.map((_, i) => field.vergeWidth(i, side, VERGE));

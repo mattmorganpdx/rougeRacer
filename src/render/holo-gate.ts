@@ -1,17 +1,20 @@
 import * as THREE from 'three';
-import type { TrackSample } from '../track/types';
+import type { Track } from '../track/types';
 import { GeoBuilder, mul, UP, type V3 } from './geometry';
 import { OVER_GLARE } from './light-show';
 import { PAL } from './palette';
-import { forwardOf, onRoad, rightOf } from './road';
+import { forwardOf, gateSample, KERB_WIDTH, onRoad, rightOf } from './road';
 
 /** A checkpoint arch projected across the road by SYNTHIA. Flares when the car goes through. */
 export class HoloGate {
   readonly mesh: THREE.Mesh;
   private uniforms;
+  /** Over the stripe on the road, which goes by like a flash. */
+  private shade: THREE.Mesh;
 
-  /** `glare` as in `light-show.ts`. */
-  constructor(c: TrackSample, glare: number) {
+  /** At `f` of a lap. `glare` as in `light-show.ts`. */
+  constructor(track: Track, f: number, glare: number) {
+    const c = track.sampleAt(f * track.length);
     const g = new GeoBuilder();
     const half = c.width / 2;
     const outline: [number, number][] = [[-half, 0], [-half, 4.6], [-half * 0.62, 6.5], [half * 0.62, 6.5], [half, 4.6], [half, 0]];
@@ -74,6 +77,18 @@ export class HoloGate {
           }`,
       }),
     );
+    this.shade = this.buildShade(track, f);
+    this.mesh.add(this.shade);
+  }
+
+  private buildShade(track: Track, f: number): THREE.Mesh {
+    const from = gateSample(track, f);
+    const [a, b] = [track.samples[from], track.samples[(from + 1) % track.samples.length]];
+    const edge = (s: typeof a, side: number) => onRoad(s, side * (s.width / 2 - KERB_WIDTH), 0.02);
+    const g = new GeoBuilder();
+    g.quad(edge(a, -1), edge(a, 1), edge(b, 1), edge(b, -1), PAL.ink, UP, true);
+    const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    return new THREE.Mesh(g.build(), material);
   }
 
   hit(): void {
@@ -82,6 +97,7 @@ export class HoloGate {
 
   update(time: number, dt: number, calm = false): void {
     this.uniforms.calm.value = calm ? 1 : 0;
+    this.shade.visible = calm;
     this.uniforms.time.value = time;
     this.uniforms.flash.value *= Math.exp(-3 * dt);
   }

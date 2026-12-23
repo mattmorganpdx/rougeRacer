@@ -302,7 +302,7 @@ How they start out. Every key and button can be moved (Options, Controls), and e
   for the angle the bend needs. It never starts a drift, and in the middle half of the road the line is the player's.
 - **Automatic gas** is down whenever the brake is not. With strong steering help it eases off for corners the tyres will not take.
 - Both change the input and nothing else (`core/assist.ts`): the car, the rivals and the clock know nothing of them. With both, somebody who only steers, and badly, sees the flag everywhere, and so does somebody
-  who does nothing at all. A good driver gains about a second a race from light and up to six from strong at the Galleria, by not touching walls. Records count either way.
+  who does nothing at all. A good driver gains one to three seconds a race from either, and three to seven at the Galleria, by not touching walls. Records count either way.
 
 ### 3.5 The Glamour Prix tour
 
@@ -528,7 +528,7 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 | Option | What it does |
 |---|---|
 | Music, effects, Rex & SYNTHIA | A volume each, and mute |
-| Reduced flashing | No burst of light as Showtime starts, and a steady glow at the edges instead of streaks and stars; SYNTHIA's gates fade as they are driven through; cars do not flicker; tricks are softened (§3.6); nothing on the HUD blinks |
+| Reduced flashing | No burst of light as Showtime starts, and a steady glow at the edges instead of streaks and stars; SYNTHIA's gates fade as they are driven through and the stripe under them is dark; cars do not flicker; tricks are softened (§3.6); nothing on the HUD blinks |
 | Reduced motion | No shake or roll, less than a third of the change in the angle of view with speed, no pan across the grid, slow flights over the venues; screens and cards fade instead of sliding, wiping or dissolving |
 | Camera | Standard, close or far |
 | Captions | Normal, large (1.3 times) or huge (1.6 times), and how solid the card behind them is |
