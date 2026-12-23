@@ -4,7 +4,7 @@
  */
 export const STEPS_PER_BAR = 16;
 
-export type Voice = 'kick' | 'snare' | 'hat' | 'openHat' | 'tom' | 'bass' | 'arp' | 'pad' | 'lead' | 'clap' | 'tambourine';
+export type Voice = 'kick' | 'snare' | 'hat' | 'openHat' | 'tom' | 'bass' | 'arp' | 'pad' | 'brass' | 'lead' | 'clap' | 'tambourine';
 
 export interface SongNote {
   voice: Voice;

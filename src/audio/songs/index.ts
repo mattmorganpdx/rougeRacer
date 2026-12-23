@@ -1,4 +1,5 @@
 import { atNight, type Song } from '../song';
+import { backlot } from './backlot';
 import { boardwalk } from './boardwalk';
 import { galleria } from './galleria';
 import { laserpeak } from './laserpeak';
@@ -8,6 +9,7 @@ export const SONGS: Readonly<Record<string, Song>> = {
   boardwalk,
   galleria,
   laserpeak,
+  backlot,
 };
 
 const nights = new Map<string, Song>();
