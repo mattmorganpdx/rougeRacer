@@ -60,7 +60,7 @@ const HAZARD_ROOM = 1.4;
 /** Chance of seeing one coming, for the steadiest of drivers and for the most erratic. */
 const HEED = [0.95, 0.45] as const;
 /** Drivers more aggressive than this follow somebody else into a way through that is not theirs, from this many seconds off. */
-const CHEEK = 0.55;
+const CHEEK = 0.75;
 const LANE_TIME = 1.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

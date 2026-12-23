@@ -4,7 +4,8 @@ import { chaser } from './road';
 import type { TrickDef, TrickSpot } from './types';
 
 const LENGTH = 100;
-const HALF_WIDTH = 1.6;
+/** Of the part that the side of a car has to reach, so that most of the car is in the lane. It is drawn wider. */
+const HALF_WIDTH = 0.7;
 /** Seconds of warning, which is also how long Moxie takes to get there, and the metres it opens in front of her. */
 const WARN = 1.5;
 const AHEAD = 8;
@@ -49,6 +50,8 @@ export const loophole: TrickDef = {
   warn: WARN,
   duration: 2.8,
   size: { halfLength: LENGTH / 2, halfWidth: HALF_WIDTH },
+  // Not for somebody who only runs a little wide.
+  grace: 0.3,
   trigger({ self, racers, track }) {
     const { speed, s, lateral } = self.car;
     if (speed < LEAST_SPEED) return null;

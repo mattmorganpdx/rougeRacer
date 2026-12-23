@@ -10,6 +10,8 @@ import type { TrickLook } from './types';
 const LIME = 0xb6ff3c;
 const LANE = 0x1f7a3c;
 const VOID = 0x0c1f1a;
+/** Metres from the middle of the lane to its line. */
+const HALF_WIDTH = 1.6;
 /** Metres of barrier to a shutter, and of lane to a chevron. */
 const PANEL = 5;
 const CHEVRON = 10;
@@ -21,7 +23,7 @@ const SHUT = 0.5;
 const PROUD = 0.1;
 
 /** A run of shutters where the barrier was, that sinks into the ground, and the lane there is behind it. Follows the bend, so it is built where it stands. */
-export function loophole({ s, lateral, halfLength, halfWidth }: Readonly<Hazard>, track: Track, duration: number): TrickLook {
+export function loophole({ s, lateral, halfLength }: Readonly<Hazard>, track: Track, duration: number): TrickLook {
   const side = Math.sign(lateral) || 1;
   const from = s - halfLength;
   const count = Math.round((halfLength * 2) / PANEL);
@@ -48,7 +50,7 @@ export function loophole({ s, lateral, halfLength, halfWidth }: Readonly<Hazard>
   const lane = shape(floor, (g) =>
     along((a, b) => {
       const edge = side * (a.width / 2 - PROUD);
-      const inner = lateral - side * halfWidth;
+      const inner = lateral - side * HALF_WIDTH;
       g.quad(onRoad(a, inner, 0.04), onRoad(b, inner, 0.04), onRoad(b, edge, 0.04), onRoad(a, edge, 0.04), LANE, [0, 1, 0], true);
       const line = inner + side * 0.25;
       g.quad(onRoad(a, inner, 0.06), onRoad(b, inner, 0.06), onRoad(b, line, 0.06), onRoad(a, line, 0.06), LIME, [0, 1, 0], true);
@@ -56,7 +58,7 @@ export function loophole({ s, lateral, halfLength, halfWidth }: Readonly<Hazard>
   );
   const chevrons = Array.from({ length: Math.floor((halfLength * 2) / CHEVRON) }, () =>
     shape(solid, (g) => {
-      for (const x of [-1, 1]) g.quad([0, 0.09, 1.5], [0, 0.09, 0.3], [x * halfWidth * 0.75, 0.09, -1.1], [x * halfWidth * 0.75, 0.09, 0.1], LIME, [0, 1, 0], true);
+      for (const x of [-1, 1]) g.quad([0, 0.09, 1.5], [0, 0.09, 0.3], [x * HALF_WIDTH * 0.75, 0.09, -1.1], [x * HALF_WIDTH * 0.75, 0.09, 0.1], LIME, [0, 1, 0], true);
     }),
   );
   // An arrow over the way in, for those who are not close enough to see the floor.
