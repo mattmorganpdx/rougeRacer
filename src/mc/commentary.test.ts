@@ -8,6 +8,7 @@ import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
 import { seeded } from './seeded';
+import { type TimedEvent, transcribe } from './transcript';
 import type { McBank, McCaption } from './types';
 
 const RIVALS = rivalsOf('glim');
@@ -816,5 +817,36 @@ describe('on tour', () => {
     const [gag] = PRESENCE_LINES.glim.raceStart!;
     expect(linesFor('kit', true).raceStart).toContain(gag);
     expect(linesFor('kit', true, undefined, ['razz', 'moxie']).raceStart).not.toContain(gag);
+  });
+});
+
+describe('a bonus stage', () => {
+  const start: TimedEvent[] = [
+    { t: 0, type: 'phase', payload: { phase: 'bonus', previous: 'results' } },
+    { t: 0, type: 'bonusStart', payload: { stage: 'video-1', again: false } },
+  ];
+  const said = (events: TimedEvent[], tail?: number) => transcribe([...start, ...events], { total: 9, random: seeded(3) }, tail).map(({ slot, t }) => ({ slot, t }));
+
+  it('is introduced at once, and then left to the music', () => {
+    const lines = said([], 60);
+    expect(new Set(lines.map((l) => l.slot))).toEqual(new Set(['videoIntro']));
+    expect(lines[0].t).toBeLessThan(0.1);
+  });
+
+  it('has a word for a full combo, the drop and the grade, and for a long combo lost', () => {
+    const slots = said([
+      { t: 20, type: 'bonusComboLost', payload: { combo: 3 } },
+      { t: 30, type: 'bonusDrop', payload: {} },
+      { t: 40, type: 'bonusShowtime', payload: {} },
+      { t: 50, type: 'bonusComboLost', payload: { combo: 20 } },
+      { t: 60, type: 'bonusShowtime', payload: {} },
+      { t: 75, type: 'bonusGraded', payload: { stage: 'video-1', grade: 'S', best: true, points: 3, encores: 1 } },
+    ]).map((l) => l.slot);
+    expect([...new Set(slots)]).toEqual(['videoIntro', 'videoDrop', 'videoCombo', 'videoMiss', 'videoGrade.s']);
+    expect(slots.filter((s, i) => s === 'videoCombo' && slots[i - 1] !== s)).toHaveLength(1);
+  });
+
+  it.each([['A', 'videoGrade'], ['B', 'videoGrade'], ['C', 'videoGrade.c']] as const)('takes a %s as it should', (grade, slot) => {
+    expect(said([{ t: 75, type: 'bonusGraded', payload: { stage: 'video-1', grade, best: false, points: 0, encores: 0 } }]).at(-1)?.slot).toBe(slot);
   });
 });

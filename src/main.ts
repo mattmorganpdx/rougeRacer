@@ -3,6 +3,7 @@ import { EventBus } from './core/events';
 import { Game } from './core/game';
 import { Input } from './core/input';
 import { startLoop } from './core/loop';
+import { Options } from './core/options';
 import { McDirector } from './mc/director';
 import type { KeyValueStore } from './race/records';
 import { ROSTER } from './race/roster';
@@ -24,16 +25,21 @@ const uiRoot = document.getElementById('ui') as HTMLElement;
 
 const bus = new EventBus();
 const input = new Input();
-const game = new Game({ roster: ROSTER, bus, store: browserStore(), isReady: ({ def }) => themeNow(def.theme) !== undefined });
+const store = browserStore();
+const options = new Options(store, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const game = new Game({ roster: ROSTER, bus, store, isReady: ({ def }) => themeNow(def.theme) !== undefined });
 const { track, venue, variant } = game;
 
 /** Once there is a venue to show. */
 function begin(): void {
   // These follow `venueSelected` from here on.
-  const renderer = new Renderer(canvas, track, bus);
-  const audio = new GameAudio(bus, track);
-  const ui = new GameUi(bus, uiRoot, game, audio);
+  const renderer = new Renderer(canvas, track, bus, options);
+  const audio = new GameAudio(bus, track, options);
+  const ui = new GameUi(bus, uiRoot, game, audio, options);
   const mc = new McDirector(bus, uiRoot, { venue: venue.id, variant, laps: track.def.laps, total: game.racers.length });
+
+  // For scripts/video.mjs.
+  if (import.meta.env.DEV) Object.assign(globalThis, { __game: game, __audio: audio });
 
   // For CSS, scripts/shot.mjs and scripts/e2e.mjs.
   uiRoot.dataset.phase = game.phase;
@@ -59,10 +65,7 @@ function begin(): void {
         game.cycleDifficulty();
         game.next();
       }
-      if (pressed.transmission) {
-        game.toggleTransmission();
-        game.toggleTricks();
-      }
+      if (pressed.transmission) ui.toggleOption();
       // The DOM listeners in `GameAudio` cover keys; pad buttons have no events.
       if (input.device === 'pad' && !audio.unlocked && Object.values(pressed).some(Boolean)) audio.wake();
       game.update(dt, car);
@@ -71,9 +74,11 @@ function begin(): void {
       if (game.phase !== 'paused') mc.update(dt);
     },
     () => {
-      renderer.render(game.racers, { brake }, game.hazards);
+      renderer.render(game.racers, { brake }, game.hazards, game.bonus);
       ui.update(input.device);
-      audio.update(game.racers);
+      audio.update(game.racers, game.bonus);
+      // Once a frame, after its steps, which is when the stage should be where the song is.
+      if (audio.songTime !== null) game.hearSong(audio.songTime);
     },
   );
 

@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { BonusStage } from '../../bonus/types';
 import type { ZoneKind } from '../../track/types';
 import type { Land, TrackField } from '../field';
 import type { V3 } from '../geometry';
@@ -57,4 +58,8 @@ export interface SceneryFrame {
   excitement: number;
   /** How high to draw the sun, as the y of a unit vector, when the select screen wants it somewhere else; otherwise null. */
   sunHeight: number | null;
+  /** The bonus stage that is being played here; null in a race. */
+  stage: BonusStage | null;
+  /** Nothing may flash (`Options.reducedFlashing`). Only bonus stages go by it so far. */
+  calm: boolean;
 }

@@ -3,7 +3,8 @@
 // keys: comma-separated KeyboardEvent codes held for the whole run, e.g. ArrowUp,ArrowRight
 // --tour N (0 to 12) or --tour cut has a tour under way with N stops behind it, or cut short: phase `tour` is then its hub, or
 // with all 12 done or a cut its closing screen, and later phases are those of the next stop. Without it, `tour` is a new one.
-// phase: title | select | venue | tour | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
+// phase `bonus` is the Music Video after the fourth stop of a tour, or with --tour 8 the one after the eighth. scripts/video.mjs has more of those.
+// phase: title | select | venue | tour | bonus | countdown | racing (default) | paused | results. Keys go down, and seconds count, from the moment it begins.
 // results is the time-up version: the car waits on the grid until the clock runs out, which takes over half a minute.
 // WxH: viewport, default 960x540
 // driver: who to be, by id, default glim
@@ -17,8 +18,9 @@ import { venueArgs } from './venue-args.mjs';
 
 const { args, venue = 'neon-boardwalk', variant } = venueArgs();
 const tourAt = args.indexOf('--tour');
-const tour = tourAt < 0 ? null : args.splice(tourAt, 2)[1];
+const tourAsked = tourAt < 0 ? null : args.splice(tourAt, 2)[1];
 const [out = 'shot.png', seconds = '3', keys = 'ArrowUp', phase = 'racing', size = '960x540', query = '', driver = 'glim', transmission = 'automatic', livery = 'house'] = args;
+const tour = tourAsked ?? (phase === 'bonus' ? 4 : null);
 const [width, height] = size.split('x').map(Number);
 // The switches are compiled out of the build, so those shots come from the dev server.
 const server = query
@@ -36,7 +38,7 @@ await page.addInitScript((picks) => Object.assign(localStorage, picks), {
   'rouge-racer:transmission': transmission,
   'rouge-racer:venue': variant === 'standard' ? venue : `${venue}:${variant}`,
   'rouge-racer:liveries': JSON.stringify({ [driver]: { unlocked: [livery], worn: livery } }),
-  ...(tour !== null && { 'rouge-racer:career': JSON.stringify(savedTour(tour, driver)) }),
+  ...(tour !== null && { 'rouge-racer:career': JSON.stringify(savedTour(tour, driver, phase === 'bonus')) }),
 });
 await page.goto(query ? `${url}?${query}` : url);
 await page.click('body');
@@ -44,8 +46,8 @@ const reach = (name) => page.waitForSelector(`#ui[data-phase=${name}]`, { state:
 if (tour !== null && phase !== 'title') {
   // Going on with it is first on the menu.
   await page.keyboard.press('Enter');
-  await reach('tour');
-  if (phase !== 'tour') await page.keyboard.press('Enter');
+  if (phase !== 'bonus') await reach('tour');
+  if (phase !== 'tour' && phase !== 'bonus') await page.keyboard.press('Enter');
 } else if (phase === 'tour') {
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');

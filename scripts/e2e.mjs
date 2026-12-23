@@ -1,17 +1,19 @@
-// Plays the built game in headless Chrome, start to finish and in real time (about twenty-five minutes):
+// Plays the built game in headless Chrome, start to finish and in real time (about twenty-seven minutes):
 //   title -> select -> venue -> race as Glim -> results -> retry, abandoned -> title -> select -> venue, in reverse -> race as Rev
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
 // then the first stop of a tour, tricks and all, saved and gone on with after a reload, the second out of time, an encore, and giving up,
+// then the Music Video after the fourth stop, paused half way, its reward on the tour, and once more from the title,
 // then ten times round the tour on the venue screen, looking for leaks, a venue that is slow to arrive, and a race at each of
 // the other venues, going from one to the next.
 // `pnpm e2e [shotDir] [--venue id] [--variant v]`, by default at Neon Boardwalk, standard; the second race is always in reverse.
-// With --venue it stops before the leaks (about fourteen minutes). The driving is recorded by the bots, faster than real time, and
+// With --venue it leaves out the leaks and what follows them (about sixteen minutes). The driving is recorded by the bots, faster than real time, and
 // replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
 // Fails on any page error or surprise.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
+import { savedTour } from './saved-tour.mjs';
 import { venueArgs } from './venue-args.mjs';
 
 const { args, venue: only, variant, trackFrom } = venueArgs();
@@ -25,6 +27,13 @@ const { headline } = await vite.ssrLoadModule('/src/ui/view.ts');
 const { ROSTER } = await vite.ssrLoadModule('/src/race/roster.ts');
 const tracks = await vite.ssrLoadModule('/src/track/tracks/index.ts');
 const tour = { ...(await vite.ssrLoadModule('/src/race/tour.ts')), ...(await vite.ssrLoadModule('/src/race/glamour-prix.ts')) };
+const { STAGES } = await vite.ssrLoadModule('/src/bonus/index.ts');
+const { SONGS } = await vite.ssrLoadModule('/src/audio/songs/index.ts');
+const { makeChart } = await vite.ssrLoadModule('/src/bonus/chart.ts');
+const { rewardFor } = await vite.ssrLoadModule('/src/bonus/grade.ts');
+const VIDEO = STAGES['video-1'];
+const videoChart = makeChart(VIDEO, SONGS[VIDEO.song]);
+const videoTitle = SONGS[VIDEO.song].title.toUpperCase();
 const track = trackFrom(tracks);
 const venue = tracks.venues.find((v) => v.name === track.def.name);
 const REVERSE = tracks.venueTrack(venue.id, 'reverse');
@@ -80,6 +89,8 @@ async function openGame({ soundNeedsKey = false } = {}) {
       /** `{ step, button }` to tap on exactly that step of the race; asking from outside lands some steps late. */
       tapAt: null,
       pausedAt: null,
+      /** The chart of a bonus stage to play, going by the beat on screen, as somebody with the sound off would. */
+      chart: null,
       captions: [],
       frames: 0,
       worstFrame: 0,
@@ -89,6 +100,24 @@ async function openGame({ soundNeedsKey = false } = {}) {
     // The game polls pads exactly once per simulation step, which makes this the place to press buttons in step with it.
     let held = 0;
     let last = '';
+    /** Which way to steer in a bonus stage: from where the car has been sent to where the next gate is, a tap at a time. */
+    const video = { lane: 0, tap: 0, way: 0 };
+    const playVideo = () => {
+      const beat = Number(document.querySelector('.rr-video')?.dataset.beat ?? -9);
+      if (beat < 0) Object.assign(video, { lane: 0, tap: 0 });
+      const bend = e2e.chart.holds.find((h) => beat >= h.from && beat < h.to);
+      if (bend) {
+        Object.assign(video, { lane: 0, tap: 8, way: 0 });
+        return bend.side;
+      }
+      if (video.tap > 0) return video.tap-- > 3 ? video.way : 0;
+      const gate = e2e.chart.gates.find((g) => g.beat > beat);
+      const next = e2e.chart.holds.find((h) => h.from > beat);
+      if (!gate || gate.lane === video.lane || (next && gate.beat > next.from)) return 0;
+      video.way = Math.sign(gate.lane - video.lane);
+      Object.assign(video, { lane: video.lane + video.way, tap: 6 });
+      return video.way;
+    };
     navigator.getGamepads = () => {
       e2e.polls++;
       const now = phase();
@@ -105,6 +134,11 @@ async function openGame({ soundNeedsKey = false } = {}) {
       const driving = now === 'racing' ? !pause : now === 'paused' && pause;
       const bits = driving ? (e2e.drive.keys[e2e.step++] ?? 0) : now === 'racing' || now === 'paused' ? held : 0;
       const buttons = Array.from({ length: 17 }, (_, i) => ({ value: taps.includes(i) ? 1 : 0, pressed: taps.includes(i) }));
+      if (now === 'bonus' && e2e.chart) {
+        const way = playVideo();
+        for (const [i, on] of [[14, way < 0], [15, way > 0]]) if (on) buttons[i] = { value: 1, pressed: true };
+        return [{ mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
+      }
       const keyboard = e2e.drive.device === 'keyboard';
       for (let i = 0; i < CODES.length; i++) {
         const on = (bits >> i) & 1;
@@ -577,6 +611,87 @@ async function goOnTour() {
   for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)} ${(c.step / 60).toFixed(1).padStart(6)}s  ${c.text}`);
 }
 
+/** The bonus stage after the first leg, on a tour that has got that far: played, paused, rewarded, and then again from the title. */
+async function musicVideo() {
+  console.log('\nThe Music Video after the first leg');
+  await page.close();
+  page = await openGame();
+  await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(4, 'glim', true)));
+  await page.reload();
+  await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+  const menu = async () => (await text('.rr-menu-item')).join(', ');
+  const beat = () => page.evaluate(() => Number(document.querySelector('.rr-video').dataset.beat));
+  const atBeat = (n) => until((n) => Number(document.querySelector('.rr-video').dataset.beat) >= n || document.querySelector('.rr-video').dataset.state === 'over', n, 120);
+  const graded = () => until(() => document.querySelector('.rr-video').dataset.state === 'over', null, 240);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage['rouge-racer:career']).current);
+  expect('title menu before it has been seen', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR');
+  await page.evaluate((chart) => (window.__e2e.chart = chart), videoChart);
+  const { encores } = await saved();
+  await KEYS.confirm();
+  await reach('bonus');
+  expect('its title', (await text('.rr-video-title'))[0], videoTitle);
+  await atBeat(-1);
+  await shot('40-video-card');
+  await atBeat(24);
+  await shot('41-video');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Backspace');
+  await rest(0.3);
+  expect('it cannot be left by accident', await phase(), 'bonus');
+  await page.keyboard.press('Escape');
+  await reach('paused');
+  const at = await beat();
+  await page.waitForTimeout(1500);
+  expect('the beat while it is paused', await beat(), at);
+  expect('what can be done about it', (await text('.rr-pause .rr-prompt-label')).join(', '), (s) => /^RESUME, RESTART, QUIT, SOUND: ON, SKIP, FLASHING: (FULL|REDUCED), TIMING: 0 MS$/.test(s));
+  await shot('42-video-paused');
+  await page.keyboard.press('Escape');
+  await reach('bonus');
+  await atBeat(at + 2);
+  await atBeat((videoChart.holds[0].from + videoChart.holds[0].to) / 2);
+  await shot('43-video-bend');
+  await atBeat(videoChart.drop + 6);
+  await shot('44-video-drop');
+  await graded();
+  await rest(1.5);
+  await shot('45-video-grade');
+  const grade = (await text('.rr-video-letter'))[0];
+  // Slow frames cost it some: the beat on screen is only as fresh as the last of them.
+  expect('grade', grade, (g) => ['S', 'A', 'B'].includes(g));
+  const { points, encores: back } = rewardFor(VIDEO.id, grade);
+  expect('reward', (await text('.rr-video-reward'))[0], (s) => s.startsWith(`+${points} TOUR POINT`) && s.includes('ENCORE') === back > 0);
+  expect('saved behind the grade', (await saved()).bonuses, (b) => b.length === 1 && b[0].grade === grade && b[0].points === points);
+  expect('encores with it', (await saved()).encores, encores + back);
+  await KEYS.confirm();
+  await reach('tour');
+  await rest(1);
+  await shot('46-hub-after-video');
+  expect('the leg after it', (await text('.rr-hub-next .rr-label'))[0], (s) => s.startsWith('LEG 2'));
+  await page.keyboard.press('Backspace');
+  await reach('title');
+  expect('title menu', await menu(), 'CONTINUE TOUR, FREE RACE, NEW TOUR, VIDEOS');
+  await page.keyboard.press('ArrowLeft');
+  await rest(0.2);
+  await KEYS.confirm();
+  await rest(0.3);
+  expect('videos seen', await menu(), `${videoTitle} · ${grade}, BACK`);
+  await shot('47-title-videos');
+  await page.evaluate(() => (window.__e2e.chart = null));
+  await KEYS.confirm();
+  await reach('bonus');
+  await atBeat(4);
+  await page.keyboard.press('Escape');
+  await reach('paused');
+  await rest(0.5);
+  expect('nothing to skip to from the title', (await text('.rr-pause .rr-prompt-label')).includes('SKIP'), false);
+  await page.keyboard.press('Backspace');
+  await reach('title');
+  await rest(1);
+  await shot('48-title-after-video');
+  console.log('\nCaptions');
+  for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)}  ${c.text}`);
+}
+
 const stopName = async () => (await text('.rr-stop.rr-picked .rr-stop-name'))[0];
 const onStop = (name) => until((n) => document.querySelector('.rr-stop.rr-picked .rr-stop-name').textContent === n, name.toUpperCase(), 10);
 
@@ -691,9 +806,13 @@ async function restOfTour() {
 if (TOUR.length) {
   await leaks();
   await goOnTour();
+  await musicVideo();
   await slowVenue();
   await restOfTour();
-} else await goOnTour();
+} else {
+  await goOnTour();
+  await musicVideo();
+}
 
 await browser.close();
 await server.close();

@@ -69,6 +69,11 @@ export class CarFx {
     this.particles.spawn(share, 'star', at, v, size, STAR_LIFE * (0.6 + Math.random() * 0.4), pick(STARS));
   }
 
+  /** The player has gone through a gate of a bonus stage: stars, and more of them for a perfect one. */
+  gateStars(player: FxCar, perfect: boolean): void {
+    for (let i = 0; i < (perfect ? 12 : 5); i++) this.star('player', player);
+  }
+
   /** The player has hit a wall at `speed` m/s. */
   wallSparks(player: CarView, speed: number): void {
     const at = player.at(0, 0.6, 0);

@@ -5,6 +5,7 @@
 A browser arcade drift racer set in a world where 80s pop bands settle the headline slot on the track. Nine drivers to
 pick from, eight rivals, four venues, each also in reverse, at night and the long way round, and a clock that only checkpoints can feed.
 Race anywhere in Free Race, or take one driver on the Glamour Prix tour: twelve stops, points, a rival, three encores, and Misfires who cheat.
+Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 
 ![Razz off the back of the grid on Neon Boardwalk, with Kit alongside and the pack ahead](docs/screens/field.png)
 
@@ -18,6 +19,8 @@ Race anywhere in Free Race, or take one driver on the Glamour Prix tour: twelve 
 | ![Laser Peak](docs/screens/laser-peak.png) **Laser Peak**: up through the pines, over the top under the lasers, and down to the ice | ![Backlot Boulevard](docs/screens/backlot.png) **Backlot Boulevard**: a studio lot at dawn, with a road through four sets |
 
 ![The tour poster](docs/screens/venue.png)
+
+![Soft Focus: through a gate in time, over a chequered ocean](docs/screens/video.png)
 
 ## Play
 
@@ -45,6 +48,9 @@ pnpm dev
 **To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
 for more angle, let go to straighten up. Drifting fills the Glam Meter; when it is full, Showtime is a three-second boost.
 
+**Music Videos:** tap left or right to be in the lane of the next gate by the beat, and hold the wheel into a bend for as long as it lasts. If the music
+and the picture seem apart, with wireless headphones say, pause and set the timing.
+
 **Manual gearbox:** change when the HUD lights up a shift key and you are about 1% quicker than the automatic. Changing down
 while steering, throttle and all, also starts a drift.
 
@@ -61,7 +67,8 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest tour` | Whole tours with each bot at each difficulty, on every core: final places, encores, points gap, how each leg and stop went, tricks hit and dodged. `--seeds N`, `--as id,id`, `--difficulty openingAct\|headliner\|legend`. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm balance` | How often the good bot wins in each of the nine cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
-| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues and the start of a tour. Takes about twenty-five minutes and saves screenshots; `--venue` for just one venue takes fourteen. |
+| `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour and a Music Video. Takes about twenty-seven minutes and saves screenshots; `--venue` for just one venue takes sixteen. |
+| `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `pnpm map` | ASCII map, corner list and validation for a track. |
 | `pnpm worlds` | Builds every venue in one renderer: time to build, draw calls and triangles at the heaviest view, and a check that switching leaks nothing. `GPU=1` draws on the real graphics card and times a frame. |

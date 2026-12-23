@@ -44,6 +44,7 @@ const render = (name, raw = false) =>
     const { ROSTER, rivalsOf } = await import('/src/race/roster.ts');
     const { engineStyle } = await import('/src/audio/car-tone.ts');
     const { songFor } = await import('/src/audio/songs/index.ts');
+    const { bandFor } = await import('/src/audio/stage-cues.ts');
     const [, only, ...how] = name.startsWith('song ') ? name.split(' ') : [];
     const playing = songFor({ song: only ?? song, night: how.includes('night') });
     /** Once through. */
@@ -128,6 +129,24 @@ const render = (name, raw = false) =>
       manual: { seconds: 14, mix: { ...solo, car: 1 }, car: (t) => ({ ...launch(t), gear: t < 1 ? 1 : t < 2.5 ? 2 : t < 9 ? 3 : t < 11 ? 5 : 2 }), throttle: () => 1 },
       drift: { seconds: 6, mix: { ...solo, car: 1 }, car: drift, throttle: () => 1 },
       wall: { seconds: 1, mix: solo, at0: (rig) => rig.wallHit(0.05, 15) },
+      // A bonus stage: another layer every four beats with a gate on each, a drift held for eight, and Showtime.
+      stage: {
+        seconds: 24,
+        music: true,
+        mix: mixFor('bonus', false, false),
+        at0: (rig) => rig.setBand(bandFor(0)),
+        events: Array.from({ length: 40 }, (_, i) => ({
+          time: 0.05 + i * playing.stepSeconds * 4,
+          play: (rig, t) => {
+            const layers = Math.min(5, Math.floor(i / 4));
+            rig.setBand(bandFor(layers));
+            rig.setMix(t, mixFor('bonus', false, i >= 32, layers === 5));
+            if (i === 32) rig.sting(t, 'showtime');
+            rig.hold(t, i >= 24 && i < 32);
+            if (i < 24 || i >= 32) rig.gate(t, (i % 5) - 2, i % 3 ? 'perfect' : 'good');
+          },
+        })),
+      },
       everything: {
         seconds: 20,
         music: true,
@@ -228,7 +247,7 @@ function wav(pcm) {
 }
 
 if (wavDir) mkdirSync(wavDir, { recursive: true });
-const continuous = [...ALONE, 'music', 'music-chorus', 'tunnel', 'title', ...engines, 'manual', 'drift', 'everything'];
+const continuous = [...ALONE, 'music', 'music-chorus', 'tunnel', 'title', ...engines, 'manual', 'drift', 'stage', 'everything'];
 const problems = [];
 const measured = {};
 for (const name of [...continuous, 'wall', ...stingers, 'place gain', 'place loss', 'place lead', ...PASS]) {

@@ -1,0 +1,71 @@
+/* Over a bonus stage. `data-stage` on the root says that there is one, also while it is paused. */
+.rr-video { position: absolute; inset: 0; display: none; }
+[data-phase='bonus'] .rr-video { display: block; }
+[data-stage='on'][data-phase='paused'] .rr-hud, [data-stage='on'] .rr-pause .rr-field { display: none; }
+
+.rr-video > .rr-video-song { position: absolute; top: 0.9em; left: 1.4em; min-width: 13em; padding: 0.35em 1em 0.5em; }
+.rr-video-title { font-size: 1.3em; line-height: 1.1; color: var(--yellow); white-space: nowrap; text-shadow: 0.1em 0.1em 0 var(--ink); }
+.rr-video-progress { height: 0.4em; margin-top: 0.35em; background: #1a0833; }
+.rr-video-progress-fill { height: 100%; background: var(--cyan); transform: scaleX(0); transform-origin: 0 50%; }
+
+/* The band, from the drums up: it grows. */
+.rr-video-band { position: absolute; top: 0.9em; right: 1.4em; display: flex; flex-direction: column; gap: 0.25em; width: 6em; }
+.rr-video-layer { padding: 0.1em 0.7em; font-size: 0.8em; text-align: center; color: #8f86c4; background: #1a0833b0; border: 0.12em solid #8f86c4; transform: skewX(-9deg); }
+.rr-video-layer[data-on='yes'] { color: var(--ink); background: var(--yellow); border-color: #fff; box-shadow: 0.2em 0.2em 0 var(--ink); }
+
+.rr-video-combo { position: absolute; top: 0.5em; left: 50%; display: flex; flex-direction: column; align-items: center; width: 10em; margin-left: -5em; visibility: hidden; }
+.rr-video[data-combo='yes'] .rr-video-combo, .rr-video[data-showtime='yes'] .rr-video-combo { visibility: visible; }
+.rr-video-combo-count { font-size: 3em; line-height: 1; -webkit-text-stroke: 0.12em var(--ink); paint-order: stroke fill; text-shadow: 0.06em 0.06em 0 var(--ink), 0.1em 0.1em 0 var(--me); }
+.rr-video-charge { width: 100%; height: 0.7em; margin-top: 0.2em; overflow: hidden; background: #1a0833d0; border: 0.14em solid #fff; transform: skewX(-20deg); }
+.rr-video-charge-fill { height: 100%; background: linear-gradient(90deg, var(--violet), var(--pink) 55%, var(--yellow)); transform: scaleX(0); transform-origin: 0 50%; }
+.rr-video[data-showtime='yes'] .rr-video-combo-count { color: var(--yellow); }
+.rr-video[data-showtime='yes'] .rr-video-charge { border-color: var(--cyan); }
+
+.rr-video-verdict { position: absolute; top: 29%; left: 0; right: 0; text-align: center; font-size: 2em; -webkit-text-stroke: 0.2em var(--ink); paint-order: stroke fill; opacity: 0; }
+.rr-video-verdict.rr-pop { animation: rr-video-verdict 0.55s both; }
+.rr-video-verdict[data-result='perfect'] { color: var(--yellow); }
+.rr-video-verdict[data-result='good'] { color: var(--cyan); }
+.rr-video-verdict[data-result='miss'] { color: #b8a8d8; font-size: 1.5em; }
+@keyframes rr-video-verdict { 0% { opacity: 1; transform: scale(1.35); } 18%, 60% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-0.4em); } }
+
+.rr-video-bend { position: absolute; top: 38%; left: 50%; padding: 0.15em 0.8em; font-size: 1.7em; color: var(--ink); background: #fff; box-shadow: 0.15em 0.15em 0 var(--ink); transform: translateX(-50%) skewX(-9deg); white-space: nowrap; }
+.rr-video-bend[data-side=''], .rr-video-bend:not([data-side]) { display: none; }
+.rr-video-bend[data-side='left'] { left: 22%; }
+.rr-video-bend[data-side='right'] { left: 78%; }
+.rr-video-bend[data-held='yes'] { background: var(--yellow); }
+
+/* A metronome, for whoever has the sound off. */
+.rr-video-beats { position: absolute; bottom: 1.2em; left: 50%; display: flex; gap: 0.5em; transform: translateX(-50%) skewX(-9deg); }
+.rr-video-beat { width: 1.1em; height: 1.1em; background: #1a0833b0; border: 0.14em solid #8f86c4; }
+.rr-video[data-count='0'] .rr-video-beat:nth-child(1) { background: var(--yellow); border-color: #fff; }
+.rr-video[data-count='1'] .rr-video-beat:nth-child(2), .rr-video[data-count='2'] .rr-video-beat:nth-child(3), .rr-video[data-count='3'] .rr-video-beat:nth-child(4) { background: var(--cyan); border-color: #fff; }
+
+.rr-video-card { position: absolute; top: 22%; left: 0; right: 0; display: none; flex-direction: column; align-items: center; gap: 0.9em; }
+.rr-video[data-state='card'] .rr-video-card { display: flex; }
+.rr-video-card .rr-tagline { order: 1; margin-top: 0.3em; }
+.rr-video-how { order: 2; display: flex; flex-direction: column; gap: 0.5em; margin-top: 0.4em; padding: 0.5em 1em; background: #1a0833b0; text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-ui .rr-video[data-state='over'] { display: none; }
+
+.rr-video-grade { padding-top: 2em; gap: 1.1em; background: linear-gradient(#1a0833a6, #1a083340 60%, #1a0833a6); }
+[data-phase='bonus'] .rr-video-grade[data-state='over'] { display: flex; }
+.rr-video-result { display: flex; align-items: center; gap: 2em; margin-top: 0.6em; }
+.rr-video-letter { width: 1em; font-size: 11em; line-height: 0.95; text-align: center; color: var(--yellow); -webkit-text-stroke: 0.07em var(--ink); paint-order: stroke fill; text-shadow: 0.03em 0.03em 0 var(--ink), 0.06em 0.06em 0 var(--me), 0.085em 0.085em 0 var(--ink); transform: rotate(-5deg); }
+.rr-video-letter[data-grade='B'], .rr-video-letter[data-grade='C'] { color: #fff; }
+.rr-video-grade .rr-video-board { display: flex; flex-direction: column; gap: 0.35em; width: 16em; padding: 0.8em 1.2em 0.9em; transform: skewX(-4deg); }
+.rr-video-board .rr-row:first-child .rr-time { font-size: 1.7em; line-height: 1; color: var(--yellow); }
+.rr-video-reward { padding: 0.1em 1em; font-size: 1.15em; color: #d3127a; background: #fff; box-shadow: 0.2em 0.2em 0 var(--ink); transform: skewX(-9deg); }
+
+/* The MC cards take the bottom of a small window, all the way across. */
+@media (max-aspect-ratio: 1/1), (max-width: 620px) {
+  .rr-video-beats { bottom: calc(2.6vh + 150px); }
+}
+@media (max-aspect-ratio: 1/1) {
+  .rr-video-combo { top: 7em; }
+  .rr-video-card .rr-headline { font-size: 3.4em; }
+  .rr-video-grade { padding-top: 5em; }
+  .rr-video-result { gap: 1em; }
+  .rr-video-letter { font-size: 9em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-ui .rr-video-verdict.rr-pop { animation: rr-hold 0.55s both !important; }
+}

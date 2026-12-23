@@ -6,7 +6,8 @@ import { Instruments, gatedImpulse, type Outs } from './instruments';
 import type { Mix } from './mix';
 import { CUE_GRID, type PlaceCue, placeStinger } from './place-cues';
 import { type Rival, RivalVoices } from './rival-voices';
-import type { Song, SongNote } from './song';
+import { midiToHz, type Song, type SongNote, type Voice } from './song';
+import { gateStinger, heldNote } from './stage-cues';
 import { StepClock } from './step-clock';
 import { type Stinger, type StingerName, type Stingers, stingersFor } from './stingers';
 
@@ -43,6 +44,10 @@ export class AudioRig {
   private stingers!: Stingers;
   private clock!: StepClock;
   private playing = false;
+  /** Who of the band is playing, chorus layer aside; null for everybody. */
+  private band: ReadonlySet<Voice> | null = null;
+  /** The note being held, and what stops it. */
+  private held: { osc: OscillatorNode[]; level: GainNode; midi: number } | null = null;
 
   private master: GainNode;
   private musicFilter: BiquadFilterNode;
@@ -139,7 +144,7 @@ export class AudioRig {
     if (this.playing) this.startMusic(now + 0.03);
   }
 
-  /** Play the song from bar 1. */
+  /** Play the song from bar 1, or if that was a while ago from wherever it would have got to. */
   startMusic(at: number): void {
     this.clock.start(at);
     this.playing = true;
@@ -147,6 +152,11 @@ export class AudioRig {
 
   stopMusic(): void {
     this.playing = false;
+  }
+
+  /** Only these from now on, as far as the notes are not on their way yet. */
+  setBand(band: ReadonlySet<Voice> | null): void {
+    this.band = band;
   }
 
   get musicPlaying(): boolean {
@@ -157,7 +167,9 @@ export class AudioRig {
   pump(now: number): void {
     if (!this.playing) return;
     for (const { step, time } of this.clock.due(now)) {
-      for (const note of this.song.notesAt(step)) this.playNote(note, time);
+      for (const note of this.song.notesAt(step)) {
+        if (!this.band || note.layer === 'chorus' || this.band.has(note.voice)) this.playNote(note, time);
+      }
     }
   }
 
@@ -201,6 +213,28 @@ export class AudioRig {
   placeCue(now: number, cue: PlaceCue): void {
     const { step, time } = this.playing ? this.clock.next(now, CUE_GRID[cue]) : { step: 0, time: now };
     this.play(time, placeStinger(cue, this.song, step));
+  }
+
+  /** A gate of a bonus stage, on the next sixteenth. */
+  gate(now: number, lane: number, result: 'perfect' | 'good'): void {
+    const { step, time } = this.playing ? this.clock.next(now, 1) : { step: 0, time: now };
+    this.play(time, gateStinger(this.song, step, lane, result));
+  }
+
+  /** Holds a note for as long as this is called with `on`, going along with the chords. */
+  hold(now: number, on: boolean): void {
+    if (!on) {
+      if (!this.held) return;
+      this.held.level.gain.setTargetAtTime(0, now, 0.05);
+      for (const o of this.held.osc) o.stop(now + 0.4);
+      this.held = null;
+      return;
+    }
+    const midi = heldNote(this.song, this.playing ? this.clock.next(now, 1).step : 0);
+    this.held ??= this.instruments.sustain(now, midi, this.cues);
+    if (midi === this.held.midi) return;
+    this.held.midi = midi;
+    for (const o of this.held.osc) o.frequency.setTargetAtTime(midiToHz(midi), now, 0.03);
   }
 
   private play(at: number, { notes, duck }: Stinger): void {

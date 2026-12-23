@@ -6,6 +6,7 @@ const FETCH: Readonly<Record<string, () => Promise<Theme>>> = {
   galleria: () => import('./galleria').then((m) => m.galleria),
   laserpeak: () => import('./laserpeak').then((m) => m.laserpeak),
   backlot: () => import('./backlot').then((m) => m.backlot),
+  dreamscape: () => import('./dreamscape').then((m) => m.dreamscape),
 };
 const RETRY_MS = 2000;
 

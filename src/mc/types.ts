@@ -45,7 +45,11 @@ export type McCategory =
   | 'standings'
   | 'tourWon'
   | 'tourLost'
+  | VideoCategory
   | TrickCategory;
+
+/** In a bonus stage. */
+export type VideoCategory = 'videoIntro' | 'videoCombo' | 'videoDrop' | 'videoMiss' | 'videoGrade';
 
 /** For tricks aimed at the player. */
 export type TrickCategory = 'trickWarn' | 'trickHit' | 'trickDodged';
@@ -84,6 +88,8 @@ export type McSlot =
   | 'standings.up'
   | 'standings.down'
   | 'tourLost.cut'
+  | 'videoGrade.s'
+  | 'videoGrade.c'
   | `${TrickCategory}.${TrickId}`;
 
 /** Beats about any rival in a band, which join the set of each of them. */

@@ -1,7 +1,7 @@
 // Puts up every venue in headless Chrome, one after the other in one renderer: `pnpm worlds [--venue id]`
 // Reports how long each takes to build and the most it has to draw anywhere on the lap, with the field ahead of the player.
 // With GPU=1 it draws on the real graphics card, not in software, and says how long a frame takes at the heaviest view.
-// Then goes round them all ten times and fails if the GPU is left holding more and more.
+// Without --venue it also puts up the bonus stages. Then goes round them all ten times and fails if the GPU is left holding more and more.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -21,12 +21,13 @@ await page.goto(`${server.resolvedUrls.local[0]}src/render/renderer.ts`);
 
 const { card, tracks, held } = await page.evaluate(
   async ({ venue, ROUNDS, timed }) => {
-    const paths = ['/src/render/renderer.ts', '/src/core/events.ts', '/src/track/tracks/index.ts', '/src/track/variants.ts', '/src/race/roster.ts', '/src/race/racers.ts', '/src/render/themes/index.ts'];
-    const [{ Renderer }, { EventBus }, { venues, venueTrack }, { variantsOf }, { ROSTER, rivalsOf }, { createRacers }, { loadTheme }] = await Promise.all(paths.map((p) => import(p)));
+    const paths = ['/src/render/renderer.ts', '/src/core/events.ts', '/src/track/tracks/index.ts', '/src/track/variants.ts', '/src/race/roster.ts', '/src/race/racers.ts', '/src/render/themes/index.ts', '/src/bonus/index.ts'];
+    const [{ Renderer }, { EventBus }, { venues, venueTrack }, { variantsOf }, { ROSTER, rivalsOf }, { createRacers }, { loadTheme }, { createBonus, STAGES }] = await Promise.all(paths.map((p) => import(p)));
     const stops = venues.filter((v) => !venue || v.id === venue).flatMap((v) => variantsOf(v).map((variant) => ({ venue: v.id, variant, track: venueTrack(v.id, variant) })));
     if (!stops.length) throw new Error(`No venue "${venue}". There are: ${venues.map((v) => v.id).join(', ')}`);
 
-    await Promise.all(stops.map((s) => loadTheme(s.track.def.theme)));
+    const stages = venue ? [] : Object.keys(STAGES);
+    await Promise.all([...stops.map((s) => loadTheme(s.track.def.theme)), ...(stages.length ? [loadTheme('dreamscape')] : [])]);
 
     document.body.innerHTML = '<canvas style="position:fixed;inset:0;width:100vw;height:100vh"></canvas>';
     const bus = new EventBus();
@@ -69,15 +70,40 @@ const { card, tracks, held } = await page.evaluate(
       frames.sort((a, b) => a - b);
       return { id: stop.track.def.id, built, calls, triangles, where, frame: frames[100], slow: frames[190] };
     };
+    /** Dissolves into a bonus stage, which takes a second, looks at `spots` of it and goes back. */
+    const perform = async (id, spots) => {
+      const stage = createBonus(id, ROSTER[0]);
+      const racers = createRacers(stops[0].track, ROSTER[0], rivalsOf(ROSTER[0].id));
+      let built = 0;
+      while (renderer.world.track !== stage.track) {
+        await new Promise((next) => setTimeout(next, 50));
+        const from = performance.now();
+        renderer.render(racers, undefined, [], stage);
+        built = performance.now() - from;
+      }
+      let [calls, triangles, where] = [0, 0, 0];
+      const steps = (stage.track.chart.beats * stage.track.chart.secondsPerBeat * 60) / spots;
+      for (let i = 0; i < spots; i++) {
+        for (let k = 0; k < steps; k++) stage.update(1 / 60, { throttle: 0, brake: 0, steer: 0, showtime: false });
+        renderer.render(racers, undefined, [], stage);
+        const { stats } = renderer;
+        calls = Math.max(calls, stats.calls);
+        if (stats.triangles > triangles) [triangles, where] = [stats.triangles, i / spots];
+      }
+      renderer.render(racers);
+      return { id, built, calls, triangles, where };
+    };
     const holding = () => {
       const { geometries, textures, programs } = renderer.stats;
       return { geometries, textures, programs };
     };
 
     const tracks = stops.map((stop) => visit(stop, 60));
+    for (const id of stages) tracks.push(await perform(id, 60));
     const held = [holding()];
     for (let round = 1; round < ROUNDS; round++) {
       for (const stop of stops) visit(stop, 2);
+      for (const id of stages) await perform(id, 2);
       held.push(holding());
     }
     return { card, tracks, held };

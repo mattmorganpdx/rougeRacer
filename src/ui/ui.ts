@@ -1,6 +1,7 @@
 import type { EventBus } from '../core/events';
 import type { Game } from '../core/game';
 import type { InputDevice } from '../core/input';
+import type { Options } from '../core/options';
 import type { DriverDef, LiveryId } from '../race/roster';
 import { nextVenue } from '../race/venue-pick';
 import { signature } from './cast';
@@ -8,7 +9,7 @@ import { CAPS, el } from './dom';
 import { cssColor } from './field';
 import { Hud } from './hud';
 import { nextLivery } from './livery';
-import { PauseScreen } from './pause';
+import { PauseScreen, TIMING_STEP } from './pause';
 import { ResultsScreen } from './results';
 import { neighbour, SelectScreen } from './select';
 import { RaceTiming } from './timing';
@@ -16,6 +17,7 @@ import { TitleScreen } from './title';
 import { TourEnd } from './tour-end';
 import { TourHub } from './tour-hub';
 import { nextVariant, VenueScreen } from './venue';
+import { VideoScreen } from './video';
 import { DriverWipe } from './wipe';
 import './ui.css';
 import './tour.css';
@@ -38,6 +40,7 @@ export class GameUi {
   private end: TourEnd;
   private hud: Hud;
   private pause: PauseScreen;
+  private video: VideoScreen;
   private ui: HTMLElement;
   private driver: DriverDef | null = null;
 
@@ -46,6 +49,7 @@ export class GameUi {
     private root: HTMLElement,
     private game: Game,
     private sound: SoundControl,
+    private options: Options,
   ) {
     const ui = (this.ui = el('rr-ui', root));
     const start = () => game.start();
@@ -53,7 +57,7 @@ export class GameUi {
     const quit = () => game.quit();
     this.hud = new Hud(bus, ui, game, this.timing);
     const openSelect = () => game.openSelect();
-    this.title = new TitleScreen(bus, ui, { resume: () => game.resumeTour(), freeRace: openSelect, newTour: () => game.openSelect('tour') });
+    this.title = new TitleScreen(bus, ui, { resume: () => game.resumeTour(), freeRace: openSelect, newTour: () => game.openSelect('tour'), video: (stage) => game.playVideo(stage) });
     const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), next: () => game.confirm(), back: quit, harder: () => game.cycleDifficulty() };
     this.select = new SelectScreen(ui, game, choices, [
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
@@ -67,7 +71,11 @@ export class GameUi {
       restart: retry,
       quit,
       toggleSound: () => sound.setMuted(!sound.muted),
+      skip: () => game.next(),
+      toggleFlashing: () => options.toggleFlashing(),
+      adjustTiming: (ms) => options.adjustTiming(ms),
     });
+    this.video = new VideoScreen(bus, ui, game, { onward: () => game.confirm(), again: retry, title: quit });
     new DriverWipe(bus, ui, game);
   }
 
@@ -89,6 +97,15 @@ export class GameUi {
     if (game.phase === 'title') this.title.move(step);
     if (game.phase === 'select') game.selectDriver(neighbour(game.roster.filter((d) => game.isDriverUnlocked(d.id)), game.driver.id, step));
     if (game.phase === 'venue') game.selectVenue(...nextVenue(game.venues, game, step));
+    if (game.phase === 'paused' && game.bonus) this.options.adjustTiming(step * TIMING_STEP);
+  }
+
+  /** The key of the options was pressed: the gearbox on the select screen, tricks on the venue screen, flashing where a bonus stage is paused. */
+  toggleOption(): void {
+    const { game } = this;
+    game.toggleTransmission();
+    game.toggleTricks();
+    if (game.phase === 'paused' && game.bonus) this.options.toggleFlashing();
   }
 
   /** Up (-1) or down (1) was pressed: along the menu, or through the driver's liveries or the variants of the venue. */
@@ -105,7 +122,9 @@ export class GameUi {
     if (dataset.device !== device) dataset.device = device;
     const sound = this.sound.unlocked ? 'on' : 'locked';
     if (dataset.sound !== sound) dataset.sound = sound;
-    const { phase, racers, race, driver } = this.game;
+    const { phase, racers, race, driver, bonus } = this.game;
+    const stage = bonus ? 'on' : 'off';
+    if (dataset.stage !== stage) dataset.stage = stage;
     if (driver !== this.driver) {
       this.driver = driver;
       this.ui.dataset.player = driver.band;
@@ -113,7 +132,8 @@ export class GameUi {
     }
     // Only these: behind the results the rivals drive on, but `elapsed` has stopped.
     if (phase === 'countdown' || phase === 'racing') this.timing.record(racers, race.elapsed);
-    this.pause.update(this.game, this.sound.muted);
+    this.pause.update(this.game, this.sound.muted, this.options);
+    this.video.update(this.game);
     this.title.update(this.game);
     this.select.update(this.game);
     this.venue.update(this.game);

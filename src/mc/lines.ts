@@ -5,6 +5,7 @@ import { BAND_LINES } from './lines-bands';
 import { PLAYER_LINES } from './lines-players';
 import { PRESENCE_LINES } from './lines-presence';
 import { TOUR_LINES } from './lines-tour';
+import { VIDEO_LINES } from './lines-video';
 import { TRICK_LINES } from './tricks';
 import type { McBank, McBeat, McFacts, McSlot, VenueBank } from './types';
 import { ANYWHERE, VENUE_LINES } from './venues';
@@ -423,6 +424,7 @@ export const LINES: Record<McSlot, McBeat[]> = {
   ],
 
   ...TOUR_LINES,
+  ...VIDEO_LINES,
   ...TRICK_LINES,
 };
 

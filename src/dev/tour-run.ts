@@ -110,7 +110,11 @@ export function playTour({ profile, driver, difficulty, seed, races: most = Infi
       drive(index);
     }
     game.openHub();
-    until('tour', idle);
+    // With nobody at the wheel in a bonus stage, which is worth nothing.
+    until('tour', () => {
+      idle();
+      if (game.bonus?.result) game.confirm();
+    });
   }
   const { standings, outcome } = game.tour!;
   return {

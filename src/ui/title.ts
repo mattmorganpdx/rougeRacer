@@ -1,3 +1,4 @@
+import { STAGES } from '../bonus';
 import type { GameView } from '../core/game';
 import type { EventBus } from '../core/events';
 import { button, CAPS, type Caps, el, keyCaps, Readout } from './dom';
@@ -5,6 +6,7 @@ import { holder } from './field';
 import { formatTime, placeName } from './format';
 import { logo } from './logo';
 import { tally } from './venue-marks';
+import { videoTitle } from './video';
 
 const CONTROLS: [caps: Caps, label: string][] = [
   [CAPS.steer, 'STEER'],
@@ -19,22 +21,32 @@ export interface TitleActions {
   resume(): void;
   freeRace(): void;
   newTour(): void;
+  /** Play this Music Video again. */
+  video(stage: string): void;
 }
 
 /** What there is to do, the usual thing first: with a tour under way that is to go on with it. */
-export const titleMenu = (onTour: boolean): { action: keyof TitleActions; label: string }[] => [
+export const titleMenu = (onTour: boolean, videos = false): { action: Exclude<keyof TitleActions, 'video'> | 'videos'; label: string }[] => [
   ...(onTour ? [{ action: 'resume' as const, label: 'CONTINUE TOUR' }] : []),
   { action: 'freeRace', label: 'FREE RACE' },
   { action: 'newTour', label: onTour ? 'NEW TOUR' : 'GO ON TOUR' },
+  ...(videos ? [{ action: 'videos' as const, label: 'VIDEOS' }] : []),
 ];
+
+/** The Music Videos that have been seen, with their best grades: SOFT FOCUS · A */
+export const videoMenu = (videos: GameView['videos']): { stage: string; label: string }[] =>
+  Object.keys(STAGES).filter((stage) => videos[stage]).map((stage) => ({ stage, label: `${videoTitle(stage)} · ${videos[stage]}` }));
 
 export class TitleScreen {
   private menu: HTMLElement;
-  private items: { action: keyof TitleActions; node: HTMLElement }[] = [];
+  private items: { act(): void; node: HTMLElement }[] = [];
   /** Index of the highlighted item. */
   private at = 0;
   /** What the menu was last drawn for. */
   private onTour: boolean | null = null;
+  private videos: GameView['videos'] = {};
+  /** It lists the Music Videos instead. */
+  private showing = false;
   private place: Readout;
   private progress: Readout;
   /** What `progress` was last worked out from. */
@@ -51,7 +63,7 @@ export class TitleScreen {
     const start = el('rr-start', screen);
     this.menu = el('rr-menu', start);
     keyCaps(start, CAPS.confirm);
-    bus.on('phase', ({ phase }) => phase === 'title' && this.highlight(0));
+    bus.on('phase', ({ phase }) => phase === 'title' && this.list(false));
 
     const controls = el('rr-controls', screen);
     for (const [caps, label] of CONTROLS) {
@@ -84,7 +96,7 @@ export class TitleScreen {
 
   /** Does what is highlighted. */
   confirm(): void {
-    this.actions[this.items[this.at].action]();
+    this.items[this.at].act();
   }
 
   private highlight(at: number): void {
@@ -92,22 +104,27 @@ export class TitleScreen {
     this.items.forEach(({ node }, i) => node.classList.toggle('rr-picked', i === at));
   }
 
-  private list(onTour: boolean): void {
-    if (onTour === this.onTour) return;
-    this.onTour = onTour;
+  private list(showing: boolean): void {
+    this.showing = showing;
+    const main = titleMenu(this.onTour ?? false, Object.keys(this.videos).length > 0).map(({ action, label }) => ({ label, act: () => (action === 'videos' ? this.list(true) : this.actions[action]()) }));
+    const videos = videoMenu(this.videos).map(({ stage, label }) => ({ label, act: () => this.actions.video(stage) }));
     this.menu.replaceChildren();
-    this.items = titleMenu(onTour).map(({ action, label }) => {
-      const node = button('rr-menu-item', this.menu, () => this.actions[action]());
+    this.items = (showing ? [...videos, { label: 'BACK', act: () => this.list(false) }] : main).map(({ label, act }) => {
+      const node = button('rr-menu-item', this.menu, act);
       node.append(label);
-      return { action, node };
+      return { act, node };
     });
     this.highlight(0);
   }
 
   /** The records are those of the venue last picked, and the last line is about all of them. */
-  update({ records, roster, venues, venue, variant, venueLog, tour }: GameView): void {
+  update({ records, roster, venues, venue, variant, venueLog, tour, videos }: GameView): void {
     // One that is over still has its closing screen to come.
-    this.list(tour !== null);
+    const onTour = tour !== null;
+    if (onTour !== this.onTour || videos !== this.videos) {
+      [this.onTour, this.videos] = [onTour, videos];
+      this.list(this.showing);
+    }
     this.place.set(placeName(venue, variant));
     if (venueLog !== this.log) {
       this.log = venueLog;
