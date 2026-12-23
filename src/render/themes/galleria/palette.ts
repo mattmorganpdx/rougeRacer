@@ -76,8 +76,9 @@ export const MIDDAY: Hour = {
   terrain: { ambient: [0.7, 0.72, 0.8], direct: [0.32, 0.3, 0.2] },
   cars: { key: { color: 0xfff4dc, intensity: 2.3 }, hemi: { sky: 0xe8f6ff, ground: 0xc8a8d8, intensity: 2.8 } },
   road: { asphalt: [0x7a74a4, 0x736d9d], line: 0xffffff, shoulder: 0x625c8e, kerb: [0xffffff, MALL.teal] },
-  tiles: [0xc78fb4, 0xb47fa8],
-  shade: (color) => color,
+  tiles: [0xb984ab, 0xa7769e],
+  // Off full strength, to leave Showtime some room to be brighter.
+  shade: (color) => scaleHex(color, 0.92),
   ramp: 0.72,
   skylight: [0xb8ecff, 0x8fdcff],
   windows: [0x7fd4ff, 0xa6e6ff, 0x6cc4f4],
