@@ -813,7 +813,7 @@
 /* Under the clock and over the MC cards. The board has everything the sides of the HUD would say, so those step aside. */
 .rr-pause { flex-direction: row; justify-content: center; align-items: flex-start; gap: 2.4em; padding-top: 6.6em; box-sizing: border-box; }
 .rr-pause-menu { display: flex; flex-direction: column; align-items: center; gap: 1em; }
-.rr-pause .rr-prompts { display: grid; grid-template-columns: auto auto; gap: 0.9em; margin-top: 0.6em; }
+.rr-pause .rr-prompts { display: grid; grid-template-columns: auto auto; gap: 0.9em; margin-top: 0.6em; font-size: 0.82em; white-space: nowrap; }
 .rr-pause .rr-field { width: 28em; }
 .rr-pause .rr-field-row { grid-template-columns: 2.2em 1.2fr 1.4fr 1.1fr; }
 .rr-pause .rr-field-row > :nth-child(5) { display: none; }
@@ -966,6 +966,7 @@
   .rr-wipe-card { flex-direction: column; gap: 1em; }
   .rr-wipe-words { align-items: center; }
   .rr-pause { flex-direction: column; align-items: center; justify-content: flex-start; gap: 1.4em; }
+  .rr-pause .rr-prompts { font-size: 1em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -76,7 +76,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     'raceStart.field': [
       both("And they're away! Glim's last! Why is she last?", 'Someone has to be. It makes better television.'),
-      both('Four Misfires ahead of her! Four! Count them!', 'I did. The stewards were paid not to.'),
+      both('Misfires ahead of her! SO many! Count them!', 'I did. The stewards were paid not to.'),
       rex("Show's on! Misfires to the front, manners to the rear!"),
     ],
     overtake: [
@@ -194,7 +194,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       both('She WON! I love her! And Jess! I love them BOTH!', 'Yes. That does simplify the seating.'),
       both('First place! I have to call Jess! And Glim! Help!', 'One call will do.'),
       both('GLIM WINS! Headline slot! I need a tissue!', 'I have dimmed the lights on your side.'),
-      both('She beat all four Misfires! ALL FOUR!', 'Derek Payola would like his envelope back.'),
+      both('She beat the Misfires! EVERY last one!', 'Derek Payola would like his envelope back.'),
     ],
     'finish.podium': [
       both('Podium! Do I hug her? Is that a date?', 'It is {place} place. Start with a handshake.'),

@@ -8,7 +8,7 @@ import type { TrickLook } from './types';
 const DARK = 0xb01266;
 const SHINE = 0xffc2e4;
 /** Metres up that a bottle of it comes from, and the seconds it is in the air. */
-const BOTTLE = { from: 14, seconds: 1.5 };
+const BOTTLE = { from: 9, seconds: 1.5 };
 /** Seconds it takes to spread. */
 const SPREAD = 0.4;
 /** Metres from the middle of the puddle to the back of the car it comes out of. */
@@ -40,15 +40,13 @@ export function slick({ halfLength, halfWidth }: { halfLength: number; halfWidth
   const trail = shape(solid, (g) => lay(g, oval(0.55, 1.3, 10, (i) => wobble[i]), 0.04, PAL.hotPink));
   // Where it is going to be, and what is on its way there.
   const mark = shape(solid, (g) => {
-    const [outer, inner] = [oval(halfWidth + 0.2, halfLength + 0.2), oval(halfWidth - 0.15, halfLength - 0.2)];
-    outer.forEach(([x, z], i) => {
-      const next = (i + 1) % outer.length;
-      g.quad([x, 0.05, z], [outer[next][0], 0.05, outer[next][1]], [inner[next][0], 0.05, inner[next][1]], [inner[i][0], 0.05, inner[i][1]], PAL.hotPink, undefined, true);
-    });
+    lay(g, oval(halfWidth + 0.5, halfLength + 1.2), 0.08, PAL.white);
+    lay(g, oval(halfWidth, halfLength + 0.4), 0.13, DARK);
   });
   const bottle = shape(solid, (g) => {
-    g.tube([0, 0, 0], [0, 1.1, 0], 0.5, 0.42, 7, PAL.hotPink, true);
-    g.tube([0, 1.1, 0], [0, 1.6, 0], 0.2, 0.16, 6, PAL.white, true);
+    g.tube([0, -1.3, 0], [0, 0.7, 0], 0.95, 0.85, 7, PAL.hotPink, true);
+    g.tube([0, 0.7, 0], [0, 1.2, 0], 0.85, 0.35, 7, PAL.hotPink, true);
+    g.tube([0, 1.2, 0], [0, 1.9, 0], 0.4, 0.4, 6, PAL.white, true);
   });
   const root = new THREE.Group();
   root.add(puddle, card, trail, mark, bottle, ...drips);
@@ -63,7 +61,7 @@ export function slick({ halfLength, halfWidth }: { halfLength: number; halfWidth
       puddle.visible = card.visible = !warning;
       trail.visible = warning && !thrown;
       mark.visible = bottle.visible = thrown;
-      mark.scale.setScalar(0.6 + 0.4 * Math.min(1, age / BOTTLE.seconds));
+      mark.scale.setScalar(0.5 + 0.5 * Math.min(1, age / BOTTLE.seconds));
       bottle.position.y = BOTTLE.from * (1 - Math.min(1, age / BOTTLE.seconds) ** 2);
       bottle.rotation.set(time * 7, 0, time * 4);
       const spread = warning ? 0 : Math.min(1, age / SPREAD);

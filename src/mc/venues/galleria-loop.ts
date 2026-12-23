@@ -106,7 +106,7 @@ export const galleriaLoop: readonly VenueBank[] = [
     player: 'shay',
     lines: {
       raceStart: [
-        both("Shay's away! She KNOWS this mall!", 'She has corrected three window displays already.'),
+        both("Shay's away! Shay KNOWS this mall!", 'Three window displays have been corrected already.'),
       ],
     },
   },

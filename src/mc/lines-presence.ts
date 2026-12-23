@@ -40,6 +40,12 @@ export const PRESENCE_LINES: Readonly<Record<string, McBank>> = {
       rex("I'm telling Jess the television broke!"),
     ],
   },
+  // Moxie sits some stops of a tour out.
+  moxie: {
+    'raceStart.field': [
+      both("Go! Moxie's been reading the rules! Bad sign!", 'Page nine now has a hole in it.'),
+    ],
+  },
   ruckus: {
     'countdown.grid': [
       rex("Ruckus is here! I'm against it! No! I'm FOR it!"),

@@ -20,7 +20,6 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     ],
     'raceStart.field': [
       both("They're off! Hiss at the red one, that's Razz!", 'The red one owns the paint company.'),
-      both("Go! Moxie's been reading the rules! Bad sign!", 'Page nine now has a hole in it.'),
     ],
     driftWall: [
       both('No! It was going so well!', 'It was. Then it was a wall.'),
