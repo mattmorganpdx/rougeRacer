@@ -54,7 +54,7 @@ export class PlaceCues {
 const LEAP = 3;
 
 /** The nearest note to `midi`, going `dir`, that belongs to the chord under `step`. */
-function chordTone(song: Song, step: number, midi: number, dir: 1 | -1): number {
+export function chordTone(song: Song, step: number, midi: number, dir: 1 | -1): number {
   const classes = new Set(song.chordAt(step).tones.map((t) => t % 12));
   let m = midi;
   while (!classes.has(m % 12)) m += dir;

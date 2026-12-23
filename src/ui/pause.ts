@@ -1,5 +1,6 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
+import type { Options } from '../core/options';
 import { standingsOf } from '../race/racers';
 import { FieldBoard } from './board';
 import { CAPS, el, prompt, type Readout } from './dom';
@@ -11,13 +12,27 @@ export interface PauseActions {
   restart(): void;
   quit(): void;
   toggleSound(): void;
+  /** Past a bonus stage. */
+  skip(): void;
+  toggleFlashing(): void;
+  adjustTiming(ms: number): void;
 }
+
+/** Milliseconds to a press. */
+export const TIMING_STEP = 10;
+
+/** TIMING: +20 MS */
+export const timingLabel = (ms: number): string => `TIMING: ${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms)} MS`;
 
 export class PauseScreen {
   private sound: Readout;
   private again: Readout;
+  private skip: Readout;
+  /** Only for a bonus stage. */
+  private timing: Readout;
+  private flashing: Readout;
 
-  constructor(bus: EventBus, root: HTMLElement, game: GameView, timing: RaceTiming, { resume, restart, quit, toggleSound }: PauseActions) {
+  constructor(bus: EventBus, root: HTMLElement, game: GameView, timing: RaceTiming, { resume, restart, quit, toggleSound, skip, toggleFlashing, adjustTiming }: PauseActions) {
     const screen = el('rr-screen rr-pause', root);
     const menu = el('rr-pause-menu', screen);
     el('rr-headline', menu, 'PAUSED');
@@ -27,6 +42,9 @@ export class PauseScreen {
     this.again = prompt(prompts, CAPS.retry, '', restart);
     prompt(prompts, CAPS.back, 'QUIT', quit);
     this.sound = prompt(prompts, CAPS.mute, '', toggleSound);
+    this.skip = prompt(prompts, CAPS.next, 'SKIP', skip);
+    this.flashing = prompt(prompts, CAPS.transmission, '', toggleFlashing);
+    this.timing = prompt(prompts, CAPS.steer, '', () => adjustTiming(TIMING_STEP));
 
     const field = new FieldBoard(screen, game.racers.length, 'GAP');
     bus.on('phase', ({ phase }) => {
@@ -34,9 +52,13 @@ export class PauseScreen {
     });
   }
 
-  update({ mode, tour, canRetry }: GameView, muted: boolean): void {
+  update({ mode, tour, canRetry, canSkip, bonus }: GameView, muted: boolean, options: Options): void {
     this.again.el.parentElement!.hidden = !canRetry;
-    this.again.set(mode === 'tour' ? encoreLabel(tour) : 'RESTART');
+    this.again.set(mode === 'tour' && !bonus ? encoreLabel(tour) : 'RESTART');
+    this.skip.el.parentElement!.hidden = !canSkip;
+    for (const { el } of [this.timing, this.flashing]) el.parentElement!.hidden = bonus === null;
+    this.timing.set(timingLabel(options.timing));
+    this.flashing.set(options.reducedFlashing ? 'FLASHING: REDUCED' : 'FLASHING: FULL');
     this.sound.set(muted ? 'SOUND: OFF' : 'SOUND: ON');
   }
 }

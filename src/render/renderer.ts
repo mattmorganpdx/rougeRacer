@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { BonusStage } from '../bonus';
 import { PEDAL_ON } from '../car/physics';
 import type { CarInput, CarState } from '../car/types';
 import type { EventBus, GamePhase } from '../core/events';
@@ -12,10 +13,12 @@ import { carModel } from './car-models';
 import { CarView } from './car-view';
 import { ChaseCamera, type CameraPose } from './chase-camera';
 import { applyDebugView, fakeHazard, lineupPose, readDebugView, type DebugView } from './debug';
+import { Dissolve } from './dissolve';
 import { Fleet, glowColor } from './fleet';
 import { Overlay, Particles } from './fx';
 import { gridPan } from './grid-pan';
 import { NameTags } from './name-tags';
+import { stagePose } from './stage-camera';
 import { loadTheme, themeNow } from './themes';
 import { TrickLooks } from './tricks';
 import { World } from './world';
@@ -33,6 +36,8 @@ export class Renderer {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.4, 3200);
   private world!: World;
+  /** Where the race is, whatever is up. */
+  private place: Track;
   /** The next world's track and the seconds it has waited, while the old one is still up. */
   private moving: { track: Track; waited: number } | null = null;
   private chase!: ChaseCamera;
@@ -46,6 +51,7 @@ export class Renderer {
   private particles = new Particles();
   private fx!: CarFx;
   private overlay = new Overlay();
+  private dissolve = new Dissolve();
   private tricks = new TrickLooks();
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
@@ -66,12 +72,14 @@ export class Renderer {
   private internalHeight = INTERNAL_HEIGHT;
   private size = new THREE.Vector2();
 
-  /** The theme of `track` has to have been loaded; those of later venues are fetched as they are selected. */
+  /** The theme of `track` has to have been loaded; those of later venues are fetched as they are selected. `options` as in `Options`. */
   constructor(
     private canvas: HTMLCanvasElement,
     track: Track,
     bus: EventBus,
+    private options: { readonly reducedFlashing: boolean } = { reducedFlashing: false },
   ) {
+    this.place = track;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = false;
@@ -89,12 +97,17 @@ export class Renderer {
     });
     bus.on('gridReset', () => this.reset());
     bus.on('venueSelected', ({ track }) => {
+      this.place = track;
       this.moving = { track, waited: 0 };
       void loadTheme(track.def.theme);
     });
     // Keeps the pan across the grid in step with the clock when frames are slow.
     bus.on('countdown', ({ n }) => (this.gridTime = Math.max(this.gridTime ?? 0, 3 - n)));
     bus.on('checkpoint', ({ index }) => this.world.gates[index]?.hit());
+    bus.on('bonusGate', ({ result }) => {
+      const [player] = this.drawn.values();
+      if (player && result !== 'miss') this.fx.gateStars(player, result === 'perfect');
+    });
     bus.on('wallHit', ({ speed }) => this.onWallHit(speed));
     bus.on('contact', ({ a, b, speed }) => this.onContact(a, b, speed));
 
@@ -164,11 +177,15 @@ export class Renderer {
 
   /**
    * Draw one frame. The camera and full-screen effects follow the first racer, the player, whose brake lamps
-   * `input.brake` lights; the others' come from `Racer.input`. `hazards` are the dirty tricks on the road.
+   * `input.brake` lights; the others' come from `Racer.input`. `hazards` are the dirty tricks on the road. With a `bonus`
+   * stage the venue dissolves into that, and its car is the only one.
    */
-  render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>, hazards: readonly Readonly<Hazard>[] = []): void {
+  render(racers: readonly Readonly<Racer>[], input?: Pick<CarInput, 'brake'>, hazards: readonly Readonly<Hazard>[] = [], bonus: BonusStage | null = null): void {
     const dt = this.frameTime();
     this.time += dt;
+    this.changePlace(bonus, dt);
+    const stage = bonus?.track === this.world.track ? bonus : null;
+    if (stage) racers = [stage.racer];
     if (this.moving) {
       this.moving.waited += dt;
       const rested = this.phase !== 'venue' || this.moving.waited >= PREVIEW_DELAY;
@@ -180,7 +197,8 @@ export class Renderer {
     const { car } = player;
     const { fleet, tags } = this.build(field);
 
-    if (car.showtime > 0 && !this.boosting) this.overlay.burst();
+    const calm = this.options.reducedFlashing;
+    if (car.showtime > 0 && !this.boosting && !(stage && calm)) this.overlay.burst();
     this.boosting = car.showtime > 0;
     this.shake *= Math.exp(-7 * dt);
     if (this.debug?.fx === 'hit' && this.shake < 0.01) this.onWallHit(12);
@@ -209,25 +227,38 @@ export class Renderer {
       this.key.intensity = showcase.brightness.key;
       this.hemi.intensity = showcase.brightness.hemi;
     }
-    this.placeCamera(player, rivals, showtime, dt);
+    this.placeCamera(player, rivals, showtime, dt, stage);
     this.fx.emit([...this.drawn.values()], dt);
 
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
     this.particles.update(dt, focal);
-    world.scenery.update({ time: this.time, camera: this.camera, excitement: showtime, sunHeight: showcase.group.visible ? showcase.sunHeight : null });
+    world.scenery.update({ time: this.time, camera: this.camera, excitement: showtime, sunHeight: showcase.group.visible ? showcase.sunHeight : null, stage, calm });
     for (const g of world.gates) g.update(this.time, dt);
     const racing = this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'paused';
     const tagged = rivals.map(({ driver, position }, i) => ({ driver, position, root: this.views[i + 1].pose.root }));
     tags.update(tagged, racing && !this.debug?.lineup, this.camera, this.renderer.getSize(this.size), this.time, dt);
 
     const rush = Math.max(0, (car.speed / player.spec.maxSpeed - 0.8) / 0.2);
-    this.overlay.update(this.time, dt, showtime, Math.min(1, rush), this.camera.aspect);
+    this.overlay.update(this.time, dt, stage && calm ? showtime * 0.3 : showtime, Math.min(1, rush), this.camera.aspect);
 
     this.renderer.info.reset();
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
     this.overlay.render(this.renderer);
+    this.dissolve.render(this.renderer);
     if (this.debug) Object.assign(globalThis, { __renderStats: this.stats });
+  }
+
+  /** Into a bonus stage once there is nothing left to see of the venue, and straight back out of it. */
+  private changePlace(bonus: BonusStage | null, dt: number): void {
+    const { dissolve } = this;
+    const entering = bonus !== null && bonus.track !== this.world.track;
+    if (!bonus) dissolve.clear();
+    dissolve.update(dt, entering, this.options.reducedFlashing);
+    if (entering) {
+      this.moving = null;
+      if (dissolve.complete && themeNow(bonus.track.def.theme)) this.moveTo(bonus.track);
+    } else if (!bonus && this.world.track !== this.place) this.moving ??= { track: this.place, waited: 0 };
   }
 
   /**
@@ -266,10 +297,10 @@ export class Renderer {
     this.hemi.intensity = hemi.intensity * (1 - this.indoors) + this.indoors * indoors(car.s);
   }
 
-  private placeCamera(player: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number): void {
+  private placeCamera(player: Readonly<Racer>, rivals: readonly Readonly<Racer>[], showtime: number, dt: number, stage: BonusStage | null): void {
     this.phaseTime += dt;
     if (this.phase === 'countdown' && this.gridTime !== null) this.gridTime += dt;
-    const p = this.cameraPose(player, rivals, showtime, dt);
+    const p = stage ? stagePose(stage) : this.cameraPose(player, rivals, showtime, dt);
     const t = this.time * 60;
     const shake = this.shake + showtime * 0.025;
     this.camera.position.set(

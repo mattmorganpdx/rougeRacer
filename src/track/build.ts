@@ -12,7 +12,8 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
   return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
 }
 
-interface RawPoint extends Vec3 {
+/** A point of the centreline, `dist` metres along it. */
+export interface RawPoint extends Vec3 {
   width: number;
   bank: number;
   dist: number;
@@ -88,7 +89,13 @@ export function buildTrack(def: TrackDef): Track {
       dist: s,
     });
   }
+  return trackThrough(def, points, length);
+}
 
+/** The track of this length whose centreline goes through these points, all as far apart. After the last comes the first again. */
+export function trackThrough(def: TrackDef, points: readonly RawPoint[], length: number): Track {
+  const count = points.length;
+  const spacing = length / count;
   const samples: TrackSample[] = points.map((p, i) => {
     const prev = points[(i - 1 + count) % count];
     const next = points[(i + 1) % count];

@@ -61,6 +61,16 @@ export interface Song {
   /** Every note that begins on `step`, which can be any integer. */
   notesAt(step: number): SongNote[];
   chordAt(step: number): Chord;
+  /** In order, from bar 0. */
+  sections: readonly SongPart[];
+}
+
+/** Where a section is in the song. */
+export interface SongPart {
+  name: string;
+  /** The first of its bars. */
+  bar: number;
+  bars: number;
 }
 
 const NOTE_OFFSETS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -160,7 +170,9 @@ export function compose({ title, key, bpm, sections, clap, tambourine }: SongPat
     return out;
   };
 
-  return { title, bpm, key, steps, stepSeconds: 60 / bpm / 4, notesAt, chordAt: (step) => barAt(step).chord };
+  let bar = 0;
+  const parts = sections.map(({ name, chords }) => ({ name, bar: (bar += chords.length) - chords.length, bars: chords.length }));
+  return { title, bpm, key, steps, stepSeconds: 60 / bpm / 4, notesAt, chordAt: (step) => barAt(step).chord, sections: parts };
 }
 
 const wrap = (step: number, length: number) => ((step % length) + length) % length;

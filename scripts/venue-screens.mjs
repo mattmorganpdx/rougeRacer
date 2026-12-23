@@ -123,11 +123,18 @@ if (!tourOnly) {
   await page.goto(server.resolvedUrls.local[0]);
   // With as much on the menu as there can be.
   await page.evaluate((save) => localStorage.setItem('rouge-racer:career', save), JSON.stringify(savedTour(5)));
+  await page.evaluate(() => localStorage.setItem('rouge-racer:videos', '{"video-1":"A","video-2":"B"}'));
   await page.reload();
   await reach(page, 'title');
   // Past the first idle remark.
   await page.waitForTimeout(9000);
-  await check(page, 'title', ['.rr-logo', '.rr-start', '.rr-controls', '.rr-tip', '.rr-title-best']);
+  const parts = ['.rr-logo', '.rr-start', '.rr-controls', '.rr-tip', '.rr-title-best'];
+  await check(page, 'title', parts);
+  // The last on the menu.
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await check(page, 'title-videos', parts);
   await page.close();
 }
 

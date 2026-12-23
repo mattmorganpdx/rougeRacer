@@ -1,3 +1,4 @@
+import type { Grade, Judgement } from '../bonus/types';
 import type { LiveryId } from '../race/roster';
 import type { TourDifficulty } from '../race/tour';
 import type { TrickId, TrickPhase } from '../race/tricks';
@@ -18,7 +19,7 @@ export type GamePhase = 'title' | 'select' | 'venue' | 'tour' | 'bonus' | 'count
  */
 export interface GameEvents {
   /**
-   * Not emitted for the initial `title`. Pausing works in `countdown` and `racing`, and a paused race can be
+   * Not emitted for the initial `title`. Pausing works in `countdown`, `racing` and `bonus`, and a paused race can be
    * restarted, so `previous` cannot tell a fresh race from a resume: listen for `gridReset`.
    */
   phase: { phase: GamePhase; previous: GamePhase };
@@ -103,6 +104,21 @@ export interface GameEvents {
   trick: { id: TrickId; by: string; target: string | null; phase: TrickPhase; at: number };
   /** What came of it for this racer: anybody at all can be hit, once per trick, and its target can dodge it. */
   trickResult: { id: TrickId; by: string; who: string; result: 'hit' | 'dodged' };
+
+  /** A Music Video is about to be played, from the top: after the `phase`. `again` if it has been seen to its end before. */
+  bonusStart: { stage: string; again: boolean };
+  /** The car has got to a gate, or failed to. `combo` is with this one. */
+  bonusGate: { result: Judgement; lane: number; combo: number };
+  /** The end of a bend that asked for a drift. */
+  bonusHold: { result: Judgement; combo: number };
+  /** Before the `bonusGate` or `bonusHold` that ended it. */
+  bonusComboLost: { combo: number };
+  /** For a full combo. */
+  bonusShowtime: Record<string, never>;
+  /** The song has got to the big section. */
+  bonusDrop: Record<string, never>;
+  /** The song is over. The phase stays `bonus` for the grade. `best` if it beats every one before it, which a first one does. */
+  bonusGraded: { stage: string; grade: Grade; best: boolean; points: number; encores: number };
 
   /**
    * The player gained or lost places; lower is better. Waits for the new place to hold for a moment, so running side

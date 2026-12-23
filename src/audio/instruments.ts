@@ -219,6 +219,28 @@ export class Instruments {
     for (const o of voices) depth.connect(o.detune);
   }
 
+  /** Swells up and stays until it is stopped. */
+  sustain(t: number, midi: number, out: Outs): { osc: OscillatorNode[]; level: GainNode; midi: number } {
+    const level = this.ctx.createGain();
+    level.gain.setValueAtTime(0, t);
+    level.gain.setTargetAtTime(0.055, t, 0.18);
+    level.connect(out.dry);
+    send(level, out.echo, 0.4);
+    const lp = this.filter('lowpass', 900, 3);
+    lp.frequency.setTargetAtTime(3600, t, 1.2);
+    lp.connect(level);
+    const osc = [-8, 8].map((detune) => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(midiToHz(midi), t);
+      o.detune.value = detune;
+      o.connect(lp);
+      o.start(t);
+      return o;
+    });
+    return { osc, level, midi };
+  }
+
   beep(t: number, midi: number, seconds: number, v: number, out: Outs): void {
     const g = this.hold(t, 0.22 * v, t + seconds, 0.004, 0.02);
     g.connect(out.dry);

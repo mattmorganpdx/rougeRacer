@@ -3,13 +3,17 @@ import { backlot } from './backlot';
 import { boardwalk } from './boardwalk';
 import { galleria } from './galleria';
 import { laserpeak } from './laserpeak';
+import { rewindme } from './rewindme';
+import { softfocus } from './softfocus';
 
-/** By `TrackDef.song`. */
+/** By `TrackDef.song`, and of the Music Videos by `StageDef.song`. */
 export const SONGS: Readonly<Record<string, Song>> = {
   boardwalk,
   galleria,
   laserpeak,
   backlot,
+  softfocus,
+  rewindme,
 };
 
 const nights = new Map<string, Song>();

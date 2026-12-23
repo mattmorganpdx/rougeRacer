@@ -56,6 +56,8 @@ function setup(options: Partial<GameOptions> = {}) {
     for (let i = 0; game.phase !== phase; i++) {
       if (i > 20_000) throw new Error(`Still in ${game.phase}`);
       game.update(DT, input);
+      // On from the grade.
+      if (game.bonus?.result) game.confirm();
     }
   };
   /** From the hub to the results: first past the flag, or out of time on the grid. */

@@ -226,6 +226,8 @@ who set them, with an (M) if it was in a manual.
 | Next venue (results), difficulty (driver select, for a tour) | N | X |
 | Automatic / manual (driver select), dirty tricks (venue screen) | T | Y |
 | Sound on/off | M | — |
+| Lane, drift (Music Video) | ← → / A D | Left stick / D-pad |
+| Timing, reduced flashing, skip (paused Music Video) | ← →, T, N | Left stick / D-pad, Y, X |
 
 Touch controls are post-MLP.
 
@@ -234,7 +236,7 @@ Touch controls are post-MLP.
 A career in twelve races, about forty minutes of driving, with one driver from start to finish.
 
 - **Three legs of four stops**, every venue once in each: *The Opening Night* has the standard layouts, *The Difficult Second Leg* reverse
-  and night, *The Farewell Leg* the extended ones. Between two legs there is room for a Music Video (§4.3).
+  and night, *The Farewell Leg* the extended ones. Between two legs there is a Music Video (§4.3).
 - **Points** by finishing position: 12, 9, 7, 5, 4, 3, 2, 1, 0, and one more for the fastest lap. There are standings for the drivers,
   and for the bands, whose points are their members' together. On equal points, whoever has more of the better places is ahead. The tour
   is won on driver points.
@@ -311,13 +313,38 @@ All four are in the game, and each comes in the same four variants:
 The number of laps differs so that a race is always about three minutes, three and a half at the longest. Reverse and night may have a clock and checkpoints of their own. The
 clock leaves a first-timer about as much at every stop of the tour, and the least at the last.
 
-### 4.3 Full-game content (target)
+### 4.3 Music Videos
+
+The bonus stages, one after each of the first two legs. SYNTHIA dissolves the venue into a hologram of her own and the player **drives to the
+beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her element; Rex is not sure the floor is real.
+
+| Stage | Song | Where |
+|---|---|---|
+| **Soft Focus** | A minor, 128 bpm | A pink evening full of giant keytars. Three lanes |
+| **Rewind Me** | C minor, 140 bpm | After midnight, among cassettes with their reels going round. Five lanes |
+
+- **The road** is a ribbon in the air over a chequered ocean, made from the song (`bonus/chart.ts`, `bonus/ribbon.ts`): a beat is 20 m, gates are on
+  the beats that stand out, their lanes follow the tune up and down, and the road climbs towards the big chorus and falls away at it. The same song and
+  seed always make the same stage, so it can be learned. A gate is never further over than there is time to get to.
+- **Driving** is steering only. The car goes at the speed of the song and sticks to a lane: a tap is one lane over, holding goes on to the next. In a long bend,
+  holding the wheel into it is a drift, and a held note.
+- **Scoring.** Being in the lane within 0.06 s of the beat is Perfect, within 0.15 s Good (worth 0.6 of it), otherwise a Miss. A bend goes by how much of
+  it was held. Each hit builds the band, from drums alone to bass, beat, pads, arpeggio and tune; each miss takes a layer away. Sixteen in a row set off
+  Showtime by themselves.
+- **The grade** is by accuracy: S from 95%, A from 80%, B from 55%, and C for turning up. On tour they are worth 3, 2, 1 and 0 points, and an S gives an
+  encore back. It is saved before it is shown.
+- **Paused**, a stage can be started over for free or, on tour, skipped for nothing. The best grade of each is remembered, and one that has been seen to its
+  end can be played again from the title, for the grade alone.
+- **In time.** The stage follows the clock of the sound card, allowing for how long the browser says sound takes to come out. Whoever hears it later than that
+  can say so on the pause screen (Timing, 10 ms at a time). With the sound off it keeps its own time, and there is a metronome to look at: a line across
+  the road on every beat, four lights at the foot of the screen, and a ring that runs out over the sea.
+- **Reduced flashing**, on the same screen and on from the start if the browser asks for reduced motion, takes out the bursts of light and most of the pulse.
+
+### 4.4 Full-game content (target)
 
 - 9+ cars (one per band member), 4 circuits × variants (reverse, night,
   extended), Tour mode, rival AI with personalities and dirty tricks,
   unlockable liveries, a soundtrack of original tracks per band.
-- **Music Video stages** — bonus rounds between tour stops where the track
-  dissolves into a surreal hologram dreamscape and you drive to the beat.
 
 ## 5. Presentation
 
@@ -346,11 +373,12 @@ clock leaves a first-timer about as much at every stop of the tour, and the leas
 
 Free Race: `Title → Select → Venue → (countdown) Race → Results → Select`, and back to the title from
 either end. On tour: `Title → Select → Hub → (countdown) Race → Results → Hub`, a bonus stage before the hub between two legs, and the
-closing screen in its place at the end. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue, and
+closing screen in its place at the end. A Music Video already seen: `Title → Music Video → Title`. Back on the venue screen goes to the drivers. Retry goes straight to the countdown with the same driver and venue, and
 Next venue to the venue screen with the next of them picked.
 
 - **Title**: logo, a menu, the records at the last venue picked, how many of the venues have been played
-  and won, controls hint. The menu is Free Race and Go on tour; with a tour under way it starts with Continue tour.
+  and won, controls hint. The menu is Free Race and Go on tour; with a tour under way it starts with Continue tour. Once a Music Video has
+  been seen it ends with Videos, which lists them with their best grades.
 - **Select**: "Tonight's line-up", a TV card for the two bands. All nine as
   portraits along the top, Lumigrams v Misfires; the highlighted driver's
   portrait, name, instrument and a line in their own words on the left; their
@@ -371,7 +399,9 @@ Next venue to the venue screen with the next of them picked.
   current/best lap time, map, Glam Meter, MC caption cards. The lettering's
   shadows take the driver's colour, and their portrait is next to their place.
   Small windows show only the cars ahead and behind.
-- **Pause**: the running order with gaps to the leader.
+- **Music Video**: the song and how far it has got, the combo and how far off Showtime is, the band as it builds up, the verdict on each gate, and the
+  metronome. At the end the grade, with the counts behind it and what it was worth.
+- **Pause**: the running order with gaps to the leader. In a Music Video, its timing and flashing instead.
 - **Results**: on tour, what the stop was worth and where that puts the player, and an encore if there is one to be had. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show), the classification as it stood when the
   player's race ended, total time, laps, the lap and race records with who holds
@@ -382,7 +412,7 @@ Next venue to the venue screen with the next of them picked.
 
 - **Stack**: TypeScript, Vite, Three.js, Vitest. No backend. Static deploy.
 - **Loop**: fixed 60 Hz simulation step, interpolation-free render each frame.
-- **Simulation is pure and renderer-free.** `track/`, `car/`, `race/` and `ai/`
+- **Simulation is pure and renderer-free.** `track/`, `car/`, `race/`, `ai/` and `bonus/`
   must not import Three.js or touch the DOM, so they are unit-testable in
   Node. `render/`, `ui/` and `audio/` only *read* sim state and subscribe to
   game events.
@@ -395,7 +425,7 @@ Next venue to the venue screen with the next of them picked.
 | `car/` | Car specs, car state, arcade physics step, car-to-car contact |
 | `ai/` | Rival drivers: read the sim, return the same inputs a player gives |
 | `race/` | The cast (`drivers/`), the player's pick and the grid, laps, places, checkpoints, clock, best-time persistence; the tour (`tour.ts`, `glamour-prix.ts`), dirty tricks (`tricks/`) and unlocks |
-| `bonus/` | Bonus stages between the legs of a tour: pure simulation, stepped by `Game` in the `bonus` phase. None yet |
+| `bonus/` | Bonus stages between the legs of a tour: pure simulation, stepped by `Game` in the `bonus` phase. The chart and the road from the song, the driving, the grade, the best grades |
 | `render/` | Three.js scene, road and car meshes, camera, effects; `themes/` has the look of each venue, and loads it; `tricks/` has that of each trick |
 | `ui/` | DOM overlay: title, HUD, results |
 | `audio/` | WebAudio engine/tyre SFX, music sequencer; `songs/` has the music |
@@ -413,7 +443,7 @@ Next venue to the venue screen with the next of them picked.
   modules subscribe. No presentation module mutates sim state.
 - **A tour is data, and so is its state.** `race/tour.ts` has plain functions from one state to the next and everything worked out from it: standings, the rival, what comes
   next. `Game` applies them and saves the result after every race.
-- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, the last driver and venue, the transmission, tricks in Free Race, liveries earned and worn, and settings.
+- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, the last driver and venue, the transmission, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, and settings.
 - **Performance budget**: 60 fps on integrated graphics; < 1 MB of JS before the first race, whichever venue it is at, and
   < 60 kB more for each other venue, both of which the build enforces (`vite.config.ts`); no network requests once the title has been
   up for a moment.

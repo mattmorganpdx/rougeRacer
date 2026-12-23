@@ -1,7 +1,7 @@
 import { createDriver } from '../ai/driver';
 import { GRUDGE, tuned } from '../ai/tuning';
 import type { AiProfile, Driver } from '../ai/types';
-import { type BonusStage, createBonus } from '../bonus';
+import { type BonusStage, createBonus, type Grade, STAGES, VideoBook, type VideoGrades } from '../bonus';
 import { resolveContacts } from '../car/contact';
 import { stepCar } from '../car/physics';
 import type { CarInput, CarState } from '../car/types';
@@ -92,10 +92,14 @@ export interface GameView {
   readonly tour: TourView | null;
   /** For the next tour, picked on the select screen. The one under way has its own. */
   readonly difficulty: TourDifficulty;
-  /** The stage being played; null in every other phase. */
+  /** The stage being played, also while that is paused and behind its grade; otherwise null. */
   readonly bonus: BonusStage | null;
-  /** Whether Retry does anything: on tour that takes an encore. */
+  /** The best grade in each Music Video seen to its end, which can be played again from the title. Another object after a change. */
+  readonly videos: VideoGrades;
+  /** Whether Retry does anything: on tour that takes an encore, but for a bonus stage that is not over. */
   readonly canRetry: boolean;
+  /** Whether Next does: past a bonus stage that is paused. */
+  readonly canSkip: boolean;
   /** The dirty tricks on the road right now. Empty without tricks and outside a race. */
   readonly hazards: readonly Readonly<Hazard>[];
   /** Whether Free Race has them. */
@@ -128,6 +132,7 @@ export interface GameOptions {
 /**
  * The phase machine, with pause. Free Race: title → select → venue → countdown → racing → results → select, venue or title.
  * A tour: title → select → tour → countdown → racing → results → tour, by way of `bonus` between legs, or title → tour.
+ * A bonus stage again: title → bonus → title.
  */
 export class Game implements GameView {
   readonly venues: readonly VenueDef[];
@@ -152,6 +157,7 @@ export class Game implements GameView {
   private log: VenueLog;
   private tourDef: TourDef;
   private book: TourBook;
+  private videoBook: VideoBook;
   private unlocks: readonly UnlockRule[];
   /** In the tour rather than looking at who to take on one: `mode` is `tour` for both. */
   private touring = false;
@@ -185,6 +191,7 @@ export class Game implements GameView {
     this.unlocks = unlocks;
     this.book = new TourBook(tour, roster, store);
     this.showTour(this.book.current);
+    this.videoBook = new VideoBook(store);
     this.pick = new DriverPick(roster, pick, store);
     // A save from somewhere it was open to them.
     if (!this.isDriverUnlocked(this.pick.current.id)) this.pick.current = roster.find((d) => this.isDriverUnlocked(d.id)) ?? roster[0];
@@ -262,6 +269,10 @@ export class Game implements GameView {
 
   get hazards(): readonly Readonly<Hazard>[] {
     return this.tricks?.hazards ?? NO_HAZARDS;
+  }
+
+  get videos(): VideoGrades {
+    return this.videoBook.grades;
   }
 
   get tricksOn(): boolean {
@@ -401,11 +412,7 @@ export class Game implements GameView {
   /** To whatever comes next in the tour. */
   private goOn(): void {
     const { next } = this.tour!;
-    if (next?.kind === 'bonus') {
-      this.bonus = createBonus(next.stage, this.driver);
-      this.setPhase('bonus');
-      return;
-    }
+    if (next?.kind === 'bonus') return this.startBonus(next.stage);
     if (!next) return this.closeTour();
     const { stop, index } = next;
     this.place = new VenuePick(this.venues, trackId(stop.venue, stop.variant));
@@ -414,6 +421,38 @@ export class Game implements GameView {
     this.setPhase('tour');
     if (moved) this.announceVenue();
     this.bus.emit('stopAnnounced', { stop: index, rival: this.tour!.rival });
+  }
+
+  /** Play a Music Video once more, from the title. Nothing but its best grade comes of it. Ignores one that has not been seen on tour. */
+  playVideo(id: string): void {
+    if (this.phase === 'title' && this.videos[id] && id in STAGES) this.startBonus(id);
+  }
+
+  private startBonus(id: string): void {
+    this.bonus = createBonus(id, this.driver, this.bus);
+    this.setPhase('bonus');
+    this.bus.emit('bonusStart', { stage: id, again: id in this.videos });
+  }
+
+  /** What is being heard of a bonus stage's song, in seconds from its start: the stage keeps in step with it. Without this it keeps its own time. */
+  hearSong(seconds: number): void {
+    if (this.phase === 'bonus') this.bonus?.follow(seconds);
+  }
+
+  private gradeBonus(): void {
+    const result = this.bonus!.result!;
+    const grade = result.grade as Grade;
+    if (this.touring) this.saveTour(recordBonus(this.tour!.state, result));
+    const best = this.videoBook.add(result.stage, grade);
+    this.phaseTime = 0;
+    this.bus.emit('bonusGraded', { ...result, grade, best });
+  }
+
+  /** On with the tour, or back to the title. */
+  private leaveBonus(): void {
+    if (!this.touring) return this.quit();
+    this.bonus = null;
+    this.goOn();
   }
 
   private closeTour(): void {
@@ -433,7 +472,6 @@ export class Game implements GameView {
   /** Back to where Free Race was left. Returns whether that is somewhere else. */
   private leaveTour(): boolean {
     this.touring = false;
-    this.bonus = null;
     this.place = this.free;
     this.showTour(this.book.current);
     return this.moveIn(this.place.track);
@@ -441,6 +479,7 @@ export class Game implements GameView {
 
   /** Start a race with the current driver and venue, once it is `ready`: from the venue screen or the tour hub, or in Free Race again from results or pause. Bots start straight from the title. */
   start(): void {
+    if (this.bonus) return;
     if (this.touring) this.nextStop();
     else if (this.phase !== 'countdown' && this.phase !== 'racing' && this.ready) this.lineUp(this.phase === 'venue');
   }
@@ -454,8 +493,13 @@ export class Game implements GameView {
     if (!card) this.bus.emit('countdown', { n: COUNTDOWN_FROM });
   }
 
-  /** Whether there is another go to be had at this race, from results or pause. On tour it takes an encore, and only the clock running out can be taken back. */
+  /**
+   * Whether there is another go to be had at this race, from results or pause. On tour it takes an encore, and only the clock
+   * running out can be taken back. A bonus stage starts over for free while it is paused, and after the grade if it is not for a tour.
+   */
   get canRetry(): boolean {
+    // Once it has been counted there is no having it back.
+    if (this.bonus) return this.phase === 'paused' || (this.bonus.result !== null && !this.touring);
     if (this.phase !== 'results' && this.phase !== 'paused') return false;
     if (!this.touring) return true;
     return this.tour!.state.encores > 0 && (this.phase === 'paused' || this.lastResult?.outcome === 'timeUp');
@@ -464,6 +508,7 @@ export class Game implements GameView {
   /** The Retry button: another go, if there is one to be had. */
   retry(): void {
     if (!this.canRetry || !this.ready || this.phaseTime < MENU_DELAY) return;
+    if (this.bonus) return this.startBonus(this.bonus.id);
     if (this.touring) {
       const { state } = this.tour!;
       this.saveTour(useEncore(this.phase === 'results' ? takeBack(state) : state));
@@ -472,9 +517,18 @@ export class Game implements GameView {
     this.lineUp(false);
   }
 
-  /** The Next button: on to the next venue, from the results of Free Race. */
+  /** The Next button: on to the next venue, from the results of Free Race, or past a bonus stage of the tour that is paused, for nothing. */
   next(): void {
+    if (this.canSkip && this.phaseTime >= MENU_DELAY) {
+      this.saveTour(recordBonus(this.tour!.state, { stage: this.bonus!.id, points: 0, encores: 0, grade: null }));
+      this.leaveBonus();
+    }
     if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.openNextVenue();
+  }
+
+  /** Whether Next goes past the bonus stage. */
+  get canSkip(): boolean {
+    return this.phase === 'paused' && this.bonus !== null && this.touring;
   }
 
   /** The Back button: one screen back, or out of a paused race. */
@@ -486,21 +540,24 @@ export class Game implements GameView {
 
   /** Back to the title from any menu, or abandon a paused race. A tour can be gone on with from there, from the stop it had got to. */
   quit(): void {
-    if (this.phase === 'title' || this.phase === 'countdown' || this.phase === 'racing') return;
+    if (this.phase === 'title' || this.phase === 'countdown' || this.phase === 'racing' || (this.phase === 'bonus' && !this.bonus!.result)) return;
     const moved = this.touring && this.leaveTour();
+    this.bonus = null;
     this.mode = 'free';
     this.resetRace();
     this.setPhase('title');
     if (moved) this.announceVenue();
   }
 
-  /** The single "advance" button: title → select → venue → race, results → select. On tour, select → hub → race, results → hub. */
+  /** The single "advance" button: title → select → venue → race, results → select. On tour, select → hub → race, results → hub, grade → hub. */
   confirm(): void {
     if (this.phase === 'title') this.openSelect();
     else if (this.phase === 'select') this.mode === 'tour' ? this.startTour(this.who.id, this.difficulty) : this.openVenue();
     else if (this.phase === 'venue') this.start();
     else if (this.phase === 'tour') this.tour?.next ? this.nextStop() : this.quit();
-    else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.touring ? this.openHub() : this.openSelect();
+    else if (this.phase === 'bonus') {
+      if (this.bonus!.result && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.leaveBonus();
+    } else if (this.phase === 'results' && this.phaseTime >= RESULTS_CONFIRM_DELAY) this.touring ? this.openHub() : this.openSelect();
   }
 
   togglePause(): void {
@@ -508,9 +565,9 @@ export class Game implements GameView {
     else this.pause();
   }
 
-  /** Does nothing unless a race is under way. */
+  /** Does nothing unless a race or a bonus stage is under way. */
   pause(): void {
-    if (this.phase !== 'racing' && this.phase !== 'countdown') return;
+    if (this.phase !== 'racing' && this.phase !== 'countdown' && (this.phase !== 'bonus' || this.bonus!.result)) return;
     this.resumeTo = this.phase;
     this.setPhase('paused');
   }
@@ -534,12 +591,7 @@ export class Game implements GameView {
         }
         break;
       case 'bonus':
-        this.bonus!.update(dt, input);
-        if (this.bonus!.result) {
-          this.saveTour(recordBonus(this.tour!.state, this.bonus!.result));
-          this.bonus = null;
-          this.goOn();
-        }
+        this.updateBonus(dt, input);
         break;
       case 'results':
         // Without the bus: whatever the car brushes as it rolls to a stop is not part of the race.
@@ -547,6 +599,15 @@ export class Game implements GameView {
         this.currentRace.update(dt);
         break;
     }
+  }
+
+  /** Holds still until there is something to see of it. */
+  private updateBonus(dt: number, input: CarInput): void {
+    const stage = this.bonus!;
+    if (!this.isReady(stage.track)) return;
+    const over = stage.result !== null;
+    stage.update(dt, input);
+    if (stage.result && !over) this.gradeBonus();
   }
 
   private finishFreeRace(result: RaceResult): void {

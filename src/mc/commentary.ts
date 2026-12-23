@@ -64,6 +64,12 @@ export const RULES: Record<McCategory, CueRule> = {
   standings: { priority: 99, ttl: 20, cooldown: 0 },
   tourWon: { priority: 100, ttl: 5, cooldown: 0 },
   tourLost: { priority: 100, ttl: 5, cooldown: 0 },
+  // A bonus stage has the floor to itself, and more to look at than to read.
+  videoIntro: { priority: 90, ttl: 1, cooldown: 0 },
+  videoDrop: { priority: 75, ttl: 1, cooldown: 0 },
+  videoCombo: { priority: 60, ttl: 1.5, cooldown: 25 },
+  videoMiss: { priority: 40, ttl: 1, cooldown: 25, gap: CHATTER_GAP },
+  videoGrade: { priority: 100, ttl: 5, cooldown: 0 },
   // No use to anybody once it has happened.
   trickWarn: { priority: 72, ttl: 0.5, cooldown: 0, field: true },
   trickHit: { priority: 66, ttl: 1.5, cooldown: 0, field: true, supersedes: ['trickWarn'] },
@@ -77,6 +83,9 @@ export const RULES: Record<McCategory, CueRule> = {
 };
 
 const CHARS_PER_SECOND = 48;
+
+/** A combo in a bonus stage has to be this long for its end to be worth a word. */
+const COMBO_REMARK = 10;
 
 const FIRST_DRIFT_AFTER = 0.5;
 const LONG_DRIFT_AFTER = 2.5;
@@ -100,7 +109,7 @@ const TITLE_IDLE_GAP = 9;
 const INTRO_AFTER = 1;
 
 /** Where there is no race to talk about yet. */
-const MENUS: readonly (GamePhase | null)[] = ['title', 'select', 'venue', 'tour', 'bonus'];
+const MENUS: readonly (GamePhase | null)[] = ['title', 'select', 'venue', 'tour'];
 
 /** Seconds a line has the floor: typing it out, then time to finish reading. */
 export function lineDuration(line: McLine, last: boolean): number {
@@ -279,6 +288,18 @@ export class Commentary {
       if (who === this.player) this.cueRace(result === 'hit' ? 'trickHit' : 'trickDodged', id, { rival: by });
     });
 
+    bus.on('bonusStart', () => {
+      this.hush();
+      this.cue('videoIntro');
+    });
+    bus.on('bonusShowtime', () => this.cue('videoCombo'));
+    bus.on('bonusDrop', () => this.cue('videoDrop'));
+    bus.on('bonusComboLost', ({ combo }) => combo >= COMBO_REMARK && this.cue('videoMiss'));
+    bus.on('bonusGraded', ({ grade }) => {
+      this.queue = [];
+      this.cue('videoGrade', grade.toLowerCase());
+    });
+
     bus.on('position', (change) => {
       this.place = change.position;
       this.fight.change(change, this.dropQueued(PLACE_CATEGORIES));
@@ -376,19 +397,23 @@ export class Commentary {
     }
   }
 
-  private resetRace(): void {
+  /** Drops everything that was being said or about to be. */
+  private hush(): void {
     this.queue = [];
+    this.readyAt.clear();
+    this.silentSince = -Infinity;
+    if (!this.playing) return;
+    this.playing = null;
+    this.announce();
+  }
+
+  private resetRace(): void {
     this.newGrid = true;
     this.fight.clear();
     this.place = this.total;
-    this.readyAt.clear();
     this.drifting = false;
     this.driftEndedAt = -Infinity;
-    this.silentSince = -Infinity;
-    if (this.playing) {
-      this.playing = null;
-      this.announce();
-    }
+    this.hush();
   }
 
   private callPlace({ from, to, total, rival }: PlaceNews): void {
