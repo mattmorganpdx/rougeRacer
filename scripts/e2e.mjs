@@ -1348,9 +1348,9 @@ else if (comfortOnly) {
   await byTouch();
 } else {
   await freeRace();
+  if (!only) await leaks();
   await comfort();
   await byTouch();
-  if (!only) await leaks();
   await goOnTour();
   await musicVideo();
   await meetTheZingers();
