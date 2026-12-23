@@ -9,10 +9,14 @@ export class McDirector {
   private readonly commentary: Commentary;
   private readonly cards: CaptionCards;
 
-  constructor(bus: EventBus, root: HTMLElement, options?: CommentaryOptions) {
+  /** The line to be read out, once there is nobody else talking. */
+  private unread: McCaption | null = null;
+
+  /** While `hushed`, there is somebody else talking: the cards are away, and what there is to say waits. */
+  constructor(bus: EventBus, root: HTMLElement, options?: CommentaryOptions, private readonly hushed: () => boolean = () => false) {
     this.commentary = new Commentary(bus, options);
     this.cards = new CaptionCards(root);
-    this.commentary.onCaption((c) => this.cards.announce(c));
+    this.commentary.onCaption((c) => (this.unread = c));
     void loadPlayerLines().then(() => this.commentary.refresh());
   }
 
@@ -27,7 +31,14 @@ export class McDirector {
 
   /** Call every step in every phase, including the title screen; it holds still while paused. */
   update(dt: number): void {
+    if (this.hushed()) {
+      this.cards.show('rex', null);
+      this.cards.show('synthia', null);
+      return;
+    }
     this.commentary.update(dt);
+    this.cards.announce(this.unread);
+    this.unread = null;
     this.cards.show('rex', this.commentary.card('rex'));
     this.cards.show('synthia', this.commentary.card('synthia'));
   }

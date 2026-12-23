@@ -1,11 +1,11 @@
 import { type BonusStage, RESYNC } from '../bonus';
 import type { EventBus, GamePhase } from '../core/events';
-import { unlockMoment } from '../core/unlock-timing';
+import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
 import type { Racer } from '../race/racers';
 import type { Track } from '../track/types';
 import { engineStyle, inferThrottle } from './car-tone';
 import { contactHit } from './contact-hit';
-import { isIndoors, mixFor } from './mix';
+import { CREDITS, isIndoors, mixFor } from './mix';
 import { PlaceCues } from './place-cues';
 import { AudioRig } from './rig';
 import { loadSettings, saveSettings } from './settings';
@@ -47,6 +47,7 @@ export class GameAudio {
   /** When to celebrate each livery earned in the race just finished. */
   private unlocks: number[] = [];
   private raceOverAt = 0;
+  private credits = false;
   private gestureAt = -Infinity;
   /** The bonus stage whose song this is. */
   private stage: BonusStage | null = null;
@@ -92,6 +93,10 @@ export class GameAudio {
     bus.on('raceFinish', ({ record, position, total }) => {
       this.sting(finishStinger(position, total));
       if (record) this.sting('record');
+    });
+    bus.on('tourFinished', ({ place, cut }) => {
+      this.raceOverAt = this.now() + TOUR_RUN_UP;
+      this.sting(cut ? 'timeUp' : place === 1 ? 'tourWin' : place <= 3 ? 'podium' : 'finish');
     });
     bus.on('unlock', () => {
       if (this.listening) this.unlocks.push(this.raceOverAt + unlockMoment(this.unlocks.length));
@@ -157,6 +162,15 @@ export class GameAudio {
   setMuted(muted: boolean): void {
     this.settings.muted = muted;
     this.applySettings();
+  }
+
+  /** Something a screen has done by itself. */
+  cue(name: StingerName): void {
+    this.sting(name);
+  }
+
+  setCredits(on: boolean): void {
+    this.credits = on;
   }
 
   get volume(): number {
@@ -231,7 +245,7 @@ export class GameAudio {
 
     const phase = this.phase ?? (this.hasMoved ? 'racing' : 'title');
     const indoors = isIndoors(this.track.def.zones, car.s / this.track.length);
-    this.rig.setMix(now, mixFor(phase, indoors, (bonus?.racer.car ?? car).showtime > 0, hasTune(bonus?.layers ?? 0)));
+    this.rig.setMix(now, this.credits ? CREDITS : mixFor(phase, indoors, (bonus?.racer.car ?? car).showtime > 0, hasTune(bonus?.layers ?? 0)));
     // Behind the results screen the car is rolling to a stop, whatever the player is still holding.
     const throttle = phase === 'results' ? 0 : (this.throttle ?? this.inferredThrottle);
     this.rig.updateCar(now, car, throttle, engineStyle(spec));

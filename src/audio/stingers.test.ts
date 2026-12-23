@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unlockMoment } from '../core/unlock-timing';
+import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
 import { finishStinger, stingersFor, type StingerName } from './stingers';
 
 const STINGERS = stingersFor({ tonic: 'D', mode: 'minor' });
@@ -21,6 +21,7 @@ describe('finishStinger', () => {
     }
     const lastOf = (name: StingerName) => Math.max(...STINGERS[name].notes.map((n) => n.at));
     for (const name of ['win', 'podium', 'finish', 'record'] as const) expect(lastOf(name)).toBeLessThan(unlockMoment(0));
+    expect(lastOf('tourWin')).toBeLessThan(TOUR_RUN_UP + unlockMoment(0));
     expect(lastOf('unlock')).toBeLessThan(unlockMoment(1) - unlockMoment(0));
   });
 
@@ -47,7 +48,7 @@ describe('stingersFor', () => {
   it('keeps to the scale: that of the relative minor in a major key, where a win comes home to the tonic', () => {
     // G major and E minor share their notes. The time-up is meant to jar.
     const scale = classes(4, minor);
-    for (const name of ['checkpoint', 'lap', 'bestLap', 'showtime', 'podium', 'finish', 'win', 'record', 'unlock'] as const) {
+    for (const name of ['checkpoint', 'lap', 'bestLap', 'showtime', 'podium', 'finish', 'win', 'tourWin', 'bulletin', 'record', 'unlock'] as const) {
       for (const midi of pitches(name, { tonic: 'G', mode: 'major' })) expect(scale, name).toContain(midi % 12);
     }
     expect(Math.min(...stingersFor({ tonic: 'G', mode: 'major' }).win.notes.filter((n) => n.at > 0.7 && n.sound === 'brass').map((n) => n.midi)) % 12).toBe(7);

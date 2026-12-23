@@ -43,13 +43,13 @@ export const TOUR_LINES = {
     synthia('The Glamour Prix is yours. I shall dim everyone else.'),
   ],
   tourLost: [
-    both("That's the tour! {place} overall! What a RIDE!", 'The van disagrees. The van has been through a lot.'),
+    both("That's the tour! You came {place}! What a RIDE!", 'The van disagrees. The van has been through a lot.'),
     both('Last night of the tour! I hate goodbyes!', 'Then say see you next year. You finished {place}.'),
     synthia('Final standings: {place}. I have kept a seat for next year.'),
   ],
   // Out of time, with no encores left.
   'tourLost.cut': [
-    both("They've pulled the plug! On the TOUR!", 'It was a large plug. {place} at the time.'),
+    both("They've pulled the plug! On the TOUR!", 'It was a large plug. You were {place} at the time.'),
     both('No more encores? Can we clap LOUDER?', 'I am afraid that is not the mechanism.'),
     synthia('The tour ends here. The crowd was asked to go home.'),
   ],

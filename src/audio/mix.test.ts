@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isIndoors, mixFor } from './mix';
+import { CREDITS, isIndoors, mixFor } from './mix';
 import { parseSettings } from './settings';
 
 describe('mixFor', () => {
@@ -16,6 +16,10 @@ describe('mixFor', () => {
     expect(mixFor('racing', false, false).chorus).toBe(0);
     expect(mixFor('paused', false, true).chorus).toBe(0);
     expect(mixFor('results', false, true).chorus).toBe(0);
+  });
+
+  it('gives the credits the whole song and nothing else', () => {
+    expect(CREDITS).toMatchObject({ music: 1, chorus: 1, car: 0, rivals: 0 });
   });
 
   it('has the field on the grid and in the race, behind the player in results, and nowhere else', () => {

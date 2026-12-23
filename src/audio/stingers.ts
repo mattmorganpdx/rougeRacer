@@ -1,3 +1,4 @@
+import { TOUR_RUN_UP } from '../core/unlock-timing';
 import { type Key, pitchClass } from './song';
 
 /** One-shot musical cues, as data. Written in D minor and its relatives, and moved to the key of the song by `stingersFor`. */
@@ -44,6 +45,14 @@ const winMajor = [
   ...run('bell', [77, 81, 84, 89], 0.09, 0.5, 0.6, 0.8),
   ...run('bell', [81, 84, 89, 93], 0.09, 0.6, 0.55, 1.25),
 ];
+/** For a whole tour, the tune after a run-up of its own. */
+const tourWin = (tune: StingerNote[]): StingerNote[] => [
+  ...stab('brass', [50, 57, 62, 65], 0, 0.3, 0.55),
+  ...stab('brass', [53, 60, 65, 69], 0.4, 0.3, 0.58),
+  ...stab('brass', [55, 62, 67, 70], 0.8, 0.3, 0.6),
+  ...run('bell', [74, 77, 81, 82, 86], 0.08, 0.3, 0.5, 0.86),
+  ...tune.map((n) => ({ ...n, at: n.at + TOUR_RUN_UP })),
+];
 /** The same opening, settling on the bright relative major instead. */
 const podium = [
   ...stab('brass', [55, 62, 67, 70], 0, 0.14, 0.55),
@@ -82,6 +91,7 @@ const IN_D_MINOR = {
   trickEncore: { notes: run('bell', [74, 81, 86, 93, 81, 88, 93, 100], 0.045, 0.4, 0.6), duck: 0.5 },
   trickDodged: { notes: run('bell', [86, 93, 98], 0.06, 0.25, 0.55) },
   win: { notes: win, duck: 2.4 },
+  tourWin: { notes: tourWin(win), duck: 3.8 },
   podium: { notes: podium, duck: 1.6 },
   finish: { notes: finish, duck: 1.3 },
   /** Follows one of the three above; only D and A, so that it fits them all, in either mode. */
@@ -100,6 +110,8 @@ const IN_D_MINOR = {
     duck: 1.8,
   },
   confirm: { notes: run('beep', [81, 86], 0.06, 0.07, 0.5) },
+  /** We interrupt this tour. After the `confirm` that led there. */
+  bulletin: { notes: [...run('bell', [81, 77, 74, 81, 86], 0.11, 0.35, 0.6, 0.2), ...stab('brass', [50, 57, 62], 0.64, 0.35, 0.4)], duck: 1 },
   /** The highlight on the select screen has moved. Heard many times in a row, so it stays out of the way. */
   move: { notes: run('beep', [74], 0, 0.04, 0.3) },
   pause: { notes: run('beep', [81, 74], 0.06, 0.07, 0.5) },
@@ -118,7 +130,7 @@ export function stingersFor({ tonic, mode }: Key): Stingers {
   const up = pitchClass(tonic) - (mode === 'minor' ? D : F);
   // The nearest way there, so that the register stays about the same.
   const shift = up > 6 ? up - 12 : up < -5 ? up + 12 : up;
-  const set: Stingers = mode === 'minor' ? IN_D_MINOR : { ...IN_D_MINOR, win: { ...IN_D_MINOR.win, notes: winMajor } };
+  const set: Stingers = mode === 'minor' ? IN_D_MINOR : { ...IN_D_MINOR, win: { ...IN_D_MINOR.win, notes: winMajor }, tourWin: { ...IN_D_MINOR.tourWin, notes: tourWin(winMajor) } };
   const moved = (stinger: Stinger): Stinger => ({ ...stinger, notes: stinger.notes.map((n) => ({ ...n, midi: n.midi + shift })) });
   return Object.fromEntries(STINGER_NAMES.map((name) => [name, moved(set[name])])) as Stingers;
 }

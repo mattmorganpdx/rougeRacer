@@ -33,6 +33,9 @@ const PHASE_MIX: Record<GamePhase, Omit<Mix, 'chorus'>> = {
   results: { music: 0.55, cutoff: OPEN, car: 0.25, rivals: 0.2, shimmer: 0, contact: 0 },
 };
 
+/** The credits have the song to themselves, chorus and all. */
+export const CREDITS: Mix = { music: 1, cutoff: OPEN, car: 0, chorus: 1, rivals: 0, shimmer: 0, contact: 0 };
+
 /** In a bonus stage the chorus layer without the Showtime: the tune is there, but it has not got to its big moment. */
 const TUNE = 0.45;
 
