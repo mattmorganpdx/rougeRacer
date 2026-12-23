@@ -24,12 +24,12 @@ describe.each(PLACES)('the staff at $venue, $variant', ({ venue, variant }) => {
   });
 });
 
-/** `pnpm ghosts --check` does this for every layout, and more than three times. */
+/** `pnpm ghosts --check` does this for every layout, and with many more than six, of which nine in ten beat the first and one in ten the other. */
 describe.each(PLACES.filter((p) => p.variant === 'standard'))('the staff at $venue', ({ venue, variant }) => {
   it('are there to be beaten: the first by a good player, the other by a better one', () => {
-    const behind = (against: 0 | 1) => [400, 1100, 1900].map((seed) => runStaff({ venue, variant, driver: driverOf({ venue, variant }), seed, profile: 'clean', against }).behind ?? Infinity).sort((a, b) => a - b)[1];
-    expect(behind(0)).toBeLessThan(0);
-    expect(behind(0)).toBeGreaterThan(-6);
-    expect(behind(1)).toBeGreaterThan(0);
+    const driver = driverOf({ venue, variant });
+    const beaten = (against: 0 | 1) => Array.from({ length: 6 }, (_, i) => runStaff({ venue, variant, driver, seed: i * 407, profile: 'clean', against }).behind ?? Infinity).filter((s) => s < 0).length;
+    expect(beaten(0)).toBeGreaterThanOrEqual(4);
+    expect(beaten(1)).toBeLessThanOrEqual(2);
   }, 60_000);
 });

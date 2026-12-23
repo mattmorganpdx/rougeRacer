@@ -238,6 +238,7 @@ if (!titleOnly && !tourOnly && !selectOnly) {
   await check(page, 'ghosts', ['.rr-ghosts-head', '.rr-ghosts-list', '.rr-ghosts-share', '.rr-ghosts-foot .rr-prompt'], false);
   if (results) {
     await page.keyboard.press('Escape');
+    await page.waitForSelector('.rr-ghosts', { state: 'hidden' });
     await page.keyboard.press('Enter');
     await reach(page, 'results', 300_000);
     await page.waitForTimeout(9000);
