@@ -21,7 +21,7 @@ import { gridPan } from './grid-pan';
 import { NameTags } from './name-tags';
 import { stagePose } from './stage-camera';
 import { loadTheme, themeNow } from './themes';
-import { TrickLooks } from './tricks';
+import type { TrickLooks } from './tricks';
 import { World } from './world';
 
 const INTERNAL_HEIGHT = 270;
@@ -53,7 +53,8 @@ export class Renderer {
   private fx!: CarFx;
   private overlay = new Overlay();
   private dissolve = new Dissolve();
-  private tricks = new TrickLooks();
+  /** Null until they have been fetched, which is long before anybody does one. */
+  private tricks: TrickLooks | null = null;
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
   /** 0..1, how far the light has gone over from the sun to that of the inside of a building. */
@@ -89,8 +90,12 @@ export class Renderer {
     this.renderer.info.autoReset = false;
     this.debug = import.meta.env.DEV ? readDebugView(window.location.search) : null;
 
-    this.scene.add(this.hemi, this.key, this.key.target, this.particles.points, this.tricks.group);
+    this.scene.add(this.hemi, this.key, this.key.target, this.particles.points);
     this.moveTo(track);
+    void import('./tricks').then(({ TrickLooks }) => {
+      this.tricks = new TrickLooks();
+      this.scene.add(this.tricks.group);
+    });
 
     bus.on('phase', ({ phase, previous }) => {
       this.phase = phase;
@@ -236,7 +241,7 @@ export class Renderer {
     const focal = this.internalHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
     this.particles.update(dt, focal);
     if (this.debug?.trick) hazards = [fakeHazard(this.debug, player, world.track, this.time)];
-    this.tricks.update(hazards, { track: world.track, racers: new Map(field.map((r) => [r.id, r])), time: this.time, calm }, this.camera, focal);
+    this.tricks?.update(hazards, { track: world.track, racers: new Map(field.map((r) => [r.id, r])), time: this.time, calm }, this.camera, focal);
     world.scenery.update({ time: this.time, camera: this.camera, excitement: showtime, sunHeight: showcase.group.visible ? showcase.sunHeight : null, stage, calm });
     for (const g of world.gates) g.update(this.time, dt);
     const racing = this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'paused';

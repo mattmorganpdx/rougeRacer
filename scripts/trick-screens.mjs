@@ -1,6 +1,6 @@
 // The dirty tricks as they come up in a race, a bot at the wheel: `node scripts/trick-screens.mjs <outDir> [WxH] [--as id] [--trick id] [--own] [--bot sloppy] [--night] [--calm]`
 // Plays races on the dev server, faster than real time, until each trick has been done to the player, or with --own by them, and takes
-// a picture in the middle of the warning, soon after it has struck, and of what came of it. --calm is with less flashing.
+// a picture in the middle of the warning, soon after it has struck, and of what came of it. --calm is with reduced flashing.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -37,6 +37,7 @@ const kinds = await page.evaluate(async ({ driver, profile, own, night, calm }) 
   const options = { reducedFlashing: calm, toggleFlashing() {} };
   const game = new Game({ roster: ROSTER, bus, tour, track: night ? 'neon-boardwalk:night' : 'neon-boardwalk' });
   await loadTheme(game.track.def.theme);
+  await import('/src/render/tricks/index.ts');
   const root = document.getElementById('ui');
   const renderer = new Renderer(document.getElementById('game'), game.track, bus, options);
   const ui = new GameUi(bus, root, game, { muted: true, unlocked: true, setMuted() {} }, options);
