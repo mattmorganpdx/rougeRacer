@@ -6,13 +6,20 @@ import { drizzle } from './cars/drizzle';
 import { duchess } from './cars/duchess';
 import { kickdrum } from './cars/kickdrum';
 import { knuckle } from './cars/knuckle';
+import { manifesto } from './cars/manifesto';
+import { metronome } from './cars/metronome';
 import { minuet } from './cars/minuet';
 import { sashay } from './cars/sashay';
+import { seance } from './cars/seance';
 import { tantrum } from './cars/tantrum';
 import type { V3 } from './geometry';
+import { PAL } from './palette';
 
 export type Band = DriverDef['band'];
 export type CarColors = DriverDef['colors'];
+
+/** Of whatever is lit up for a band. */
+export const BAND_LIGHT: Readonly<Record<Band, number>> = { lumigrams: PAL.cyan, misfires: PAL.hotPink, zingers: PAL.orange };
 
 /**
  * The shape of one body style, in the car's own frame: x left, y up, z forward, standing on the road at y 0. Paint and
@@ -46,6 +53,9 @@ const MODELS: Record<CarBody, CarModel> = {
   bruiser: knuckle,
   saloon: drizzle,
   finned: duchess,
+  brake: manifesto,
+  pickup: metronome,
+  teardrop: seance,
 };
 
 export const carModel = (body: CarBody): CarModel => MODELS[body];

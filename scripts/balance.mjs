@@ -1,4 +1,4 @@
-// How often a bot wins in each of the nine cars at every venue and variant, on every core there is:
+// How often a bot wins in each of the cars at every venue and variant, on every core there is:
 // `pnpm balance [clean|grip|sloppy] [--venue id] [--variant v] [--seeds N] [--from N] [--as id,id] [--json file] [--difficulty d --leg n]`
 // A win rate from N races is good to about ±100/√N points, so use 100 seeds or more before believing one.
 // --from starts at another seed: check what was tuned on some races with others.

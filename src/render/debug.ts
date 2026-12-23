@@ -115,9 +115,10 @@ export function fakeHazard(debug: DebugView, player: Readonly<Racer>, track: Tra
 const lineupAt = (debug: DebugView, track: Track) => (debug.at ?? 0.02) * track.length;
 
 function lineUp(debug: DebugView, racers: readonly Readonly<Racer>[], track: Track): Readonly<Racer>[] {
+  const order = ROSTER.filter((d) => racers.some((r) => r.id === d.id)).map((d) => d.id);
   return racers.map((racer) => {
     const car = { ...racer.car };
-    const i = ROSTER.findIndex((d) => d.id === racer.id);
+    const i = order.indexOf(racer.id);
     park(car, track, lineupAt(debug, track) + (2 - Math.floor(i / 3)) * SPREAD.along, ((i % 3) - 1) * SPREAD.across);
     car.heading += TURNS[debug.lineup!] ?? 0;
     car.speed = car.vx = car.vz = 0;

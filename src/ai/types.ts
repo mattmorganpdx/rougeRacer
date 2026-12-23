@@ -26,6 +26,8 @@ export interface AiProfile {
   seed: number;
   /** 0..1. How much harder they defend against and lean on the player than anybody else. None if left out. */
   grudge?: number;
+  /** 0..1. The same against whoever leads the race, or is second to them when they lead it themselves, whoever that is. None if left out. */
+  contrary?: number;
 }
 
 export interface DriverContext {

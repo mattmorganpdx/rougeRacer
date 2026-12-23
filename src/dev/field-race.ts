@@ -3,7 +3,7 @@ import { EventBus } from '../core/events';
 import { Game } from '../core/game';
 import { STEP } from '../core/loop';
 import type { RaceResult } from '../race/race';
-import type { DriverDef } from '../race/roster';
+import { type DriverDef, ROSTER, rivalsOf } from '../race/roster';
 import type { Track } from '../track/types';
 import { FieldWatch } from './field-watch';
 
@@ -21,7 +21,7 @@ const GIVE_UP = 600;
  */
 export function raceField(track: Track, roster: readonly DriverDef[], pick?: string): FieldReport {
   const bus = new EventBus();
-  const game = new Game({ track: track.def.id, roster, pick, bus });
+  const game = new Game({ track: track.def.id, roster, pick, bus, unlocks: [] });
   const player = createDriver(game.driver.ai, game.driver.spec, track);
   game.start();
   const watch = new FieldWatch(game, bus);
@@ -37,6 +37,12 @@ export function raceField(track: Track, roster: readonly DriverDef[], pick?: str
   if (!game.lastResult) throw new Error(`The player was still racing after ${GIVE_UP} s`);
   const { racers: reports, contacts, places, leadChanges } = watch;
   return { result: game.lastResult, racers: reports, contacts, places, leadChanges };
+}
+
+/** Those of `roster` who race when `pick` is the player, in its order. */
+export function usualField(pick: string, roster: readonly DriverDef[] = ROSTER): DriverDef[] {
+  const ids = [pick, ...rivalsOf(pick, roster).map((d) => d.id)];
+  return roster.filter((d) => ids.includes(d.id));
 }
 
 /** The same cast lined up differently for each seed; seed 0 leaves it alone. */

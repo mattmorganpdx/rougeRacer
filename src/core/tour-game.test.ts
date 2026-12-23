@@ -104,6 +104,17 @@ describe('a tour', () => {
     expect([game.phase, game.mode, game.tour]).toEqual(['title', 'free', null]);
   });
 
+  it('has the song a stop asks for, on the same road and with the same records', () => {
+    const tour: TourDef = { ...short, legs: [{ ...short.legs[0], stops: [{ ...second.stops[0], tricks: 0 }] }] };
+    const { game, of } = setup({ tour });
+    const usual = { ...game.track.def };
+    game.startTour('glim', 'headliner');
+    expect(game.track.def).toMatchObject({ id: 'neon-boardwalk:night', song: 'zingers', theme: usual.theme, laps: usual.laps });
+    expect(of('venueSelected').at(-1)).toMatchObject({ track: { def: { song: 'zingers' } } });
+    game.quit();
+    expect(game.track.def.song).toBe(usual.song);
+  });
+
   it('gives the winner their gold record', () => {
     const { game, race, onward, of } = setup();
     game.startTour('kit', 'headliner');
@@ -321,7 +332,7 @@ describe('a saved tour', () => {
 
 describe('the rivals on tour', () => {
   it('are whoever the stop asks for, out of more than fit on the grid', () => {
-    const guest = { ...ROSTER[0], id: 'guest', name: 'Guest', grid: 0 };
+    const guest = { ...ROSTER[0], id: 'guest', name: 'Guest', band: 'zingers' as const, grid: 0 };
     const roster = [...ROSTER, guest];
     const field = ['guest', ...first.stops[0].field.filter((id) => id !== 'razz')];
     const tour: TourDef = { ...short, legs: [{ ...short.legs[0], stops: [{ ...short.legs[0].stops[0], field }] }] };

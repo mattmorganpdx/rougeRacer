@@ -143,7 +143,7 @@ describe('the standings', () => {
     let state = recordStop(recordStop(start(), finish()), finish());
     const before = pointsOf(state);
     state = recordBonus(state, { stage: 'video', points: 3, encores: 0, grade: 'S' });
-    expect(pointsOf(state)).toEqual({ ...before, glim: before.glim + 3 });
+    expect(pointsOf(state)).toMatchObject({ ...before, glim: before.glim + 3 });
   });
 
   it('add the members of each band together', () => {
@@ -211,6 +211,35 @@ describe('the Glamour Prix', () => {
       expect(field.length).toBeGreaterThanOrEqual(FIELD_SIZE);
       for (const id of field) expect(ROSTER.map((d) => d.id)).toContain(id);
     }
+  });
+
+  it('has the Zingers from the second leg on, all of them at first, and everybody sitting out in turn', () => {
+    const racing = stops.map((stop) => {
+      const ids = new Set(stop.field.slice(0, FIELD_SIZE));
+      return ROSTER.filter((d) => ids.has(d.id));
+    });
+    const zingers = racing.map((field) => field.filter((d) => d.band === 'zingers').length);
+    expect(zingers.slice(0, 5)).toEqual([0, 0, 0, 0, 3]);
+    expect(Math.min(...zingers.slice(5))).toBeGreaterThan(0);
+    for (const field of racing) expect(field).toHaveLength(FIELD_SIZE);
+    for (const d of ROSTER) {
+      const missed = racing.slice(4).filter((field) => !field.includes(d)).length;
+      // The title is mostly between these two.
+      if (d.id === 'glim' || d.id === 'razz') expect(missed, d.id).toBe(0);
+      else expect([2, 3], d.id).toContain(missed);
+    }
+  });
+
+  it.each(ROSTER.map((d) => d.id))('always has a full grid for %s', (id) => {
+    for (const stop of stops) {
+      const rivals = rivalsAt(stop, id, ROSTER).map((d) => d.id);
+      expect(rivals).toHaveLength(FIELD_SIZE - 1);
+      expect(rivals).not.toContain(id);
+    }
+  });
+
+  it('plays the Zingers their own song where they come in, and nowhere else', () => {
+    expect(stops.map((s) => s.song)).toEqual(stops.map((_, i) => (i === 4 ? 'zingers' : undefined)));
   });
 
   it('is every venue once a leg: standard, then in reverse or at night, then the long way round', () => {

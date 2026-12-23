@@ -40,6 +40,7 @@
 .rr-tour-bands { margin-top: 0.4em; padding-top: 0.4em; border-top: 0.12em solid #35e6ff66; font-size: 0.85em; }
 .rr-tour-bands .rr-tour-row[data-band='lumigrams'] { color: #ff8cc4; }
 .rr-tour-bands .rr-tour-row[data-band='misfires'] { color: var(--misfires); }
+.rr-tour-bands .rr-tour-row[data-band='zingers'] { color: var(--zingers); }
 
 .rr-tour-end { padding-top: 0.8em; gap: 0.8em; background: #1a0833a6; }
 .rr-tour-end .rr-headline { font-size: 3.4em; }
@@ -59,6 +60,13 @@
 .rr-cast-lock .rr-padlock { display: block; height: 1.4em; }
 
 /* Three things to do and the key for it, in the width of the logo. */
+/* Twelve drivers leave no room under the table for a livery and three new names. */
+@media (min-aspect-ratio: 1/1) and (min-width: 801px) {
+  .rr-tour-end .rr-unlocks { position: absolute; top: 10em; right: 2em; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 300px) {
+  .rr-hub .rr-tour-table { font-size: 0.85em; }
+}
 @media (max-aspect-ratio: 1/1), (max-width: 800px) {
   .rr-menu { gap: 0.35em; font-size: 0.52em; }
 }

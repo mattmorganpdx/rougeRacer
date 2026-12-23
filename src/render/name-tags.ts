@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { DriverDef } from '../race/roster';
-import { PAL } from './palette';
+import { BAND_LIGHT } from './car-models';
 import { paintTag, TAG_HEIGHT, TAG_WIDTH, tagWidth } from './tag-art';
 import { pickTags, type TagCandidate } from './tag-select';
 
@@ -149,7 +149,7 @@ export class NameTags {
       place: String(position),
       name,
       paint: colors.body,
-      border: band === 'misfires' ? PAL.hotPink : PAL.cyan,
+      border: BAND_LIGHT[band],
     });
     this.painted[i] = { driver, position };
     this.texture.needsUpdate = true;

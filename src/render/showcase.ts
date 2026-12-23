@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { DriverDef } from '../race/roster';
+import { BAND_LIGHT } from './car-models';
 import type { CameraPose } from './chase-camera';
 import type { TrackField } from './field';
 import type { CarPose } from './fleet';
@@ -144,7 +145,7 @@ export class Showcase {
     pose.braking = false;
     pose.distance = VIEW.back;
 
-    this.neon.color.setHex(band === 'misfires' ? PAL.hotPink : PAL.cyan);
+    this.neon.color.setHex(BAND_LIGHT[band]);
     this.origins.forEach((at, i) => {
       this.dummy.position.set(...at);
       this.dummy.rotation.set(0, 0, 0);

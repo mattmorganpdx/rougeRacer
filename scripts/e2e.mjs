@@ -3,8 +3,8 @@
 //   -> results -> next venue -> select -> venue -> race as Moxie in a manual -> time up -> title
 // then the first stop of a tour, tricks and all, saved and gone on with after a reload, the second out of time, an encore, and giving up,
 // then the Music Video after the fourth stop, paused half way, its reward on the tour, and once more from the title,
-// then ten times round the tour on the venue screen, looking for leaks, a venue that is slow to arrive, and a race at each of
-// the other venues, going from one to the next.
+// then the drivers that finishing a tour unlocks, ten times round the tour on the venue screen, looking for leaks, a venue that is
+// slow to arrive, and a race at each of the other venues, going from one to the next.
 // `pnpm e2e [shotDir] [--venue id] [--variant v]`, by default at Neon Boardwalk, standard; the second race is always in reverse.
 // With --venue it leaves out the leaks and what follows them (about sixteen minutes). The driving is recorded by the bots, faster than real time, and
 // replayed step for step, first as key presses and then on a pretend gamepad, so lap times on screen must match the recording.
@@ -24,7 +24,7 @@ const vite = await createServer({ server: { port: 0, watch: null, hmr: false }, 
 await vite.listen();
 const { ordinal, formatTime, placeName } = await vite.ssrLoadModule('/src/ui/format.ts');
 const { headline } = await vite.ssrLoadModule('/src/ui/view.ts');
-const { ROSTER } = await vite.ssrLoadModule('/src/race/roster.ts');
+const { FIELD_SIZE, ROSTER } = await vite.ssrLoadModule('/src/race/roster.ts');
 const tracks = await vite.ssrLoadModule('/src/track/tracks/index.ts');
 const tour = { ...(await vite.ssrLoadModule('/src/race/tour.ts')), ...(await vite.ssrLoadModule('/src/race/glamour-prix.ts')) };
 const { STAGES } = await vite.ssrLoadModule('/src/bonus/index.ts');
@@ -283,13 +283,13 @@ const KEYS = { confirm: () => page.keyboard.press('Enter'), right: () => page.ke
 const PAD = { confirm: () => tap(0), right: () => tap(15), down: () => tap(13) };
 
 async function checkResults(label, run, driver, { laps: distance }, at, where = venue) {
-  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: ROSTER.length }, driver));
+  expect(`${label} headline`, (await text('.rr-headline'))[0], headline({ ...run, total: FIELD_SIZE }, driver));
   expect(`${label} total`, (await text('.rr-results .rr-total'))[0], formatTime(run.total));
   expect(`${label} venue`, (await text('.rr-results-place'))[0], placeName(where, at));
   const field = await text('.rr-results .rr-field-row[data-band]');
-  expect(`${label} cars classified`, field.length, ROSTER.length);
+  expect(`${label} cars classified`, field.length, FIELD_SIZE);
   expect(`${label} player's row`, (await text('.rr-results .rr-me'))[0], (row) => row === field[run.position - 1] && row.startsWith(`${run.position}${driver.name.toUpperCase()}`));
-  if (run.position > 1) expect(`${label} place`, (await text('.rr-results .rr-tagline'))[0], (s) => s.includes(`${ordinal(run.position).toUpperCase()} OF ${ROSTER.length}`));
+  if (run.position > 1) expect(`${label} place`, (await text('.rr-results .rr-tagline'))[0], (s) => s.includes(`${ordinal(run.position).toUpperCase()} OF ${FIELD_SIZE}`));
   const laps = await text('.rr-results .rr-lap-row .rr-time');
   expect(`${label} laps`, laps.join(' '), distance === run.laps.length ? run.laps.map(formatTime).join(' ') : (s) => run.laps.every((t) => s.includes(formatTime(t))));
 }
@@ -489,7 +489,7 @@ await rest(1.2);
 await shot('17-time-up');
 expect('race 3 headline', (await text('.rr-headline'))[0], "THAT'S A WRAP!");
 expect('nothing earned by running out of time', await prizes(), '');
-expect("race 3 player's row", (await text('.rr-results .rr-me'))[0], (row) => row.startsWith(`${ROSTER.length}MOXIE`));
+expect("race 3 player's row", (await text('.rr-results .rr-me'))[0], (row) => row.startsWith(`${FIELD_SIZE}MOXIE`));
 await page.keyboard.press('Backspace');
 await reach('title');
 await page.waitForTimeout(500);
@@ -543,7 +543,7 @@ async function goOnTour() {
     return placeName(tracks.venues.find((s) => s.id === id), v);
   };
   expect('first stop', (await text('.rr-hub-venue'))[0], nameAt(0));
-  expect('drivers in the standings', (await text('.rr-hub .rr-tour-drivers .rr-tour-row')).length, ROSTER.length);
+  expect('drivers in the standings', (await text('.rr-hub .rr-tour-drivers .rr-tour-row')).length, FIELD_SIZE);
   expect('nobody to beat yet', await page.isVisible('.rr-hub-rival'), false);
   await rest(3);
   await shot('30-hub');
@@ -693,6 +693,33 @@ async function musicVideo() {
   for (const c of await page.evaluate(() => window.__e2e.captions)) console.log(`  ${c.phase.padEnd(9)}  ${c.text}`);
 }
 
+/** Three more to pick from, once a tour has been finished. */
+async function meetTheZingers() {
+  console.log('\nThe Zingers');
+  const locked = () => page.evaluate(() => document.querySelectorAll('.rr-cast-card.rr-locked').length);
+  const visit = async () => {
+    await page.reload();
+    await page.waitForSelector('#ui[data-phase=title]', { state: 'attached' });
+    await KEYS.confirm();
+    await reach('select');
+    await rest(0.3);
+  };
+  await page.evaluate(() => localStorage.removeItem('rouge-racer:career'));
+  await visit();
+  expect('locked to begin with', await locked(), 3);
+  await choose('GLIM', KEYS.right);
+  await page.keyboard.press('ArrowLeft');
+  await rest(0.3);
+  expect('last of those who are not', await picked(), 'CORTINA');
+  await page.evaluate(() => localStorage.setItem('rouge-racer:career', JSON.stringify({ current: null, history: [{ driver: 'glim', difficulty: 'openingAct', place: 5 }], begun: 1 })));
+  await visit();
+  expect('locked after a tour', await locked(), 0);
+  for (const name of ['RUCKUS', 'VELOUR', 'FUGUE']) await choose(name, KEYS.right);
+  await shot('36-zingers');
+  await page.keyboard.press('Backspace');
+  await reach('title');
+}
+
 const stopName = async () => (await text('.rr-stop.rr-picked .rr-stop-name'))[0];
 const onStop = (name) => until((n) => document.querySelector('.rr-stop.rr-picked .rr-stop-name').textContent === n, name.toUpperCase(), 10);
 
@@ -808,11 +835,13 @@ if (TOUR.length) {
   await leaks();
   await goOnTour();
   await musicVideo();
+  await meetTheZingers();
   await slowVenue();
   await restOfTour();
 } else {
   await goOnTour();
   await musicVideo();
+  await meetTheZingers();
 }
 
 await browser.close();

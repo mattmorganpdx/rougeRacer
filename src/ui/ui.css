@@ -7,6 +7,7 @@
   --ink: #1a0833;
   --lumigrams: var(--pink);
   --misfires: #b6ff3c;
+  --zingers: #ff7f33;
   /* The player's colour, set by `GameUi`. In the race and its results it takes the place of the house pink. */
   --me: var(--pink);
   --shade: var(--pink);
@@ -159,6 +160,7 @@
 }
 .rr-select[data-band] { --band: var(--lumigrams); --band-2: var(--violet); }
 .rr-select[data-band='misfires'] { --band: var(--misfires); --band-2: #14803c; }
+.rr-select[data-band='zingers'] { --band: var(--zingers); --band-2: #4a2a1c; }
 
 .rr-bill { position: relative; z-index: 1; display: flex; align-items: center; gap: 1.4em; }
 .rr-select .rr-headline { font-size: 2.3em; }
@@ -180,14 +182,15 @@
   --band-2: var(--violet);
   position: relative;
   display: flex;
-  gap: 0.35em;
-  padding: 0.35em 0.6em 0.4em;
+  gap: 0.3em;
+  padding: 0.35em 0.5em 0.4em;
   background: linear-gradient(var(--band), var(--band-2));
   border: 0.14em solid #fff;
   box-shadow: 0.28em 0.28em 0 var(--ink);
   transform: skewX(-9deg);
 }
 .rr-cast-row[data-band='misfires'] { --band: var(--misfires); --band-2: #14803c; }
+.rr-cast-row[data-band='zingers'] { --band: var(--zingers); --band-2: #4a2a1c; }
 .rr-cast-band {
   position: absolute;
   z-index: 2;
@@ -201,23 +204,24 @@
   box-shadow: 0.2em 0.2em 0 var(--ink);
   transform: translateX(-50%);
 }
-.rr-cast-card { position: relative; width: 5em; height: 5em; background: #1a0833; border: 0.14em solid var(--ink); transition: transform 0.12s ease-out; }
+.rr-cast-card { position: relative; width: 3.75em; height: 4.5em; background: #1a0833; border: 0.14em solid var(--ink); transition: transform 0.12s ease-out; }
 .rr-cast-face { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#3b1a7a, #a02bb8); }
 .rr-cast-row[data-band='misfires'] .rr-cast-face { background: linear-gradient(#1b0f33, #35615a); }
+.rr-cast-row[data-band='zingers'] .rr-cast-face { background: linear-gradient(90deg, #f2e6c8 50%, #b8552a 50%); }
 .rr-portrait { display: block; width: 100%; height: 100%; overflow: visible; }
 /* Undoes the slant of whatever it is in: faces should not lean. */
-.rr-cast-face .rr-portrait { transform: skewX(9deg) scale(1.08); transform-origin: 50% 100%; }
+.rr-cast-face .rr-portrait { transform: skewX(9deg) scale(1.24); transform-origin: 50% 100%; }
 .rr-cast-name {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  font-size: 0.8em;
+  font-size: 0.68em;
   text-align: center;
   -webkit-text-stroke: 0.3em var(--ink);
   paint-order: stroke fill;
 }
-.rr-cast-card.rr-picked { z-index: 1; border-color: var(--yellow); outline: 0.14em solid var(--ink); box-shadow: 0 0 0 0.3em var(--yellow), 0.4em 0.5em 0 0.2em var(--ink); transform: scale(1.14); }
+.rr-cast-card.rr-picked { z-index: 1; border-color: var(--yellow); outline: 0.14em solid var(--ink); box-shadow: 0 0 0 0.3em var(--yellow), 0.4em 0.5em 0 0.2em var(--ink); transform: scale(1.09); }
 .rr-cast-row .rr-picked .rr-cast-face { background: repeating-conic-gradient(from 6deg at 50% 60%, #ffffff50 0 12deg, transparent 0 30deg), linear-gradient(var(--band), var(--band-2)); }
 .rr-picked .rr-cast-name { color: var(--yellow); }
 .rr-versus {
@@ -226,8 +230,7 @@
   place-items: center;
   width: 3.1em;
   height: 3.1em;
-  margin: 0 -0.25em;
-  font-size: 1.15em;
+  margin: 0 -0.35em;
   color: var(--ink);
   background: var(--yellow);
   clip-path: polygon(50% 0, 60% 22%, 80% 8%, 78% 32%, 100% 34%, 84% 52%, 100% 70%, 76% 70%, 78% 94%, 58% 80%, 46% 100%, 38% 78%, 16% 90%, 22% 66%, 0 62%, 18% 46%, 2% 26%, 26% 28%, 26% 6%, 42% 20%);
@@ -240,6 +243,7 @@
 .rr-star-frame { position: relative; width: var(--frame); height: var(--frame); margin: 2em auto 0; border: 0.2em solid #fff; box-shadow: 0.35em 0.35em 0 var(--ink); transform: rotate(-3deg); background: linear-gradient(var(--band-2), var(--band)); }
 .rr-star-rays { position: absolute; inset: 0; background: repeating-conic-gradient(from 8deg at 50% 60%, #ffffff38 0 12deg, transparent 0 30deg); }
 [data-band='misfires'] .rr-star-rays { background: repeating-linear-gradient(118deg, #1a083366 0 0.9em, transparent 0.9em 2.2em); }
+[data-band='zingers'] .rr-star-rays { background: linear-gradient(90deg, #f2e6c8 50%, transparent 50%); }
 /* Hair may leave the frame at the top and the sides; shoulders stop at the bottom. */
 .rr-star-face { position: absolute; inset: 0; clip-path: inset(-40% -40% 0); filter: drop-shadow(0.18em 0.18em 0 #1a0833b0); }
 .rr-star-face .rr-iris { transform-origin: 50px 52px; animation: rr-wink 3.4s steps(1) infinite; }
@@ -455,6 +459,7 @@
 
 .rr-wipe { --band: var(--lumigrams); position: absolute; z-index: 3; inset: 0; overflow: hidden; visibility: hidden; }
 .rr-wipe[data-band='misfires'] { --band: var(--misfires); }
+.rr-wipe[data-band='zingers'] { --band: var(--zingers); }
 .rr-wipe-bar { position: absolute; top: -5%; bottom: -5%; left: -30%; right: -30%; transform: skewX(-18deg); }
 .rr-wipe-bar:nth-child(1) { background: var(--accent); }
 .rr-wipe-bar:nth-child(2) { background: var(--body); }
@@ -485,6 +490,7 @@
 .rr-side-top { display: flex; align-items: flex-start; gap: 1.6em; }
 .rr-badge { width: 3.6em; height: 3.6em; margin-top: 0.3em; overflow: hidden; border: 0.16em solid #fff; box-shadow: 0.25em 0.25em 0 var(--ink); transform: rotate(3deg); background: linear-gradient(var(--violet), var(--lumigrams)); }
 [data-player='misfires'] .rr-badge { background: linear-gradient(#1b0f33, #14803c 60%, var(--misfires)); }
+[data-player='zingers'] .rr-badge { background: linear-gradient(90deg, #f2e6c8 50%, #b8552a 50%); }
 
 /* No plate: it has to be the first thing read, so it is lettering big enough to stand on its own. */
 .rr-place {
@@ -527,6 +533,7 @@
 .rr-chip::before { content: ''; width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--body); border: 0.12em solid var(--accent); box-shadow: 0 0 0 0.1em var(--ink); }
 [data-band='lumigrams'] .rr-chip { background: var(--lumigrams); }
 [data-band='misfires'] .rr-chip { background: var(--misfires); }
+[data-band='zingers'] .rr-chip { background: var(--zingers); }
 .rr-tower-name { font-size: 0.85em; }
 .rr-tower-gap { margin-left: auto; font-size: 0.85em; color: var(--yellow); }
 .rr-tower-row.rr-me { z-index: 1; color: var(--ink); background: var(--yellow); text-shadow: none; box-shadow: 0.2em 0.2em 0 var(--ink); }
@@ -760,6 +767,7 @@
 .rr-field-row[data-band] > :nth-child(3) { font-size: 0.8em; }
 .rr-field-row[data-band='lumigrams'] > :nth-child(3) { color: #ff8cc4; }
 .rr-field-row[data-band='misfires'] > :nth-child(3) { color: var(--misfires); }
+.rr-field-row[data-band='zingers'] > :nth-child(3) { color: var(--zingers); }
 .rr-field-row[data-band] > :last-child { font-size: 0.85em; opacity: 0.8; }
 .rr-field-row.rr-fastest-lap > :last-child { color: var(--yellow); opacity: 1; }
 .rr-field-row.rr-me, .rr-field-row.rr-me > * { color: var(--ink) !important; background: var(--yellow); text-shadow: none; opacity: 1; }
@@ -883,6 +891,14 @@
   .rr-results .rr-field-row:not(.rr-field-head) { height: 1.38em; }
 }
 
+@media (min-aspect-ratio: 1/1) and (max-height: 300px) {
+  .rr-select .rr-bill { display: none; }
+  .rr-cast { margin-top: 0; }
+  .rr-star { --frame: 5em; }
+  .rr-stat { margin-top: 0.15em; }
+  .rr-options { gap: 0.2em; margin-top: 0.4em; padding-top: 0.3em; }
+}
+
 /* ...and then reach it, so the meter goes above them. */
 @media (max-aspect-ratio: 1/1), (max-width: 620px) {
   .rr-glam { bottom: calc(2.6vh + 150px); width: 17em; }
@@ -909,11 +925,12 @@
   /* Everything has to fit above the MC cards, which are as wide as the screen now. */
   .rr-select { --unit: min(1em, 1.45vh); font-size: var(--unit); padding: 0.5em 1em calc(2.6vh + 118px); }
   .rr-live, .rr-venue { display: none; }
-  .rr-cast { flex-direction: column; margin-top: 0.5em; }
-  .rr-cast-card { width: 5.6em; height: 5em; }
-  .rr-cast { position: relative; }
-  .rr-versus { position: absolute; bottom: 0.7em; left: -2.2em; margin: 0; }
-  .rr-cast-row + .rr-versus + .rr-cast-row { margin: 1em 0 0 2.2em; }
+  /* The heroes get a row to themselves. */
+  .rr-cast { flex-wrap: wrap; width: 37em; margin-top: 0.5em; row-gap: 1em; }
+  .rr-cast-card { width: 3.8em; height: 4.6em; }
+  .rr-cast-row[data-band='lumigrams'] .rr-cast-card { width: 5.6em; }
+  .rr-cast-name { font-size: 0.74em; }
+  .rr-versus { width: 2.6em; height: 2.6em; margin: 0 -0.55em; }
   .rr-stage { flex-direction: column; align-items: center; margin: 1.2em 0 0.8em; }
   .rr-star { --frame: 8em; display: flex; align-items: center; gap: 1.4em; width: 35em; }
   .rr-star-frame { flex: none; margin: 1.4em 0 0 1.6em; }

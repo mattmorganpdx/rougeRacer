@@ -68,7 +68,7 @@ export const laserPeak: TrackDef = {
   // From `pnpm balance --tune`, like those of the other layouts
   rivals: {
     slideFrom: 0.85,
-    lead: { comet: -20, minuet: -30, bluenote: 35, sashay: -35, kickdrum: -15, tantrum: 30, knuckle: -15, drizzle: -25, duchess: -50 },
+    lead: { comet: -20, minuet: -30, bluenote: 35, sashay: -35, kickdrum: -15, tantrum: 30, knuckle: -15, drizzle: -25, duchess: -50, manifesto: -30, metronome: -75, seance: -55 },
   },
   checkpoints: [0.3, 0.6],
   zones: [
@@ -90,7 +90,7 @@ const withBowl: TrackDef = {
   checkpointBonus: 32,
   rivals: {
     slideFrom: 0.85,
-    lead: { comet: -15, minuet: -50, bluenote: 10, sashay: -20, kickdrum: -10, tantrum: 35, knuckle: -5, drizzle: -35, duchess: -40 },
+    lead: { comet: -15, minuet: -50, bluenote: 10, sashay: -20, kickdrum: -10, tantrum: 35, knuckle: -5, drizzle: -35, duchess: -40, manifesto: -25, metronome: -55, seance: -55 },
   },
   checkpoints: [0.27, 0.62],
   zones: [
@@ -117,7 +117,7 @@ export const laserPeakVenue: VenueDef = {
     startTime: 57,
     rivals: {
       slideFrom: 0.85,
-      lead: { comet: -45, minuet: -35, bluenote: -45, sashay: -40, kickdrum: -55, tantrum: -5, knuckle: -50, drizzle: -55, duchess: -65 },
+      lead: { comet: -45, minuet: -35, bluenote: -45, sashay: -40, kickdrum: -55, tantrum: -5, knuckle: -50, drizzle: -55, duchess: -65, manifesto: -75, metronome: -70, seance: -30 },
     },
   },
   extended: withBowl,

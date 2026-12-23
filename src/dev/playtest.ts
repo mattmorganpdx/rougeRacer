@@ -64,7 +64,7 @@ export function playtest(track: Track, driver: DriverDef, profile: BotProfile, r
   const bus = new EventBus();
   const keyboard = new BotKeyboard();
   const { input } = keyboard;
-  const game = new Game({ track: track.def.id, roster: [{ ...driver, spec }, ...rivals], pick: driver.id, transmission, bus });
+  const game = new Game({ track: track.def.id, roster: [{ ...driver, spec }, ...rivals], pick: driver.id, transmission, bus, unlocks: [] });
   const bot = new Bot(track, spec, profile);
 
   const events: PlaytestReport['events'] = [];

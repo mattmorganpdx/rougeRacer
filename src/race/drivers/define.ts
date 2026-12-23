@@ -12,7 +12,10 @@ export type CarBody =
   | 'supercar'
   | 'bruiser'
   | 'saloon'
-  | 'finned';
+  | 'finned'
+  | 'brake'
+  | 'pickup'
+  | 'teardrop';
 
 /** A car as it is shown to the player. How it drives is in `DriverDef.spec`. */
 export interface CarDef {
@@ -41,7 +44,7 @@ export interface Livery {
   colors: CarColors;
 }
 
-export type Band = 'lumigrams' | 'misfires';
+export type Band = 'lumigrams' | 'misfires' | 'zingers';
 
 /** One of the cast (GDD §2) and what they drive. Any of them can be the player. */
 export interface DriverDef {

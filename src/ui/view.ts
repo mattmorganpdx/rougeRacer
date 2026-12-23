@@ -24,11 +24,18 @@ type Outcome = Pick<RaceResult, 'outcome' | 'position' | 'total'>;
 type Player = Pick<DriverDef, 'name' | 'band'>;
 
 /** The Misfires do not win races so much as get away with them. */
+/** Everybody wins in their own way. */
+const WIN: Record<Player['band'], { headline: string; tagline: string }> = {
+  lumigrams: { headline: 'YOU WIN!', tagline: "IS TONIGHT'S HEADLINE ACT" },
+  misfires: { headline: 'SHOW STOLEN!', tagline: 'TAKES IT. STEWARDS SAW NOTHING.' },
+  zingers: { headline: 'HOW OBVIOUS!', tagline: 'WINS. IT WAS MEANT AS A CRITIQUE.' },
+};
+
 export function headline({ outcome, position, total }: Outcome, { band }: Pick<Player, 'band'>): string {
   if (outcome === 'timeUp') return "THAT'S A WRAP!";
   if (total === 1 || position > 3) return 'FINISH!';
   if (position > 1) return 'PODIUM!';
-  return band === 'misfires' ? 'SHOW STOLEN!' : 'YOU WIN!';
+  return WIN[band].headline;
 }
 
 export function tagline({ outcome, position, total }: Outcome, { name, band }: Player): string | null {
@@ -37,7 +44,7 @@ export function tagline({ outcome, position, total }: Outcome, { name, band }: P
   const place = ordinal(position).toUpperCase();
   if (outcome === 'timeUp') return `${who}: OUT OF TIME IN ${place} OF ${total}`;
   if (position > 1) return `${who}: ${place} OF ${total}`;
-  return band === 'misfires' ? `${who} TAKES IT. STEWARDS SAW NOTHING.` : `${who} IS TONIGHT'S HEADLINE ACT`;
+  return `${who} ${WIN[band].tagline}`;
 }
 
 export function resultsView(result: Readonly<RaceResult>, raceLaps: number, player: Player): ResultsView {

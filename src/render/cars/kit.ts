@@ -23,7 +23,8 @@ export function deepen(hex: number): number {
 /**
  * A livery's colours, dealt out to the parts of a car. The bands wear them differently, so the pattern of light and
  * dark gives the band away before the mark can be read: Lumigrams have the second colour on whatever stands proud of
- * the body (wing, lip, flares), Misfires on the roof and sills. A third goes where the other band has its second.
+ * the body (wing, lip, flares), Misfires on the roof and sills. A third goes where the other band has its second. Zingers
+ * are one colour from the left and another from the right.
  */
 export interface Paint {
   body: number;
@@ -32,6 +33,10 @@ export interface Paint {
   trim: number;
   /** Below the beltline. */
   lower: number;
+  /** The right-hand flank, above and below the beltline, if it is not like the left. */
+  offside?: number;
+  /** Everything of the hull that faces up, if it is not simply the body colour. */
+  deck?: number;
   roof: number;
   /** Wings, lips and flares. */
   wing: number;
@@ -43,12 +48,14 @@ export interface Paint {
 
 export function paintFor({ body, accent, third }: CarColors, band: Band): Paint {
   const misfire = band === 'misfires';
+  const zinger = band === 'zingers';
   const trim = deepen(body);
   return {
     body,
     accent,
     trim,
-    lower: misfire ? accent : (third ?? scaleHex(trim, 0.78)),
+    lower: misfire ? accent : zinger ? body : (third ?? scaleHex(trim, 0.78)),
+    offside: zinger ? (third ?? accent) : undefined,
     roof: misfire ? accent : body,
     wing: misfire ? (third ?? body) : accent,
     third,
@@ -65,8 +72,8 @@ const ring = ([z, sw, sy, bw, by, dw, dy]: Section): V3[] => [
 const RING_FACES: readonly V3[] = [[1, -0.3, 0], [1, 0.6, 0], UP, [-1, 0.6, 0], [-1, -0.3, 0]];
 
 /** Everything below the windows, lofted through its cross-sections from nose to tail. End colours are below and above the beltline. */
-export function hull(g: GeoBuilder, sections: readonly Section[], { body, lower }: Paint, nose: [number, number], tail: [number, number]): void {
-  const colors = [lower, body, body, body, lower];
+export function hull(g: GeoBuilder, sections: readonly Section[], { body, lower, offside, deck }: Paint, nose: [number, number], tail: [number, number]): void {
+  const colors = [lower, body, deck ?? body, offside ?? body, offside ?? lower];
   for (let i = 0; i < sections.length - 1; i++) {
     const [a, b] = [ring(sections[i]), ring(sections[i + 1])];
     for (let k = 0; k < 5; k++) g.quad(a[k], a[k + 1], b[k + 1], b[k], colors[k], RING_FACES[k]);
@@ -181,14 +188,27 @@ export function tailStripe(g: GeoBuilder, y: number, z: number, halfWidth: numbe
 
 const contrast = (a: number, b: number) => [16, 8, 0].reduce((sum, shift) => sum + Math.abs(((a >> shift) & 255) - ((b >> shift) & 255)), 0);
 
+/** The Zingers' mark, a disc in two halves that have slipped: hands its triangles to `draw`, anticlockwise, with which half they are of. */
+function halves(place: (points: readonly (readonly [number, number])[]) => V3[], draw: (a: V3, b: V3, c: V3, side: 0 | 1) => void): void {
+  for (const side of [0, 1] as const) {
+    const s = side ? 1 : -1;
+    const rim = place(Array.from({ length: 7 }, (_, i) => [s * 0.06 + s * 0.86 * Math.sin((i / 6) * Math.PI), s * (0.18 + 0.86 * Math.cos((i / 6) * Math.PI))] as const));
+    for (let i = 1; i < 6; i++) draw(rim[0], rim[i + 1], rim[i], side);
+  }
+}
+
 /** The band's mark lying on the bonnet, over the slope from [z, y] at its front to [z, y] at its back. In the second colour on paint it would be lost against. */
 export function bonnetMark(g: GeoBuilder, band: Band, { body, accent }: Paint, front: readonly [number, number], back: readonly [number, number], size: number): void {
   const [dz, dy] = [front[0] - back[0], front[1] - back[1]];
   const long = Math.hypot(dz, dy);
   const middle = (front[0] + back[0]) / 2;
   const at = (u: number, v: number): V3 => [u * size, (front[1] + back[1]) / 2 + 0.02 + (v * size * dy) / long, middle + (v * size * dz) / long];
-  const usual = band === 'misfires' ? PAL.white : PAL.yellow;
+  const usual = band === 'lumigrams' ? PAL.yellow : PAL.white;
   const color = contrast(usual, body) < 120 ? accent : usual;
+  if (band === 'zingers') {
+    halves((points) => points.map(([u, v]) => at(u, v)), (a, b, c, side) => g.tri(a, c, b, side ? color : accent));
+    return;
+  }
   if (band === 'misfires') {
     g.tri(at(0.48, 1.19), at(0.24, -0.19), at(-0.71, -0.19), color);
     g.tri(at(-0.48, -1.19), at(-0.24, 0.19), at(0.71, 0.19), color);
@@ -212,10 +232,15 @@ export interface TailLights {
   pitch?: number;
 }
 
-/** Rear lamps, white for tinting. Lumigrams have one bar right across, Misfires three slashes at each corner. */
+/** Rear lamps, white for tinting. Lumigrams have one bar right across, Misfires three slashes at each corner, Zingers two round ones. */
 export function rearLamps(g: GeoBuilder, band: Band, { y, z, halfWidth, height, pitch = 0.17 }: TailLights): void {
   if (band === 'lumigrams') {
     g.box([0, y - height / 2, z + 0.02], [halfWidth * 2, height, 0.04], 0xffffff);
+    return;
+  }
+  if (band === 'zingers') {
+    const r = Math.min(0.13, Math.max(0.08, height / 2));
+    for (const s of SIDES) for (const x of [halfWidth - r, halfWidth - r * 3.3]) g.tube([s * x, y, z + 0.06], [s * x, y, z], r, r, 8, 0xffffff);
     return;
   }
   const [lean, wide] = [pitch * 0.53, pitch * 0.65];
@@ -235,6 +260,10 @@ export function tailMark(g: GeoBuilder, band: Band, { y, z, markY = y, markSize 
     return;
   }
   const p = (x: number, y: number): V3 => [-x * markSize, markY + y * markSize, z - 0.02];
+  if (band === 'zingers') {
+    halves((points) => points.map(([x, y]) => p(x, y)), (a, b, c, side) => g.tri(a, b, c, side ? PAL.white : PAL.orange));
+    return;
+  }
   g.tri(p(0.56, 1.08), p(-0.96, -0.24), p(0.32, -0.24), PAL.white);
   g.tri(p(-0.56, -1.08), p(0.96, 0.24), p(-0.32, 0.24), PAL.white);
 }

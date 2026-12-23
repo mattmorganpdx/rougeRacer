@@ -13,7 +13,7 @@
 // query: dev-only URL switches, e.g. "view=0.4&fx=drift" (see src/render/debug.ts)
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
-import { savedTour } from './saved-tour.mjs';
+import { LOCKED, savedTour, TOURED } from './saved-tour.mjs';
 import { venueArgs } from './venue-args.mjs';
 
 const { args, venue = 'neon-boardwalk', variant } = venueArgs();
@@ -38,7 +38,8 @@ await page.addInitScript((picks) => Object.assign(localStorage, picks), {
   'rouge-racer:transmission': transmission,
   'rouge-racer:venue': variant === 'standard' ? venue : `${venue}:${variant}`,
   'rouge-racer:liveries': JSON.stringify({ [driver]: { unlocked: [livery], worn: livery } }),
-  ...(tour !== null && { 'rouge-racer:career': JSON.stringify(savedTour(tour, driver, phase === 'bonus')) }),
+  // One of the Zingers takes a tour that is over and done with, by somebody else.
+  'rouge-racer:career': JSON.stringify(tour !== null ? savedTour(tour, driver, phase === 'bonus') : { history: LOCKED.includes(driver) ? TOURED : [] }),
 });
 await page.goto(query ? `${url}?${query}` : url);
 await page.click('body');

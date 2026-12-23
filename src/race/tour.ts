@@ -3,7 +3,7 @@ import type { BonusResult } from '../bonus/types';
 import type { VariantId } from '../track/types';
 import type { RaceResult } from './race';
 import type { Racer } from './racers';
-import { type Band, type DriverDef, rivalsOf } from './roster';
+import { type Band, type DriverDef, firstOf } from './roster';
 import type { TrickLevel } from './tricks/types';
 
 export type TourDifficulty = 'openingAct' | 'headliner' | 'legend';
@@ -14,6 +14,8 @@ export interface StopDef {
   variant: VariantId;
   /** Instead of the track's own. */
   laps?: number;
+  /** Instead of the track's own, by id in `audio/songs`. */
+  song?: string;
   /** Who races, by id and in order of preference: the player, and the first eight of these who are somebody else. */
   field: readonly string[];
   tricks: TrickLevel;
@@ -207,7 +209,7 @@ export function bandStandings(drivers: readonly DriverStanding[]): BandStanding[
 
 /** Who lines up against the player at a stop, in grid order. */
 export function rivalsAt(stop: StopDef, player: string, roster: readonly DriverDef[]): DriverDef[] {
-  return rivalsOf(player, stop.field.flatMap((id) => roster.find((d) => d.id === id) ?? []));
+  return firstOf(player, stop.field.flatMap((id) => roster.find((d) => d.id === id) ?? []));
 }
 
 /** Whoever is nearest the player on points among those at the next stop; of two as near, the one ahead. */

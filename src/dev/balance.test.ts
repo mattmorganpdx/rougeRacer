@@ -12,7 +12,7 @@ describe('the rivals\' lead at each stop', () => {
   });
 });
 
-/** The two that used to win every time. `pnpm balance --seeds 100` has all nine cars everywhere. */
+/** The two that used to win every time. `pnpm balance --seeds 100` has all the cars everywhere. */
 describe('no car runs away from the rivals', () => {
   it.each<[string, string, VariantId]>([['azure', 'backlot-boulevard', 'standard'], ['kit', 'galleria-loop', 'extended']])('%s at %s, %s', (driver, venue, variant) => {
     const races = Array.from({ length: 10 }, (_, seed) => runJob({ venue, variant, profile: 'clean', driver, seed }));
