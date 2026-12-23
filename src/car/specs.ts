@@ -233,7 +233,8 @@ export const manifesto: CarSpec = {
   mass: 1.45,
   halfWidth: 1.04,
   halfLength: 2.4,
-  wallScrub: 0.4,
+  wallScrub: 0.3,
+  wallDrag: 0.08,
 };
 
 /** Velour's. Off the mark on the beat, round the corner on the beat, and out of ideas at the end of the straight. */

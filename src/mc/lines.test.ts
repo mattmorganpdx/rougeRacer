@@ -207,7 +207,13 @@ describe('line bank', () => {
 });
 
 describe('lines about a venue', () => {
-  const heard = (player: string, venue: string, variant = VARIANTS[0]) => new Set(Object.values(linesFor(player, true, { venue, variant })).flat());
+  const known = new Map<string, Set<McBeat>>();
+  const heard = (player: string, venue: string, variant = VARIANTS[0]) => {
+    const key = `${player} ${venue} ${variant}`;
+    const lines = known.get(key) ?? new Set(Object.values(linesFor(player, true, { venue, variant })).flat());
+    known.set(key, lines);
+    return lines;
+  };
 
   it.each(venues.map((v) => [v.id, v] as const))('introduce %s in every variant, with some give and take', (id, venue) => {
     for (const variant of variantsOf(venue)) {
