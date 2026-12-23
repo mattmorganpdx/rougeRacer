@@ -11,7 +11,7 @@ const LEAST_SPEED = 25;
 const SWING = 1.5;
 /** What it takes from a Glam Meter every second, unless it is full, and what a car with hiccups loses of its speed. */
 const GLAM = 0.1;
-const SLOWS = 0.12;
+const SLOWS = 0.2;
 
 const behind = ({ self, track }: TrickContext): TrickSpot => ({ s: track.sampleAt(self.car.s - FROM_CAR - HALF_LENGTH).s, lateral: self.car.lateral });
 

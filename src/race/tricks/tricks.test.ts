@@ -247,7 +247,7 @@ describe("the steward's inquiry", () => {
     const fines: number[] = [];
     lead({ clock, seconds: 40, each: (_, { hazards: [h] }, [{ car }]) => h?.phase === 'active' && h.time < 2 && ((car.drifting = h.time > 0.5 && h.time < 1.5), fines.push(clock.fine)) });
     expect(fines[1]).toBe(5);
-    expect(fines.at(-1)).toBeCloseTo(3, 1);
+    expect(fines.at(-1)).toBeCloseTo(3.75, 1);
   });
 
   it('is dropped once there has been enough of that, or for Showtime', () => {
@@ -283,7 +283,7 @@ describe('the button', () => {
 
   it('does nothing, and says so, with nobody to do it to', () => {
     const readiness: (boolean | undefined)[] = [];
-    const { heard, director } = stage({ trick: 'slick', cast: ['squall', 'glim'], at: [{ ahead: 0, lateral: 0 }, { ahead: 140, lateral: 0 }], press: true, each: (_, d) => readiness.push(d.gadget?.ready) });
+    const { heard, director } = stage({ trick: 'slick', cast: ['squall', 'glim'], at: [{ ahead: 0, lateral: 0 }, { ahead: 240, lateral: 0 }], press: true, each: (_, d) => readiness.push(d.gadget?.ready) });
     expect(heard).toEqual([]);
     expect(director.gadget).toMatchObject({ id: 'slick', charge: 1, ready: false });
     expect(new Set(readiness)).toEqual(new Set([false]));

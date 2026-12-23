@@ -204,7 +204,7 @@ export class TrickDirector {
   /** Everything aimed at them goes for what this `answer` has put up instead, and whoever did it may have something coming. */
   private decoy(self: Racer, answer: Hazard, { returned }: TrickDef): void {
     for (const trick of this.live) {
-      if (trick.hazard.target !== self.id || trick.hazard.advice === 'take') continue;
+      if (trick.hazard.target !== self.id || trick.hazard.advice !== 'avoid') continue;
       trick.hazard.decoyed = true;
       this.miss(trick, self);
       const culprit = trick.self;

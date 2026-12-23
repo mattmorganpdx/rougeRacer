@@ -11,7 +11,7 @@ import { Race, type RaceResult, type RaceState } from '../race/race';
 import { createRacers, type Racer } from '../race/racers';
 import { type KeyValueStore, RecordBook, type TrackRecords } from '../race/records';
 import { type DriverDef, type LiveryId, rivalsOf } from '../race/roster';
-import { comeBack, getGoing, legOf, raceSeed, recordBonus, recordStop, rivalsAt, stopResult, takeBack, type TourDef, type TourDifficulty, type TourState, type TourView, useEncore, viewTour } from '../race/tour';
+import { clockFor, comeBack, getGoing, legOf, raceSeed, recordBonus, recordStop, rivalsAt, stopResult, takeBack, tuningsFor, type TourDef, type TourDifficulty, type TourState, type TourView, useEncore, viewTour } from '../race/tour';
 import { TourBook, type TourRecord } from '../race/tour-book';
 import { type Gadget, type Hazard, TrickDirector, type TrickLevel, TRICKS } from '../race/tricks';
 import { isEarned, UNLOCKS, type UnlockRule } from '../race/unlocks';
@@ -20,7 +20,7 @@ import { nextVenue, VenuePick } from '../race/venue-pick';
 import { featsOf, Wardrobe } from '../race/wardrobe';
 import { venues as allVenues } from '../track/tracks';
 import type { Track, VariantId, VenueDef } from '../track/types';
-import { trackId, variantsOf, withLaps, withSong } from '../track/variants';
+import { trackId, variantsOf, withClock, withLaps, withSong } from '../track/variants';
 import type { EventBus, GameMode, GamePhase } from './events';
 import { type Transmission, TransmissionPick } from './transmission';
 import { TrickSwitch } from './trick-switch';
@@ -443,12 +443,12 @@ export class Game implements GameView {
 
   /** To whatever comes next in the tour. */
   private goOn(): void {
-    const { next } = this.tour!;
+    const { next, def, state } = this.tour!;
     if (next?.kind === 'bonus') return this.startBonus(next.stage);
     if (!next) return this.closeTour();
     const { stop, index } = next;
     this.place = new VenuePick(this.venues, trackId(stop.venue, stop.variant));
-    const moved = this.moveIn(withSong(withLaps(this.place.track, stop.laps), stop.song));
+    const moved = this.moveIn(withClock(withSong(withLaps(this.place.track, stop.laps), stop.song), clockFor(def, state.difficulty, this.who)));
     this.resetRace();
     this.setPhase('tour');
     if (moved) this.announceVenue();
@@ -753,7 +753,7 @@ export class Game implements GameView {
     const { stop, tour } = this;
     if (!stop || !tour) return ai;
     const { def, state, rival } = tour;
-    const profile = tuned(ai, [def.difficulties[state.difficulty], def.legs[legOf(def, stop.index)].rivals]);
+    const profile = tuned(ai, tuningsFor(def, state.difficulty, legOf(def, stop.index), this.who));
     return id === rival ? { ...profile, grudge: GRUDGE } : profile;
   }
 

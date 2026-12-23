@@ -4,7 +4,7 @@ import type { TrickContext, TrickDef } from './types';
 /** Seconds off the next checkpoint. */
 const FINE = 5;
 /** Seconds of it that a second of sliding wins back. */
-const CHARM = 2;
+const CHARM = 1.25;
 const WARN = 3;
 /** Seconds there have to be from the announcement to the checkpoint, so that there is a corner to slide in. */
 const NOTICE = 11;

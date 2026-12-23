@@ -35,6 +35,10 @@ export interface TourDef {
   legs: readonly LegDef[];
   /** On top of the leg's. */
   difficulties: Readonly<Record<TourDifficulty, RivalTuning>>;
+  /** Metres further up the road that everybody means to be of a player in one of these cars, by `CarSpec.id`: twelve races add up what the tracks leave between them. */
+  lead: Readonly<Record<string, number>>;
+  /** Seconds more on the clock at the start and at every checkpoint: by difficulty, and by the player's car (`CarSpec.id`), if it is one that is hard on a beginner. */
+  clock: { difficulty: Readonly<Record<TourDifficulty, number>>; car: Readonly<Record<string, number>> };
   /** Times a stop can be driven again in the whole tour. */
   encores: number;
 }
@@ -115,6 +119,16 @@ export const POINTS: readonly number[] = [12, 9, 7, 5, 4, 3, 2, 1, 0];
 export const FASTEST_LAP_POINT = 1;
 
 export const stopsOf = (def: TourDef): StopDef[] => def.legs.flatMap((leg) => leg.stops);
+
+/** Everything that is added to a rival in this leg, from 0, for this player. */
+export const tuningsFor = ({ difficulties, legs, lead }: TourDef, difficulty: TourDifficulty, leg: number, { spec }: Pick<DriverDef, 'spec'>): RivalTuning[] => [
+  difficulties[difficulty],
+  legs[leg].rivals,
+  { pace: 0, aggression: 0, station: lead[spec.id] ?? 0, tail: 0 },
+];
+
+/** Seconds more than usual at every checkpoint for this driver. */
+export const clockFor = ({ clock }: TourDef, difficulty: TourDifficulty, { spec }: Pick<DriverDef, 'spec'>): number => clock.difficulty[difficulty] + (clock.car[spec.id] ?? 0);
 
 /** Index of the leg that a stop is in. */
 export function legOf(def: TourDef, stop: number): number {

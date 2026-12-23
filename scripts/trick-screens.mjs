@@ -35,7 +35,7 @@ const kinds = await page.evaluate(async ({ driver, profile, own, night, calm }) 
   const tour = { ...GLAMOUR_PRIX, legs: [{ ...GLAMOUR_PRIX.legs[1], stops: [stop] }] };
   const bus = new EventBus();
   const options = { reducedFlashing: calm, story: 'off', toggleFlashing() {} };
-  const game = new Game({ roster: ROSTER, bus, tour, track: night ? 'neon-boardwalk:night' : 'neon-boardwalk' });
+  const game = new Game({ roster: ROSTER, bus, tour, unlocks: [], track: night ? 'neon-boardwalk:night' : 'neon-boardwalk' });
   await loadTheme(game.track.def.theme);
   await import('/src/render/tricks/index.ts');
   const root = document.getElementById('ui');
@@ -92,7 +92,7 @@ const kinds = await page.evaluate(async ({ driver, profile, own, night, calm }) 
 }, { driver, profile, own, night, calm });
 
 for (const kind of kinds.filter((k) => !only || k === only)) {
-  const answer = kind === 'synthia-encore';
+  const answer = kind === 'synthia-encore' || kind === 'bouquet';
   for (const [name, type, after] of answer ? [['active', 'active', 1]] : [['warn', 'warn', 1.1], ['active', 'active', 1.2], ['hit', 'hit', 0.6], ['dodged', 'dodged', 0.6]].filter(([n]) => !own || n !== 'dodged')) {
     if (!(await page.evaluate(([k, t]) => window.until(k, t), [kind, type]))) {
       console.log(`${kind} ${name}: never came up`);

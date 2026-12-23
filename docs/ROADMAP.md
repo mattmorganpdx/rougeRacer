@@ -85,7 +85,7 @@ lines (`mc/venues/`), the `venue` phase and `Game.selectVenue`, and the
 | #53 Venue screen | `ui/` | The tour poster; tour progress |
 | #54 M4 playtest pass | all | Four venues as a tour: balance of every car everywhere, extended Neon Boardwalk, venues loaded one by one |
 
-## M5 — Tour mode
+## M5 — Tour mode ✅
 
 Career structure across tour stops; Misfires dirty tricks (Gearweasel
 gadgets); unlocks; Music Video bonus stages; the Zingers.
