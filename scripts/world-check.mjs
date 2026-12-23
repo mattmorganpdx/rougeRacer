@@ -22,7 +22,8 @@ await page.goto(`${server.resolvedUrls.local[0]}src/render/renderer.ts`);
 const { card, tracks, held } = await page.evaluate(
   async ({ venue, ROUNDS, timed }) => {
     const paths = ['/src/render/renderer.ts', '/src/core/events.ts', '/src/track/tracks/index.ts', '/src/track/variants.ts', '/src/race/roster.ts', '/src/race/racers.ts', '/src/render/themes/index.ts', '/src/bonus/index.ts'];
-    const [{ Renderer }, { EventBus }, { venues, venueTrack }, { variantsOf }, { ROSTER, rivalsOf }, { createRacers }, { loadTheme }, { createBonus, STAGES }] = await Promise.all(paths.map((p) => import(p)));
+    const [{ Renderer }, { EventBus }, { venues, venueTrack }, { variantsOf }, { ROSTER, rivalsOf }, { createRacers }, { loadTheme }, { createBonus, loadStages, STAGES }] = await Promise.all(paths.map((p) => import(p)));
+    await loadStages();
     const stops = venues.filter((v) => !venue || v.id === venue).flatMap((v) => variantsOf(v).map((variant) => ({ venue: v.id, variant, track: venueTrack(v.id, variant) })));
     if (!stops.length) throw new Error(`No venue "${venue}". There are: ${venues.map((v) => v.id).join(', ')}`);
 

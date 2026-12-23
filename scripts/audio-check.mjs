@@ -25,7 +25,11 @@ await page.goto(`${server.resolvedUrls.local[0]}src/audio/rig.ts`);
 
 const engines = await page.evaluate(async () => (await import('/src/race/roster.ts')).ROSTER.map((d) => `engine ${d.id}`));
 const stingers = await page.evaluate(async () => (await import('/src/audio/stingers.ts')).STINGER_NAMES);
-const songs = await page.evaluate(async () => Object.keys((await import('/src/audio/songs/index.ts')).SONGS));
+// Those of the Music Videos come with the stages.
+const songs = await page.evaluate(async () => {
+  await (await import('/src/bonus/index.ts')).loadStages();
+  return Object.keys((await import('/src/audio/songs/index.ts')).SONGS);
+});
 if (!songs.includes(song)) throw new Error(`--song takes one of ${songs.join(', ')}`);
 /** `song <id> [night] [chorus]` */
 const ALONE = songs.flatMap((id) => ['', ' night'].flatMap((hour) => ['', ' chorus'].map((layer) => `song ${id}${hour}${layer}`)));
