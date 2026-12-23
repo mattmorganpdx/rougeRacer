@@ -1,4 +1,4 @@
-import { SONGS } from '../audio/songs';
+import { VIDEO_SONGS } from '../audio/songs/videos';
 import type { CarInput } from '../car/types';
 import type { EventBus } from '../core/events';
 import { createRacers, type Racer } from '../race/racers';
@@ -55,7 +55,7 @@ const ribbons = new Map<StageDef, Ribbon>();
 
 /** Always the same one for the same stage, so that whatever has been put up along it can stay for another go. */
 function ribbonFor(def: StageDef): Ribbon {
-  const song = SONGS[def.song];
+  const song = VIDEO_SONGS[def.song];
   const ribbon = ribbons.get(def) ?? makeRibbon(def, song, makeChart(def, song));
   ribbons.set(def, ribbon);
   return ribbon;
@@ -100,6 +100,7 @@ export class VideoStage implements BonusStage {
     readonly def: StageDef,
     driver: DriverDef,
     private bus?: EventBus,
+    readonly retake = false,
   ) {
     this.id = def.id;
     this.track = ribbonFor(def);
@@ -227,7 +228,7 @@ export class VideoStage implements BonusStage {
   private finish(): void {
     this.showtimeLeft = 0;
     this.lane = 0;
-    this.result = rewardFor(this.id, gradeOf(this.score.accuracy));
+    this.result = rewardFor(this.id, gradeOf(this.score.accuracy), this.retake);
   }
 
   /** Puts the car where the song says it is, going `sideways` m/s across the road. */

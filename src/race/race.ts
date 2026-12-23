@@ -135,6 +135,11 @@ export class Race {
     else if ((this.announced.stale += dt) >= PLACE_SETTLE) this.announcePlace();
   }
 
+  /** Whether the player has got anywhere: past the first checkpoint. */
+  get underway(): boolean {
+    return this.crossed > 0;
+  }
+
   private ahead(): ReadonlySet<Racer> {
     return new Set(this.racers.filter((r) => r.position < this.player.position));
   }

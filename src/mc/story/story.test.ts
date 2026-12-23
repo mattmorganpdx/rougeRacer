@@ -97,6 +97,24 @@ describe('the rest of the story', () => {
     expect(TAUNTS.any.ahead).toContain(tauntFor(ahead, two.filter((d) => d.id !== 'razz')));
   });
 
+  it('has the same rival say something else at every stop, all tour long', () => {
+    const [last, ...rest] = others;
+    // Next to each other, with everybody else further off.
+    for (const [side, order] of [['ahead', [...rest, 'razz', 'glim', last]], ['behind', ['glim', 'razz', ...others]]] as const) {
+      let state = startTour(GLAMOUR_PRIX, 'glim', 'headliner');
+      const said: string[] = [];
+      for (let i = 0; i < stops.length - 1; i++) {
+        state = recordStop(state, results([...order]));
+        if (stops[i].bonus) state = { ...state, bonuses: [...state.bonuses, { stage: stops[i].bonus!, points: 0, encores: 0, grade: 'C' }] };
+        const view = viewTour(GLAMOUR_PRIX, state, two);
+        expect(view.rival).toBe('razz');
+        said.push(tauntFor(view, two));
+      }
+      expect(new Set(said.slice(0, 8)).size, said.join('\n')).toBe(8);
+      expect(TAUNTS.razz[side]).toEqual(said.slice(0, 4));
+    }
+  });
+
   it('has an ending for every way a tour can go, for everybody', () => {
     const outcomes = [{ place: 1, cut: false }, { place: 3, cut: false }, { place: 4, cut: false }, { place: 1, cut: true }];
     expect(outcomes.map(endingOf)).toEqual(['won', 'podium', 'alsoRan', 'cut'] satisfies Ending[]);

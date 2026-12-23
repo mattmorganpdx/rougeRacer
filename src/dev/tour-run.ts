@@ -1,3 +1,4 @@
+import { loadStages } from '../bonus';
 import { EventBus } from '../core/events';
 import { Game } from '../core/game';
 import { STEP } from '../core/loop';
@@ -5,6 +6,9 @@ import { ROSTER } from '../race/roster';
 import type { TourDifficulty, TourOutcome } from '../race/tour';
 import { Bot, PROFILES } from './bot';
 import { BotKeyboard, packKeys } from './bot-keys';
+
+// The bonus stages are fetched when they are needed.
+await loadStages();
 
 /** One tour to play, as plain data, so that it can be sent to a worker. */
 export interface TourJob {

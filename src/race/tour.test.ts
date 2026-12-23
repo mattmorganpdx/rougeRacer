@@ -94,7 +94,7 @@ describe('the way through a tour', () => {
     let state = start();
     for (let i = 0; i < small.encores; i++) state = useEncore(state);
     expect(state.encores).toBe(0);
-    expect(useEncore(state)).toBe(state);
+    expect(useEncore(state)).toEqual(state);
     const over = recordStop(state, timeUp());
     expect(over.cut).toBe(true);
     expect(isOver(small, over)).toBe(true);

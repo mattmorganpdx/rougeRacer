@@ -7,7 +7,6 @@ import { formatTime, placeName } from './format';
 import { logo } from './logo';
 import { TourHistory } from './tour-history';
 import { tally } from './venue-marks';
-import { videoTitle } from './video';
 
 const CONTROLS: [caps: Caps, label: string][] = [
   [CAPS.steer, 'STEER'],
@@ -39,7 +38,7 @@ export const titleMenu = (onTour: boolean, videos = false, toured = false): { ac
 
 /** The Music Videos that have been seen, with their best grades: SOFT FOCUS · A */
 export const videoMenu = (videos: GameView['videos']): { stage: string; label: string }[] =>
-  Object.keys(STAGES).filter((stage) => videos[stage]).map((stage) => ({ stage, label: `${videoTitle(stage)} · ${videos[stage]}` }));
+  Object.keys(STAGES).filter((stage) => videos[stage]).map((stage) => ({ stage, label: `${STAGES[stage].title.toUpperCase()} · ${videos[stage]}` }));
 
 export class TitleScreen {
   private menu: HTMLElement;

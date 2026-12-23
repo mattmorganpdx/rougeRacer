@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEvents } from '../core/events';
 import { ROSTER } from '../race/roster';
-import { loadPlayerLines } from './lines';
+import { loadLines } from './lines';
 import { seeded } from './seeded';
 import { type TimedEvent, transcribe } from './transcript';
 
-await loadPlayerLines();
+await loadLines();
 
 const at = <K extends keyof GameEvents>(t: number, type: K, payload: GameEvents[K]) => ({ t, type, payload }) as TimedEvent;
 const place = (t: number, position: number, previous: number, rival: string | null) =>

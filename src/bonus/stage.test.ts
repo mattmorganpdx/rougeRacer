@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { EventBus, type GameEvents } from '../core/events';
 import { BONUS_BOTS, BonusBot, playBonus, steerOnly } from '../dev/bonus-bot';
 import { ROSTER } from '../race/roster';
-import { createBonus, LAYERS, STAGES } from '.';
+import { createBonus, LAYERS, loadStages, STAGES } from '.';
 import { gradeOf, rewardFor } from './grade';
 import { WINDOW } from './stage';
+
+await loadStages();
 
 const DT = 1 / 60;
 const EVENTS = ['bonusGate', 'bonusHold', 'bonusComboLost', 'bonusShowtime', 'bonusDrop'] as const;

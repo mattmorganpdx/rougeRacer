@@ -79,7 +79,7 @@ export class TourBook {
   }
 
   private readTour(saved: unknown): TourState | null {
-    const { tour, driver, difficulty, seed, encores, results, bonuses, cut } = Object(saved) as Partial<Record<keyof TourState, unknown>>;
+    const { tour, driver, difficulty, seed, encores, results, bonuses, cut, underway } = Object(saved) as Partial<Record<keyof TourState, unknown>>;
     const sound =
       tour === this.def.id &&
       this.isDriver(driver) &&
@@ -89,10 +89,17 @@ export class TourBook {
       typeof cut === 'boolean' &&
       Array.isArray(results) &&
       results.length <= stopsOf(this.def).length &&
-      results.every(isResult) &&
+      results.every((r) => isResult(r) && r.order.includes(driver)) &&
       Array.isArray(bonuses) &&
+      bonuses.length <= this.bonusesBy(results.length) &&
       bonuses.every(isBonus);
-    return sound ? (saved as TourState) : null;
+    // Saves from before there was an `underway` have none.
+    return sound ? { ...(saved as TourState), underway: underway === true } : null;
+  }
+
+  /** Bonus stages that come after the first so many stops. */
+  private bonusesBy(stops: number): number {
+    return stopsOf(this.def).slice(0, stops).filter((s) => s.bonus).length;
   }
 
   private isDriver(id: unknown): id is string {
@@ -106,7 +113,7 @@ export class TourBook {
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
-function isResult(saved: unknown): boolean {
+function isResult(saved: unknown): saved is StopResult {
   const { outcome, order, fastest } = Object(saved) as Partial<Record<keyof StopResult, unknown>>;
   const known = outcome === 'finish' || outcome === 'timeUp';
   return known && Array.isArray(order) && order.every((id) => typeof id === 'string') && (fastest === null || typeof fastest === 'string');

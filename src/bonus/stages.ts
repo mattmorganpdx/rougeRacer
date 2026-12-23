@@ -4,6 +4,7 @@ import type { StageDef } from './types';
 export const STAGES: Readonly<Record<string, StageDef>> = {
   'video-1': {
     id: 'video-1',
+    title: 'Soft Focus',
     song: 'softfocus',
     lanes: 3,
     seed: 1,
@@ -18,6 +19,7 @@ export const STAGES: Readonly<Record<string, StageDef>> = {
   },
   'video-2': {
     id: 'video-2',
+    title: 'Rewind Me',
     song: 'rewindme',
     lanes: 5,
     seed: 2,

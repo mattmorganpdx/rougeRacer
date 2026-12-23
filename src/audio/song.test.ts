@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { atNight, compose, midiToHz, noteToMidi, pitchClass, type Song, type SongNote, STEPS_PER_BAR } from './song';
 import { SONGS, songFor } from './songs';
+import { VIDEO_SONGS } from './songs/videos';
 import { boardwalk } from './songs/boardwalk';
 
 const allSteps = (song: Song) => Array.from({ length: song.steps }, (_, step) => ({ step, notes: song.notesAt(step) }));
@@ -21,7 +22,7 @@ describe('note names', () => {
 });
 
 /** What the game counts on in any song. */
-describe.each(Object.entries(SONGS))('the song %s', (_, song) => {
+describe.each(Object.entries({ ...SONGS, ...VIDEO_SONGS }))('the song %s', (_, song) => {
   it('is long enough not to wear thin, and loops in both directions', () => {
     expect(song.steps * song.stepSeconds).toBeGreaterThan(40);
     expect(song.stepSeconds).toBeCloseTo(15 / song.bpm);

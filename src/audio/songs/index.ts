@@ -3,20 +3,19 @@ import { backlot } from './backlot';
 import { boardwalk } from './boardwalk';
 import { galleria } from './galleria';
 import { laserpeak } from './laserpeak';
-import { rewindme } from './rewindme';
-import { softfocus } from './softfocus';
 import { zingers } from './zingers';
 
-/** By `TrackDef.song` or `StopDef.song`, and of the Music Videos by `StageDef.song`. */
-export const SONGS: Readonly<Record<string, Song>> = {
+/** By `TrackDef.song` or `StopDef.song`. */
+export const SONGS: Record<string, Song> = {
   boardwalk,
   galleria,
   laserpeak,
   backlot,
-  softfocus,
-  rewindme,
   zingers,
 };
+
+/** Puts in some that were not needed from the start. */
+export const addSongs = (more: Readonly<Record<string, Song>>): void => void Object.assign(SONGS, more);
 
 const nights = new Map<string, Song>();
 

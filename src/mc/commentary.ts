@@ -469,7 +469,8 @@ export class Commentary {
 
   private cue(category: McCategory, variant?: Variant, facts: McFacts = {}): void {
     const rule = RULES[category];
-    if (!this.ready(category) || this.lines[category].length === 0) return;
+    // Part of the bank may still be on its way.
+    if (!this.ready(category) || !this.lines[category]?.length) return;
     if (this.queue.some((c) => c.category === category)) return;
     if (rule.supersedes) this.dropQueued(rule.supersedes);
     const own = [variant].flat().map((v) => `${category}.${v}` as McSlot);

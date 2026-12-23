@@ -1,4 +1,4 @@
-import { SONGS, songFor } from '../audio/songs';
+import { songFor } from '../audio/songs';
 import { STAGES } from '../bonus';
 import type { DriverDef } from '../race/roster';
 import type { VenueDef } from '../track/types';
@@ -24,7 +24,7 @@ export function creditsFor(player: Pick<DriverDef, 'name'>, roster: readonly Dri
     { title: 'STARRING', lines: [player.name] },
     ...bands.map((band): CreditBlock => ({ title: BANDS[band], lines: roster.filter((d) => d.band === band).map(partOf) })),
     { title: 'YOUR HOSTS', lines: [['Hype, hair and snacks', 'Rex Rialto'], ['Everything else', 'SYNTHIA']] },
-    { title: 'SONGS', lines: venues.map((v): [string, string] => [songFor(v.standard).title, v.name]).concat(Object.values(STAGES).map(({ song }) => [SONGS[song].title, 'Music Video'])) },
+    { title: 'SONGS', lines: venues.map((v): [string, string] => [songFor(v.standard).title, v.name]).concat(Object.values(STAGES).map(({ title }) => [title, 'Music Video'])) },
     { title: 'DIRTY TRICKS', lines: [['Gadgets', 'Gearweasel'], ['Expenses', 'Derek Payola'], ['Saw nothing', 'The Stewards'], ['Cones', 'As themselves']] },
     { title: 'SORRY TO HAVE MISSED IT', lines: ['Jess Bright'] },
     { title: 'SPECIAL THANKS', lines: ['The van', 'The other van', 'Whoever fed the stewards', "Rex's mother, on line two"] },

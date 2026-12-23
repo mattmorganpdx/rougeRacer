@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BonusStage } from '../bonus';
+import { type BonusStage, loadStages } from '../bonus';
 import { BONUS_BOTS, BonusBot, steerOnly } from '../dev/bonus-bot';
 import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import type { KeyValueStore } from '../race/records';
@@ -9,6 +9,8 @@ import { recordStop } from '../race/tour';
 import type { Track } from '../track/types';
 import { EventBus, type GameEvents } from './events';
 import { Game, type GameOptions } from './game';
+
+await loadStages();
 
 const DT = 1 / 60;
 
@@ -159,7 +161,30 @@ describe('pausing a bonus stage', () => {
     game.retry();
     expect([game.phase, game.bonus === stage, game.bonus!.time < 0, game.tour!.state.encores]).toEqual(['bonus', false, true, encores]);
     play();
-    expect(graded[0].grade).toBe('S');
+    // Which is what an S on a first take is for.
+    expect(graded[0]).toMatchObject({ grade: 'S', points: 3, encores: 0 });
+    expect(game.tour!.state).toMatchObject({ encores, underway: false });
+  });
+
+  it('is still a first take as long as there has been nothing to do', () => {
+    const { game, run, graded, play } = setup();
+    game.resumeTour();
+    run(4);
+    game.pause();
+    run(0.5);
+    game.retry();
+    expect(game.bonus!.retake).toBe(false);
+    play();
+    expect(graded[0].encores).toBe(1);
+  });
+
+  it('cannot be had fresh by leaving it either', () => {
+    const { store } = paused();
+    const { game, play, graded } = setup({ store });
+    game.resumeTour();
+    expect(game.bonus!.retake).toBe(true);
+    play();
+    expect(graded[0]).toMatchObject({ grade: 'S', points: 3, encores: 0 });
   });
 
   it('can go to the title, where the tour comes back to it', () => {

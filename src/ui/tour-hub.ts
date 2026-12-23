@@ -1,5 +1,6 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
+import type { Options, StoryOption } from '../core/options';
 import { tauntFor } from '../mc/story';
 import { legOf } from '../race/tour';
 import { CAPS, el, prompt, Readout } from './dom';
@@ -11,7 +12,11 @@ export interface HubActions {
   race(): void;
   abandon(): void;
   title(): void;
+  /** All of the story, only what is new, or none. */
+  changeStory(): void;
 }
+
+const STORY: Record<StoryOption, string> = { new: 'STORY: WHAT IS NEW', all: 'STORY: ALL OF IT', off: 'STORY: OFF' };
 
 /** Milliseconds in which giving up has to be confirmed. */
 const SURE = 3000;
@@ -32,10 +37,13 @@ export class TourHub {
   private table: TourTable;
   private go: Readout;
   private giveUp: Readout;
+  private story: Readout;
   private armed: ReturnType<typeof setTimeout> | null = null;
   private shown: GameView['tour'] = null;
+  /** Coming back has taken an encore. */
+  private charged = false;
 
-  constructor(bus: EventBus, root: HTMLElement, private actions: HubActions) {
+  constructor(bus: EventBus, root: HTMLElement, private actions: HubActions, private options: Options) {
     const screen = (this.screen = el('rr-screen rr-hub', root));
     screen.hidden = true;
     const head = el('rr-tour-head', screen);
@@ -64,8 +72,13 @@ export class TourHub {
     const prompts = el('rr-prompts', foot);
     this.giveUp = prompt(prompts, CAPS.retry, '', () => this.abandon());
     prompt(prompts, CAPS.back, 'TITLE', actions.title);
+    this.story = prompt(prompts, CAPS.next, '', actions.changeStory);
     this.disarm();
-    bus.on('phase', () => this.disarm());
+    bus.on('phase', ({ phase }) => {
+      this.disarm();
+      if (phase !== 'tour') this.charged = false;
+    });
+    bus.on('encoreUsed', () => (this.charged = true));
   }
 
   /** Asks first. */
@@ -86,6 +99,7 @@ export class TourHub {
     this.screen.hidden = !tour?.next || behind;
     if (phase !== 'tour' || tour?.next?.kind !== 'stop') return;
     this.go.set(ready ? 'RACE!' : 'LOADING...');
+    this.story.set(STORY[this.options.story]);
     if (tour === this.shown) return;
     this.shown = tour;
     const { def, state, next, rival } = tour;
@@ -95,7 +109,7 @@ export class TourHub {
     this.name.set(name);
     this.name.el.style.fontSize = `${Math.min(1.05, 24 / name.length).toFixed(2)}em`;
     this.facts.set(`${track.def.laps} LAPS · ${(track.length / 1000).toFixed(1)} KM · DIRTY TRICKS ${'!'.repeat(next.stop.tricks) || 'NONE'}`);
-    this.encores.set(`ENCORES LEFT: ${state.encores}`);
+    this.encores.set(`ENCORES LEFT: ${state.encores}${this.charged ? ' · LEAVING TOOK ONE' : ''}`);
     this.map.fill(tour, venues);
     this.table.fill(tour, roster);
     this.rival.hidden = rival === null;

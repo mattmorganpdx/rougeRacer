@@ -34,7 +34,7 @@ const kinds = await page.evaluate(async ({ driver, profile, own, night, calm }) 
   const stop = { venue: 'neon-boardwalk', variant: night ? 'night' : 'standard', field: ROSTER.map((d) => d.id), tricks: 3 };
   const tour = { ...GLAMOUR_PRIX, legs: [{ ...GLAMOUR_PRIX.legs[1], stops: [stop] }] };
   const bus = new EventBus();
-  const options = { reducedFlashing: calm, toggleFlashing() {} };
+  const options = { reducedFlashing: calm, story: 'off', toggleFlashing() {} };
   const game = new Game({ roster: ROSTER, bus, tour, track: night ? 'neon-boardwalk:night' : 'neon-boardwalk' });
   await loadTheme(game.track.def.theme);
   await import('/src/render/tricks/index.ts');

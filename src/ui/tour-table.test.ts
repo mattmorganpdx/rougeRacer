@@ -5,7 +5,6 @@ import { bandStandings, recordBonus, recordStop, startTour, type StopResult, typ
 import { venues } from '../track/tracks';
 import { creditsFor } from './credits';
 import { Reel } from './reel';
-import { isSeen, markSeen } from './story-seen';
 import { titleMenu } from './title';
 import { gainText } from './tour-gain';
 import { historyRows } from './tour-history';
@@ -138,16 +137,6 @@ describe('a reel', () => {
   });
 });
 
-describe('what has been told', () => {
-  it('is remembered for this stop of this tour, and no other', () => {
-    const state = start();
-    expect(isSeen(state)).toBe(false);
-    markSeen(state);
-    expect(isSeen(state)).toBe(true);
-    expect(isSeen(recordStop(state, stop()))).toBe(false);
-    expect(isSeen({ ...state, seed: 1 })).toBe(false);
-  });
-});
 
 describe('the credits', () => {
   it('have everybody in them, and a song for every venue', () => {

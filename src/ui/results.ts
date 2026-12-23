@@ -120,14 +120,14 @@ export class ResultsScreen {
   }
 
   private turn(standings: boolean): void {
-    const { mode, canRetry } = this.game;
     this.boards.hidden = standings;
     this.tally.root.hidden = !standings;
-    if (mode === 'tour') this.prompts.tour.set(!standings ? 'STANDINGS' : canRetry ? 'TAKE THE ZERO' : 'CONTINUE');
   }
 
   /** Call once per rendered frame. */
   update(): void {
+    const { mode, canRetry, ready } = this.game;
+    if (mode === 'tour') this.prompts.tour.set(this.tally.root.hidden ? 'STANDINGS' : canRetry ? 'TAKE THE ZERO' : ready ? 'CONTINUE' : 'LOADING...');
     this.tally.update();
   }
 

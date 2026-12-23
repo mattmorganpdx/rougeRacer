@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadStages } from '../bonus';
 import type { CarInput, CarState } from '../car/types';
 import { GLAMOUR_PRIX } from '../race/glamour-prix';
 import type { KeyValueStore } from '../race/records';
@@ -7,6 +8,8 @@ import type { TourDef } from '../race/tour';
 import type { UnlockRule } from '../race/unlocks';
 import { EventBus, type GameEvents } from './events';
 import { Game, type GameOptions } from './game';
+
+await loadStages();
 
 const DT = 1 / 60;
 const idle: CarInput = { throttle: 0, brake: 0, steer: 0, showtime: false };
@@ -71,7 +74,7 @@ function setup(options: Partial<GameOptions> = {}) {
     until('tour');
   };
   const of = <K extends keyof GameEvents>(type: K) => events.filter(([t]) => t === type).map(([, e]) => e as GameEvents[K]);
-  return { game, bus, log, run, until, race, onward, of };
+  return { game, bus, log, events, run, until, race, onward, of };
 }
 
 describe('a tour', () => {
@@ -253,12 +256,21 @@ describe('running out of time on tour', () => {
     game.startTour('glim', 'headliner');
     game.nextStop();
     until('racing');
+    // Nothing has come of it yet, so it is free.
     game.pause();
     run(0.5);
-    expect(game.canRetry).toBe(true);
+    expect([game.canRetry, game.retryCosts]).toEqual([true, false]);
+    game.retry();
+    expect([game.phase, game.tour?.state.encores]).toEqual(['countdown', 1]);
+    until('racing');
+    run(4, go);
+    game.pause();
+    run(0.5);
+    expect([game.canRetry, game.retryCosts]).toEqual([true, true]);
     game.retry();
     expect([game.phase, game.tour?.state.encores]).toEqual(['countdown', 0]);
     until('racing');
+    run(4, go);
     game.pause();
     run(0.5);
     game.retry();
@@ -284,6 +296,73 @@ describe('a saved tour', () => {
     expect(next.of('tourStarted')).toEqual([{ driver: 'kit', difficulty: 'legend', resumed: true }]);
     expect([next.game.phase, next.game.driver.id, next.game.track.def.name]).toEqual(['tour', 'kit', 'Galleria Loop']);
     expect(next.of('stopAnnounced')[0].stop).toBe(1);
+  });
+
+  /** Left at some moment, by closing the page or from the pause screen, and gone on with. */
+  const leave = (during: (s: ReturnType<typeof setup>) => void, quit = false) => {
+    const store = memory();
+    const before = setup({ store });
+    during(before);
+    if (!quit) {
+      const next = setup({ store });
+      next.game.resumeTour();
+      return next;
+    }
+    before.run(0.5);
+    before.game.quit();
+    before.events.length = 0;
+    before.game.resumeTour();
+    return before;
+  };
+  const startStop = ({ game, until }: ReturnType<typeof setup>) => {
+    game.startTour('kit', 'headliner');
+    game.nextStop();
+    until('racing');
+  };
+  /** Past the first checkpoint, and not round yet. */
+  const farAlong = (s: ReturnType<typeof setup>) => {
+    startStop(s);
+    s.run(4, go);
+    expect(s.game.race.lap).toBe(1);
+  };
+  const paused = (during: typeof startStop) => (s: ReturnType<typeof setup>) => {
+    during(s);
+    s.game.pause();
+  };
+
+  it.each<[string, (s: ReturnType<typeof setup>) => void, boolean, Game['phase'], number, number]>([
+    ['at the hub', ({ game }) => game.startTour('kit', 'headliner'), false, 'tour', 0, 1],
+    ['in the countdown', ({ game }) => (game.startTour('kit', 'headliner'), game.nextStop()), false, 'tour', 0, 1],
+    ['on the way to the first checkpoint', startStop, false, 'tour', 0, 1],
+    ['from the pause screen before it', paused(startStop), true, 'tour', 0, 1],
+    ['further along, for an encore', farAlong, false, 'tour', 0, 0],
+    ['from the pause screen there, for an encore', paused(farAlong), true, 'tour', 0, 0],
+    ['on the results', (s) => (s.game.startTour('kit', 'headliner'), s.race()), false, 'bonus', 1, 1],
+    ['on the results, out of time', (s) => (s.game.startTour('kit', 'headliner'), s.race(idle)), false, 'bonus', 1, 1],
+    ['in the bonus stage', (s) => (s.game.startTour('kit', 'headliner'), s.race(), s.run(1.1), s.game.confirm(), s.run(20)), false, 'bonus', 1, 1],
+  ])('left %s goes on from there', (_, during, quit, phase, stops, encores) => {
+    const { game, of } = leave(during, quit);
+    expect(game.phase).toBe(phase);
+    expect(game.tour?.state).toMatchObject({ encores, results: { length: stops } });
+    expect(of('encoreUsed')).toEqual(encores === 0 ? [{ left: 0 }] : []);
+  });
+
+  it('charges once for a race that was left, and nothing when there is nothing left to charge', () => {
+    const store = memory();
+    farAlong(setup({ store }));
+    const second = setup({ store });
+    second.game.resumeTour();
+    expect(second.game.tour?.state).toMatchObject({ encores: 0, underway: false });
+    const third = setup({ store });
+    third.game.resumeTour();
+    expect(third.of('encoreUsed')).toEqual([]);
+    third.game.nextStop();
+    third.until('racing');
+    third.run(4, go);
+    const fourth = setup({ store });
+    fourth.game.resumeTour();
+    expect([fourth.game.phase, fourth.game.tour?.state.encores, fourth.game.tour?.state.cut]).toEqual(['tour', 0, false]);
+    expect(fourth.of('encoreUsed')).toEqual([]);
   });
 
   it('comes back to a bonus stage that was still to come', () => {

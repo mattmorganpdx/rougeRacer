@@ -1,11 +1,12 @@
 import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
+import type { Options } from '../core/options';
 import { storyFor, type StoryLine } from '../mc/story';
 import { rexPortrait, synthiaPortrait } from '../mc/portraits';
 import { CAPS, el, prompt, Readout } from './dom';
 import { portrait } from './portraits';
 import { Reel } from './reel';
-import { isSeen, markSeen } from './story-seen';
+import { StorySeen } from './story-seen';
 import { stopCount, stopName } from './tour-table';
 
 /** The longest step the typing takes, so that a slow frame does not swallow a line. */
@@ -32,8 +33,9 @@ export class StoryScreen {
   /** What `said` was filled for. */
   private drawn = -1;
   private lastFrame = 0;
+  private seen = new StorySeen();
 
-  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private onOpen: () => void) {
+  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private options: Options, private onOpen: () => void) {
     const screen = (this.screen = el('rr-screen rr-story', root));
     screen.hidden = true;
     const head = el('rr-tour-head', screen);
@@ -70,10 +72,11 @@ export class StoryScreen {
 
   private open(): void {
     const { tour, roster, venues } = this.game;
-    if (tour?.next?.kind !== 'stop' || isSeen(tour.state)) return;
-    const exchanges = storyFor(tour, roster);
+    const { story } = this.options;
+    if (tour?.next?.kind !== 'stop' || story === 'off' || this.seen.isAt(tour.state)) return;
+    const exchanges = storyFor(tour, roster).filter((e) => story === 'all' || !this.seen.isTold(e));
+    this.seen.moveTo(tour.state);
     if (exchanges.length === 0) return;
-    markSeen(tour.state);
     this.reel = new Reel(exchanges);
     this.drawn = -1;
     this.lastFrame = performance.now();
@@ -126,6 +129,7 @@ export class StoryScreen {
     if (reel.at !== this.drawn) {
       this.drawn = reel.at;
       this.draw(reel.exchange.lines);
+      this.seen.tell(reel.exchange);
       [...this.pips.children].forEach((pip, i) => pip.classList.toggle('rr-lit', i <= reel.at));
       this.go.set(reel.at === reel.exchanges.length - 1 ? 'TO THE STAGE' : 'NEXT');
     }

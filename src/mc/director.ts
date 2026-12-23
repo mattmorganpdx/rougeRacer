@@ -1,7 +1,7 @@
 import type { EventBus } from '../core/events';
 import { CaptionCards } from './captions';
 import { Commentary, type CommentaryOptions } from './commentary';
-import { loadPlayerLines } from './lines';
+import { loadLines } from './lines';
 import type { McCaption } from './types';
 
 /** Rex & SYNTHIA on air: the pure `Commentary` picks the lines, `CaptionCards` shows them. */
@@ -17,7 +17,7 @@ export class McDirector {
     this.commentary = new Commentary(bus, options);
     this.cards = new CaptionCards(root);
     this.commentary.onCaption((c) => (this.unread = c));
-    void loadPlayerLines().then(() => this.commentary.refresh());
+    void loadLines().then(() => this.commentary.refresh());
   }
 
   get current(): McCaption | null {

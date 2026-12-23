@@ -14,4 +14,5 @@ const REWARD: Readonly<Record<Grade, Pick<BonusResult, 'points' | 'encores'>>> =
 
 export const gradeOf = (accuracy: number): Grade => TAKES.find(([, least]) => accuracy >= least - 1e-9)![0];
 
-export const rewardFor = (stage: string, grade: Grade): BonusResult => ({ stage, grade, ...REWARD[grade] });
+/** An encore only comes of a first take. */
+export const rewardFor = (stage: string, grade: Grade, retake = false): BonusResult => ({ stage, grade, ...REWARD[grade], ...(retake && { encores: 0 }) });

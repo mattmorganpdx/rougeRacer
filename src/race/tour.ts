@@ -65,6 +65,11 @@ export interface TourState {
   bonuses: readonly BonusResult[];
   /** Ended early: the last of the `results` ran out of time with no encores left. */
   cut: boolean;
+  /**
+   * What comes next has been begun, and got somewhere: past the first checkpoint, or the first gate of a bonus stage. From then on it
+   * cannot be begun again for nothing, by leaving it any more than by starting over.
+   */
+  underway?: boolean;
 }
 
 export type NextUp = { kind: 'stop'; index: number; stop: StopDef } | { kind: 'bonus'; stage: string };
@@ -126,6 +131,7 @@ export const startTour = (def: TourDef, driver: string, difficulty: TourDifficul
   results: [],
   bonuses: [],
   cut: false,
+  underway: false,
 });
 
 /** Put the next stop behind the player. Out of time without an encore left is the end of the tour. */
@@ -133,16 +139,30 @@ export const recordStop = (state: TourState, result: StopResult): TourState => (
   ...state,
   results: [...state.results, result],
   cut: result.outcome === 'timeUp' && state.encores === 0,
+  underway: false,
 });
 
 export const recordBonus = (state: TourState, result: BonusResult): TourState => ({
   ...state,
   encores: state.encores + result.encores,
   bonuses: [...state.bonuses, result],
+  underway: false,
 });
 
-/** Pay for another go at the next stop. Changes nothing without one left. */
-export const useEncore = (state: TourState): TourState => (state.encores > 0 ? { ...state, encores: state.encores - 1 } : state);
+/** Pay for another go at the next stop. Without one left there is nothing to pay with. */
+export const useEncore = (state: TourState): TourState => ({ ...state, encores: Math.max(0, state.encores - 1), underway: false });
+
+/** What comes next has got somewhere. */
+export const getGoing = (state: TourState): TourState => ({ ...state, underway: true });
+
+/**
+ * Somebody is back who left. If that was in the middle of a race it is an encore to drive it again, as it would have been to start it
+ * over; with none left it is free, so that a page that crashes never ends a tour. A bonus stage stays `underway`: see `createBonus`.
+ */
+export function comeBack(def: TourDef, state: TourState): { state: TourState; paid: boolean } {
+  if (!state.underway || nextUp(def, state)?.kind !== 'stop') return { state, paid: false };
+  return { state: useEncore(state), paid: state.encores > 0 };
+}
 
 /** The last stop never happened. For an encore after running out of time in it. */
 export const takeBack = (state: TourState): TourState => ({ ...state, results: state.results.slice(0, -1) });
