@@ -7,7 +7,7 @@ export const boardwalk: readonly VenueBank[] = [
     lines: {
       venueIntro: [
         both('Neon Boardwalk! Mind the seagulls!', 'They have been briefed. They did not take notes.'),
-        both('The Boardwalk! Where I met Jess! Or Glim!', 'It was a Tuesday. It was both.'),
+        both('The Boardwalk! Where I met Jess! Or Glim!', 'It was a Tuesday. You have never been sure.'),
         both('There is a road THROUGH the pier! Who does that?', 'The arcade was asked. It said yes to the noise.'),
         synthia('Neon Boardwalk. Sand, sea, and a hairpin with a view.'),
       ],
@@ -66,7 +66,7 @@ export const boardwalk: readonly VenueBank[] = [
     variants: ['standard', 'reverse', 'extended'],
     lines: {
       raceStart: [
-        rex("Pink car, orange sky, I'm already crying!"),
+        rex("Pink hair, orange sky, I'm already crying!"),
       ],
       lead: [
         both('Nothing ahead of her but sunset!', 'And corners. Please mention the corners.'),

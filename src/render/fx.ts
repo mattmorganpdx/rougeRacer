@@ -58,6 +58,8 @@ export class Particles {
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * mv;
             gl_PointSize = info.x >= 1.0 ? 0.0 : max(1.0, info.y * scale / max(0.1, -mv.z));
+            // A star that flies into the lens would light up the whole picture. This is a sixth of its height.
+            if (info.z > 0.5) gl_PointSize = min(gl_PointSize, scale * 0.2);
             if (info.z > 1.5) gl_PointSize = min(gl_PointSize, 6.0);
             if (info.x >= 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           }`,

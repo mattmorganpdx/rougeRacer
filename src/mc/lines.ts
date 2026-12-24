@@ -133,8 +133,8 @@ export const LINES = {
   ],
   glamFull: [
     both("The meter's full! It's glowing at me!", 'It is glowing at everyone.'),
-    both("That's maximum glam! Is that safe?", 'Nobody has ever asked before.'),
-    synthia('Glam at one hundred percent. Do press the button.'),
+    both("That's maximum glam! Is that safe?", 'Safe was not in the brief.'),
+    synthia('Glam at one hundred per cent. Do press the button.'),
     synthia('Meter full. I have stars waiting.'),
   ],
   showtime: [
@@ -151,7 +151,7 @@ export const LINES = {
     synthia('Chequered flag. The encore begins at nine.'),
   ],
   newRecord: [
-    both("Nobody's ever gone that fast! Nobody!", 'I checked. Nobody has.'),
+    both("That's a RECORD! Somebody frame the CLOCK!", 'I would rather it stayed on the wall.'),
     synthia('The record is yours. I have retired the old one.'),
     synthia('A new record. I shall pretend I predicted it.'),
   ],

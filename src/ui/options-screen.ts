@@ -5,6 +5,8 @@ import { button, CAPS, el, mark, prompt, Readout } from './dom';
 import { type OptionRow, PAGES } from './option-rows';
 import { TIMING_STEP, timingText } from './pause';
 import { Preview } from './preview';
+import type { CreditBlock } from './credits';
+import { type Leaflet, LEAFLETS, Reader } from './reader';
 import { RemapPage } from './remap';
 import type { SoundControl } from './ui';
 import './options.css';
@@ -18,6 +20,7 @@ export interface OptionsParts {
   input: Pick<Input, 'ask'>;
   sound: Pick<SoundControl, 'cue'>;
   forgetRecords(): void;
+  credits(): readonly CreditBlock[];
 }
 
 interface Drawn {
@@ -52,8 +55,12 @@ export class OptionsScreen {
   private drawn: Drawn[] = [];
   private remap: RemapPage;
   private preview: Preview;
+  private reader: Reader;
+  private title: Readout;
   private help: Readout;
   private at = 0;
+  /** The leaflet last opened. */
+  private reading: Leaflet = 'how';
   private armed: ReturnType<typeof setTimeout> | null = null;
   /** What had the focus before. */
   private before: Element | null = null;
@@ -62,7 +69,8 @@ export class OptionsScreen {
     const root = (this.root = mark(el('rr-settings', parent), 'dialog', 'Options'));
     root.hidden = true;
     const head = el('rr-settings-head', root);
-    mark(el('rr-headline', head, 'OPTIONS'), 'heading');
+    this.title = new Readout('rr-headline', head, 'OPTIONS');
+    mark(this.title.el, 'heading');
     const tabs = mark(el('rr-settings-tabs', head), 'tablist');
     this.tabs = TITLES.map((title, i) => {
       const tab = mark(button('rr-settings-tab', tabs, () => this.show(i, true)), 'tab');
@@ -80,6 +88,7 @@ export class OptionsScreen {
     this.remap = new RemapPage(this.pages[TITLES.indexOf(CONTROLS)], options, parts.input, (text) => this.help.set(text));
     this.preview = new Preview(body);
 
+    this.reader = new Reader(root, parts.credits);
     const foot = el('rr-settings-foot', root);
     this.help = new Readout('rr-settings-help', foot);
     mark(this.help.el, 'status');
@@ -106,8 +115,10 @@ export class OptionsScreen {
     this.show(this.at, true);
   }
 
+  /** What there is to read, if it is up, and otherwise the whole of it. */
   close(): void {
     if (!this.isOpen) return;
+    if (this.reader.isOpen) return this.read(null);
     this.remap.leave();
     this.disarm();
     this.root.hidden = true;
@@ -118,17 +129,20 @@ export class OptionsScreen {
 
   /** On to the next page. */
   turn(): void {
+    if (this.reader.isOpen) return;
     this.show((this.at + 1) % TITLES.length, true);
   }
 
   /** Confirm by way of the game: a key on a button is the browser's own business. */
   confirm(): void {
-    if (this.focused) this.focused.click();
+    if (this.reader.isOpen) this.read(null);
+    else if (this.focused) this.focused.click();
     else this.focusFirst();
   }
 
   move(across: number, along: number): void {
     if (this.remap.asking) return;
+    if (this.reader.isOpen) return this.reader.scroll(along || across);
     const { focused } = this;
     if (!focused) return this.focusFirst();
     const tab = this.tabs.indexOf(focused);
@@ -196,10 +210,10 @@ export class OptionsScreen {
     const root = el('rr-set', page);
     root.tabIndex = 0;
     root.hidden = row.kind === 'fullscreen' && !canFill();
-    mark(root, row.kind === 'switch' || row.kind === 'fullscreen' ? 'switch' : row.kind === 'forget' ? 'button' : row.kind === 'level' ? 'slider' : 'spinbutton', row.label.toLowerCase());
+    mark(root, row.kind === 'switch' || row.kind === 'fullscreen' ? 'switch' : row.kind === 'forget' || row.kind === 'read' ? 'button' : row.kind === 'level' ? 'slider' : 'spinbutton', row.label.toLowerCase());
     el('rr-set-label', root, row.label);
     const control = el('rr-set-control', root);
-    const steps = row.kind !== 'switch' && row.kind !== 'fullscreen' && row.kind !== 'forget';
+    const steps = row.kind !== 'switch' && row.kind !== 'fullscreen' && row.kind !== 'forget' && row.kind !== 'read';
     const arrow = (step: number) => {
       const node = button('rr-set-arrow', control, () => this.change(row, step));
       node.append(step < 0 ? '◄' : '►');
@@ -226,7 +240,17 @@ export class OptionsScreen {
   /** Confirm on a row: the other of two, or the next of several. A level takes left and right. */
   private press(row: OptionRow): void {
     if (row.kind === 'forget') this.forget();
+    else if (row.kind === 'read') this.read(row.leaflet);
     else if (row.kind !== 'level' && row.kind !== 'timing') this.change(row, 1);
+  }
+
+  /** Opens one of the leaflets, or goes back to the row of the one that was open. */
+  private read(leaflet: Leaflet | null): void {
+    this.reader.show(leaflet);
+    this.title.set(leaflet ? LEAFLETS[leaflet] : 'OPTIONS');
+    this.help.set('');
+    if (leaflet) this.reading = leaflet;
+    else this.drawn.find(({ row }) => row.kind === 'read' && row.leaflet === this.reading)?.root.focus();
   }
 
   private change(row: OptionRow, step: number): void {
@@ -278,7 +302,8 @@ export class OptionsScreen {
         const text = timingText(options.timing);
         value.set(text);
         range(root, options.timing, -MOST_TIMING, MOST_TIMING, text);
-      } else value.set(this.armed === null ? '' : 'SURE?');
+      } else if (row.kind === 'read') value.set('►');
+      else value.set(this.armed === null ? '' : 'SURE?');
     }
     this.remap.fill();
     this.preview.fill(options);

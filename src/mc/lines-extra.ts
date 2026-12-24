@@ -28,7 +28,7 @@ export const EXTRA_LINES: McBank = {
     both('Is time supposed to go UP?', 'Only here. Do not tell the other clocks.'),
   ],
   driftWall: [
-    both('And the wall came out of NOWHERE!', 'It has been there all week.'),
+    both('I blinked! Did the wall MOVE?', 'No. It is very good at that.'),
     synthia('A slide of two halves. The second was masonry.'),
   ],
   standings: [

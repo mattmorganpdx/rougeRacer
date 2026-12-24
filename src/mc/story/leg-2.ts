@@ -48,7 +48,7 @@ export const legTwo: LegStory = {
       misfires: [
         say(rex('Even the Misfires are checking under their OWN cars now!'), synthia('Gearweasel has not been paid. It is wise to look.')),
         say(rex("I should be DELIGHTED! Why am I worried about a MISFIRE?"), synthia('It is called a conscience. I have turned it up a little.')),
-        say(rex("I'm making a LIST! Glim and Jess have the same MUG!"), synthia('There are many mugs, Rex. I am speaking to one.')),
+        say(rex("I'm making a LIST! Glim and Jess have the same MUG!"), synthia('There are many mugs, Rex. Do keep going.')),
       ],
       zingers: [
         say(rex('The stewards tried to bribe a ZINGER! It went the wrong WAY!'), synthia('They now own a very large painting, and no money.')),
@@ -76,7 +76,7 @@ export const legTwo: LegStory = {
   ],
   rivals: {
     glim: [
-      say(rival("You're good. I had to redo my hair twice."), synthia('Once for each of her.')),
+      say(rival("You're good. I had to redo my hair twice."), synthia('I counted three. The third was for luck.')),
       say(rival('If anybody asks, I was never at the garage.'), rex('Which garage? WHOSE garage? Why would I ASK?')),
     ],
     kit: [

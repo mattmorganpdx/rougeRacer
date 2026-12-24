@@ -12,6 +12,6 @@ export const bouquet: TrickBank = {
     both('FLOWERS? For somebody who is CHEATING?', 'Two bunches, the same. One for each side.'),
     both('Who brings a BOUQUET to a RACE?', 'It is not a gadget, I am told. It is a gesture.'),
     synthia('Flowers, delivered at speed. The card is unsigned.'),
-    rex("You can't boo a bunch of FLOWERS! I've TRIED!"),
+    rex('Do I boo a bunch of FLOWERS? They did NOTHING!'),
   ],
 };

@@ -35,7 +35,7 @@ export const backlot: readonly VenueBank[] = [
       lapComplete: [
         both('Past the giant slate! Take two!', 'There are no second takes. There are laps.'),
         both('Round the fountain and home! What a SHOT!', 'We have it from eleven angles. Nine are of the fountain.'),
-        both('Cowboys, robots, prizes, PLANETS! In one lap!', 'And a catering truck. It is the best reviewed of them.'),
+        both('Cowboys, robots, prizes, PLANETS! In one lap!', 'And a catering truck. It is the best-reviewed of them.'),
       ],
       finalLap: [
         both('Final scene! Give it everything!', 'Please leave the prize wheel as you found it.'),
@@ -61,7 +61,7 @@ export const backlot: readonly VenueBank[] = [
         both('Five in the MORNING, Synthia! Who races at five?', 'The light is free until seven.'),
       ],
       titleIdle: [
-        both('Look at that sunrise! Is it painted?', 'That one is real. The one on stage one has more takes.'),
+        both('Look at that sunrise! Is it painted?', 'That one is real. The painted one had more takes.'),
       ],
       'countdown.retry': [
         synthia('The sun has gone back to its mark.'),
@@ -83,7 +83,7 @@ export const backlot: readonly VenueBank[] = [
     variants: ['extended'],
     lines: {
       venueIntro: [
-        both("There's a PIRATE SHIP! In a car park!", 'It is half a ship. The other half is a boat house.'),
+        both("There's a PIRATE SHIP! In a car park!", 'It is half a ship. The other half is a boathouse.'),
         both('Round the water tank! Is that a SHARK?', 'It is a fin. Nobody has asked it about the rest.'),
       ],
     },
@@ -100,7 +100,7 @@ export const backlot: readonly VenueBank[] = [
     player: 'razz',
     lines: {
       raceStart: [
-        both('Razz wants a bigger trailer!', 'It is being towed ahead of the field. By Razz.'),
+        both('Razz wants a bigger trailer!', 'It is parked across two stages. Neither is hers.'),
       ],
     },
   },

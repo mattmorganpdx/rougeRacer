@@ -27,7 +27,7 @@ export const ENDINGS: ByDriver<Readonly<Record<Ending, EndingText>>> = {
     },
     podium: {
       headline: 'ALMOST STOLEN!',
-      tale: 'An inquiry is opened into how the Misfires came so close and did not win. The Misfires opened it. Gearweasel has sent a bill, a wrench and a card with deepest sympathy.',
+      tale: 'An inquiry is opened into how the Misfires came so close and did not win. The Misfires opened it. Gearweasel has sent a bill, a spanner and a card with deepest sympathy.',
     },
     alsoRan: {
       headline: 'NOT EVEN STOLEN!',

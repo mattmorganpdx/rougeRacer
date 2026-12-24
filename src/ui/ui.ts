@@ -8,11 +8,13 @@ import type { StingerName } from '../audio/stingers';
 import type { DriverDef, LiveryId } from '../race/roster';
 import { nextVenue } from '../race/venue-pick';
 import { signature } from './cast';
+import { creditsFor } from './credits';
 import { CAPS, el, showBindings } from './dom';
 import { cssColor } from './field';
 import { Hud } from './hud';
 import { nextLivery } from './livery';
 import type { GhostScreen } from './ghost-screen';
+import { readLayout } from './keys';
 import type { Narrator } from './narrator';
 import type { OptionsScreen } from './options-screen';
 import { PauseScreen, TIMING_STEP } from './pause';
@@ -86,7 +88,7 @@ export class GameUi {
     const quit = () => game.quit();
     this.hud = new Hud(bus, ui, game, this.timing, options);
     const openSelect = () => game.openSelect();
-    this.title = new TitleScreen(bus, ui, game, { resume: () => game.resumeTour(), freeRace: openSelect, timeAttack: () => game.openSelect('timeAttack'), newTour: () => game.openSelect('tour'), options: () => this.openOptions(), video: (stage) => game.playVideo(stage) });
+    this.title = new TitleScreen(bus, ui, game, options, { resume: () => game.resumeTour(), freeRace: openSelect, timeAttack: () => game.openSelect('timeAttack'), newTour: () => game.openSelect('tour'), options: () => this.openOptions(), video: (stage) => game.playVideo(stage) });
     const choices = { select: (id: string) => game.selectDriver(id), dress: (livery: LiveryId) => game.selectLivery(livery), next: () => game.confirm(), back: quit, harder: () => game.cycleDifficulty() };
     this.select = new SelectScreen(ui, game, choices, [
       { label: 'GEARS', caps: CAPS.transmission, value: ({ transmission }) => transmission.toUpperCase(), change: () => game.toggleTransmission() },
@@ -112,12 +114,14 @@ export class GameUi {
     new DriverWipe(bus, ui, game);
     this.applyOptions();
     bus.on('optionsChanged', () => this.applyOptions());
+    void readLayout().then((found) => found && showBindings(root, options.bindings));
     bus.on('phase', () => {
-      this.settings?.close();
+      // It closes a page at a time.
+      while (this.settings?.isOpen) this.settings.close();
       this.ghosts?.close();
     });
 
-    void insist('options', () => import('./options-screen')).then(({ OptionsScreen }) => (this.settings = new OptionsScreen(bus, ui, options, { input, sound, forgetRecords: () => game.forgetRecords() })));
+    void insist('options', () => import('./options-screen')).then(({ OptionsScreen }) => (this.settings = new OptionsScreen(bus, ui, options, { input, sound, forgetRecords: () => game.forgetRecords(), credits: () => creditsFor(game.driver, game.roster.filter((d) => game.isDriverUnlocked(d.id)), game.venues) })));
     void insist('narrator', () => import('./narrator')).then(({ Narrator }) => (this.narrator = new Narrator(bus, ui, game)));
     void insist('touch controls', () => import('./touch-pads')).then(({ TouchPads }) => (this.pads = new TouchPads(ui, options, input, game, () => this.pause())));
   }
@@ -282,6 +286,6 @@ export class GameUi {
     this.tour?.update();
     this.results.update();
     this.ghosts?.update();
-    this.hud.update(this.game);
+    this.hud.update(this.game, device);
   }
 }

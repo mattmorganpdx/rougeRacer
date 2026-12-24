@@ -1,4 +1,5 @@
 import type { StingerName } from '../audio/stingers';
+import type { Leaflet } from './reader';
 import { type Choice, CHOICES, type Level, type OptionValues, type Switch } from '../core/options';
 
 interface Said {
@@ -16,6 +17,7 @@ export type OptionRow = Said &
     | { kind: 'timing' }
     | { kind: 'fullscreen' }
     | { kind: 'forget' }
+    | { kind: 'read'; leaflet: Leaflet }
   );
 
 /** Names of the choices, checked against what there is to choose. */
@@ -31,9 +33,9 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
       { kind: 'switch', name: 'muted', label: 'MUTE', help: 'No sound at all. Everything you would have heard is on the screen as well.' },
       { kind: 'level', name: 'musicVolume', label: 'MUSIC', help: 'The songs.' },
       { kind: 'level', name: 'effectsVolume', label: 'EFFECTS', cue: 'checkpoint', help: 'Engines, tyres, knocks and signals.' },
-      { kind: 'level', name: 'voiceVolume', label: 'REX & SYNTHIA', cue: 'bulletin', help: 'What is heard when the two of them have something to say.' },
-      { kind: 'switch', name: 'voices', label: 'THEY TALK', help: 'Rex and SYNTHIA out loud. They say what the captions say, more or less.' },
-      { kind: 'timing', label: 'TIMING', help: 'For the Music Videos. If you hear the beat after you see it, with wireless headphones say, turn it up.' },
+      { kind: 'switch', name: 'voices', label: 'VOICES', help: 'Rex and SYNTHIA out loud, saying what the captions say, more or less. Off, you can still read them.' },
+      { kind: 'level', name: 'voiceVolume', label: 'REX & SYNTHIA', cue: 'bulletin', help: 'How loud the two of them are when they have something to say.' },
+      { kind: 'timing', label: 'TIMING', help: 'For the Music Videos. If you hear the beat after you see it, as with some wireless headphones, turn it up.' },
     ],
   },
   {
@@ -42,7 +44,7 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
       { kind: 'switch', name: 'reducedFlashing', label: 'REDUCED FLASHING', help: 'Nothing flashes or blinks, and Showtime is a steady glow.' },
       { kind: 'switch', name: 'reducedMotion', label: 'REDUCED MOTION', help: 'The camera does not shake, tilt or lunge, and screens fade instead of sliding.' },
       choice('camera', 'CAMERA', { standard: 'STANDARD', close: 'CLOSE', far: 'FAR' }, 'How far behind the car it is. There is a key for it in a race.'),
-      choice('replayCamera', 'REPLAYS', { tv: 'TV CAMERAS', chase: 'FROM BEHIND' }, 'What you watch a race again from. The camera key changes it there.'),
+      choice('replayCamera', 'REPLAYS', { tv: 'TV CAMERAS', chase: 'FROM BEHIND' }, 'The view of a race you watch again. The camera key changes it there.'),
       choice('quality', 'DETAIL', { auto: 'AUTO', high: 'HIGH', medium: 'MEDIUM', low: 'LOW' }, 'Less of it is easier on an old machine: fewer fans, trees and sparks. Auto goes down by itself if the picture stutters.'),
       { kind: 'fullscreen', label: 'FULL SCREEN', help: 'Takes the browser out of the picture.' },
     ],
@@ -69,8 +71,10 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
   {
     title: 'GAME',
     rows: [
+      { kind: 'read', leaflet: 'how', label: 'HOW TO PLAY', help: 'What the clock, the meter and the tricks are about. It takes a minute.' },
       choice('story', 'STORY', { new: 'NEW ONLY', all: 'ALL OF IT', off: 'NONE' }, 'What is told backstage before a stop of the tour: only what you have not heard, everything, or nothing.'),
       { kind: 'forget', label: 'RESET RECORDS', help: 'Forgets every best lap and best race, and the ghosts of them. What you have won and unlocked stays.' },
+      { kind: 'read', leaflet: 'credits', label: 'CREDITS', help: 'Everybody who was there.' },
     ],
   },
 ];

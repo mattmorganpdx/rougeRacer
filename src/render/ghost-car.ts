@@ -63,6 +63,10 @@ export class GhostCar {
     this.group.visible = false;
   }
 
+  get materials(): THREE.Material[] {
+    return [this.solid, this.light];
+  }
+
   private build(driver: DriverDef): void {
     this.clear();
     this.driver = driver;

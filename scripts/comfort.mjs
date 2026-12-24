@@ -1,25 +1,31 @@
-// What the options and the touch controls do to every screen, in headless Chrome: `node scripts/comfort.mjs [shotDir] [--touch | --modes | --flash]`
+// What the options and the touch controls do to every screen, in headless Chrome: `node scripts/comfort.mjs [shotDir] [--touch | --captions | --modes | --flash]`
 // --touch lays out the race and every screen on phones and a tablet, both ways up. Fails if the controls, the HUD and the MC cards run into
 //   each other or leave the screen, or if something to tap is too small for a finger or under something else.
+// --captions has the MCs say the longest line there is, at each size of the captions, on phones and in windows of all kinds, in a race and in a
+//   Music Video. Fails if that hides any of the player's car or of the road in front of it.
 // --modes takes the same moments with each of the options that change the picture, and puts them next to each other: sheet-*.png.
-// --flash measures how bright the picture is, frame by frame, through a Showtime and everything else that lights up, as it comes and with
-//   reduced flashing, and fails if that lets through a jump or a flash.
+// --flash measures how bright the picture is, HUD and all, frame by frame, through a Showtime and everything else that lights up, at every venue by day and
+//   by night, and through both Music Videos, with reduced flashing, and fails if that lets through a jump or a flash; and at Neon Boardwalk and in the videos as it comes. The page is
+//   given its time a sixtieth of a second at a go, so how long a frame takes to draw makes no difference. ONLY=laser-peak for less of it, CREW=6 at a time;
+//   WHY=1 lists the frames that count, and SEE=7.1 keeps pictures of the moment so many seconds in (SPAN=0.5 of half a second either way).
 // Without any of them it does all three, in about six minutes. GPU=1 draws on the real graphics card.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { savedTour } from './saved-tour.mjs';
 
 const args = process.argv.slice(2);
-const asked = ['--touch', '--modes', '--flash'].filter((part) => args.includes(part));
+const asked = ['--touch', '--captions', '--modes', '--flash'].filter((part) => args.includes(part));
 const does = (part) => asked.length === 0 || asked.includes(part);
 const dir = args.find((a) => !a.startsWith('--')) ?? 'shots';
 mkdirSync(dir, { recursive: true });
 
 const server = await (await createServer({ server: { port: 0, watch: null, hmr: false }, logLevel: 'error' })).listen();
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const launch = () => chromium.launch({ channel: 'chrome', args: process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launch();
 const problems = [];
 const report = (label, found) => {
   console.log(`${found.length ? 'FAIL' : 'ok  '}  ${label}${found.map((f) => `\n        ${f}`).join('')}`);
@@ -30,12 +36,14 @@ const report = (label, found) => {
 const phones = new WeakSet();
 
 /** A page with these options, and whatever else is to be in the store. */
-async function open({ size: [width, height], touch = false, options = {}, store = {}, motion = 'no-preference' }) {
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: motion });
+async function open({ size: [width, height], touch = false, options = {}, store = {}, motion = 'no-preference', script = () => {}, on = browser }) {
+  const context = await on.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: motion });
   const page = await context.newPage();
+  page.setDefaultTimeout(300_000);
   if (touch) phones.add(page);
   page.on('pageerror', (e) => problems.push(`page error: ${e}`));
   await page.addInitScript((saved) => Object.assign(localStorage, saved), { 'rouge-racer:options': JSON.stringify({ version: 2, ...options }), ...store });
+  await page.addInitScript(script);
   await page.goto(url);
   await reach(page, 'title');
   await page.waitForSelector('.rr-settings', { state: 'attached' });
@@ -49,12 +57,15 @@ const hit = async (page, selector, hasText) => {
   await (phones.has(page) ? node.tap() : node.click());
   await page.waitForTimeout(350);
 };
-async function toRace(page, how = 'FREE RACE', onTheWay = async () => {}) {
+async function toVenue(page, how = 'FREE RACE') {
   await hit(page, '.rr-menu-item', how);
   await reach(page, 'select');
   await hit(page, '.rr-select .rr-prompt-main .rr-prompt');
   await reach(page, 'venue');
   await page.waitForFunction(() => document.querySelector('.rr-venue-foot .rr-prompt-label')?.textContent === 'RACE!');
+}
+async function toRace(page, how, onTheWay = async () => {}) {
+  await toVenue(page, how);
   await onTheWay();
   await hit(page, '.rr-venues .rr-prompt-main .rr-prompt');
   await reach(page, 'racing');
@@ -67,15 +78,16 @@ const LEAN = 5;
 /** Least size of something to tap, with what it takes in beyond its edges. */
 const FINGER = 34;
 
-/** Both MCs up with a line as long as they come, for as long as nobody updates them, which nobody does in a pause. */
+/** Both MCs up with a line as long as they come, for as long as nobody updates them, which nobody does in a pause. By touch Rex has had his say, as there is only room for one. */
 const cardsUp = (page) =>
-  page.evaluate((line) => {
+  page.evaluate(([line, touch]) => {
     for (const card of document.querySelectorAll('.mc-stage .mc-card')) {
       card.classList.add('mc-up');
+      if (touch) card.classList.toggle('mc-done', card.classList.contains('mc-rex'));
       const text = card.querySelector('.mc-text');
       [text.firstChild.data, text.querySelector('span').firstChild.data] = [line, ''];
     }
-  }, LINE);
+  }, [LINE, phones.has(page)]);
 
 const collisions = (page, parts, lean = LEAN) =>
   page.evaluate(([parts, lean]) => {
@@ -131,6 +143,11 @@ async function touchLayouts() {
     for (const name of ['SOUND', 'PICTURE', 'READING', 'DRIVING', 'CONTROLS', 'GAME']) {
       await hit(page, '.rr-settings-tab', name);
       await see(page, `options-${name.toLowerCase()}`, ['.rr-settings-head', '.rr-settings-pages', '.rr-settings-help', '.rr-settings .rr-prompt', '.rr-preview-hud']);
+    }
+    for (const [name, row] of [['how-to-play', 'HOW TO PLAY'], ['who-was-there', 'CREDITS']]) {
+      await hit(page, '.rr-set', row);
+      await see(page, name, ['.rr-settings-head', '.rr-reader', '.rr-settings .rr-prompt']);
+      await hit(page, '.rr-settings .rr-prompt');
     }
     await hit(page, '.rr-settings .rr-prompt');
     await hit(page, '.rr-menu-item', 'FREE RACE');
@@ -212,6 +229,71 @@ async function touchLayouts() {
   }
 }
 
+/**
+ * How much the captions hide of what the player goes by, one MC talking and then the other after the first: parts of the car, and of the
+ * middle of the road from just in front of it to where it is a few pixels wide.
+ */
+const hidden = (page) =>
+  page.evaluate((line) => {
+    const { __game: game, __renderer: { camera } } = globalThis;
+    const { track } = game.bonus ?? game;
+    const { car } = game.bonus?.racer ?? game;
+    const onScreen = (x, y, z) => {
+      const [v, p] = [camera.matrixWorldInverse.elements, camera.projectionMatrix.elements];
+      const [a, b, c] = [0, 1, 2].map((i) => v[i] * x + v[i + 4] * y + v[i + 8] * z + v[i + 12]);
+      return [((p[0] * a) / -c / 2 + 0.5) * innerWidth, (0.5 - (p[5] * b) / -c / 2) * innerHeight];
+    };
+    const points = [];
+    for (const side of [-1, -0.5, 0, 0.5, 1]) for (const up of [0.1, 0.7, 1.3]) points.push(['car', ...onScreen(car.x + Math.cos(car.heading) * side, car.y + up, car.z - Math.sin(car.heading) * side)]);
+    for (let ahead = 8; ahead <= 90; ahead += 4) {
+      const { pos, right } = track.sampleAt(car.s + ahead);
+      for (const side of [-3, 0, 3]) points.push(['road', ...onScreen(pos.x + right.x * side, pos.y + 0.1, pos.z + right.z * side)]);
+    }
+    const [rex, synthia] = ['rex', 'synthia'].map((who) => document.querySelector(`.mc-stage .mc-${who}`));
+    const talk = (card, up, done) => {
+      card.classList.toggle('mc-up', up);
+      card.classList.toggle('mc-done', done);
+      const text = card.querySelector('.mc-text');
+      [text.firstChild.data, text.querySelector('span').firstChild.data] = [line, ''];
+    };
+    let worst = { car: 0, road: 0 };
+    for (const [first, second] of [[true, false], [true, true]]) {
+      talk(rex, first, second);
+      talk(synthia, second, false);
+      const boxes = [...document.querySelectorAll('.mc-stage :is(.mc-panel, .mc-face, .mc-name)')].filter((n) => getComputedStyle(n).visibility !== 'hidden' && n.getClientRects().length).map((n) => n.getBoundingClientRect());
+      const count = (what) => points.filter(([of, x, y]) => of === what && boxes.some((b) => x > b.left && x < b.right && y > b.top && y < b.bottom)).length;
+      worst = { car: Math.max(worst.car, count('car')), road: Math.max(worst.road, count('road')) };
+    }
+    return worst;
+  }, LINE);
+
+const WINDOWS = [[960, 540], [1280, 720], [1920, 1080], [2560, 1080], [640, 480], [760, 420], [600, 900], [420, 780]];
+
+async function captions() {
+  console.log('\nWhat the captions hide');
+  const tour = { 'rouge-racer:career': JSON.stringify(savedTour(4, 'glim', { bonusDue: true })) };
+  for (const [size, touch] of [...PHONES.map((s) => [s, true]), ...(process.env.SIZE ? [] : WINDOWS.map((s) => [s, false]))]) {
+    await Promise.all(['normal', 'large', 'huge'].flatMap((captionSize) => [false, true].map(async (video) => {
+      const page = await open({ size, touch, options: { captionSize, steeringAssist: 'strong', autoAccelerate: true, quality: 'low' }, store: video ? tour : {}, motion: 'reduce' });
+      const name = `${captionSize} ${video ? 'in a Music Video' : 'in a race'} at ${size.join('x')}${touch ? ', by touch' : ''}`;
+      if (video) {
+        await hit(page, '.rr-menu-item', 'CONTINUE TOUR');
+        await reach(page, 'bonus');
+        await page.waitForFunction(() => Number(document.querySelector('.rr-video')?.dataset.beat) > 4);
+      } else await toRace(page);
+      const worst = { car: 0, road: 0 };
+      for (let i = 0; i < 10; i++) {
+        await page.waitForTimeout(1200);
+        const now = await hidden(page);
+        if (now.car + now.road > worst.car + worst.road || i === 0) await page.screenshot({ path: join(dir, `captions-${captionSize}-${video ? 'video' : 'race'}-${size.join('x')}${touch ? '-touch' : ''}.png`) });
+        for (const what of ['car', 'road']) worst[what] = Math.max(worst[what], now[what]);
+      }
+      report(name, Object.entries(worst).filter(([, n]) => n > 0).map(([what, n]) => `hides ${n} points of the ${what}`));
+      await page.context().close();
+    })));
+  }
+}
+
 const MODES = {
   'as it comes': {},
   'reduced flashing': { reducedFlashing: true },
@@ -281,36 +363,99 @@ const JUMP = 0.1;
 /** A flash is up and down again, or the other way, by a tenth, on a quarter of the picture. More than three in a second is what WCAG 2.3.1 warns of. */
 const FLASH = { by: 0.1, area: 0.25, most: 3 };
 
-/** Notes how bright each of 32 by 18 parts of the picture is, on every frame, before anything else can be drawn. */
-const watch = () => {
+/** From here on time in the page only goes by when `tick` says so: that of the game and that of everything CSS moves, together. */
+const stopClock = () => {
+  let time = performance.now();
+  let waiting = [];
+  performance.now = () => time;
   const ask = window.requestAnimationFrame.bind(window);
-  const seen = (window.__seen = []);
-  // Five dots to a part each way, for its average.
-  const small = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
-  const pen = small.getContext('2d', { willReadFrequently: true });
-  const linear = Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-  window.requestAnimationFrame = (then) =>
-    ask((t) => {
-      then(t);
-      const picture = document.getElementById('game');
-      if (!window.__watching || !picture) return;
-      pen.drawImage(picture, 0, 0, 160, 90);
-      const { data } = pen.getImageData(0, 0, 160, 90);
-      const cells = new Array(32 * 18).fill(0);
-      for (let i = 0; i < 160 * 90; i++) {
-        const part = Math.floor((i % 160) / 5) + 32 * Math.floor(i / 800);
-        cells[part] += (0.2126 * linear[data[i * 4]] + 0.7152 * linear[data[i * 4 + 1]] + 0.0722 * linear[data[i * 4 + 2]]) / 25;
-      }
-      seen.push({ t, cells });
-    });
+  window.requestAnimationFrame = (then) => waiting.push(then);
+  /** Of each animation there is, where it had got to. */
+  const at = new Map();
+  /** On by `ms`, `times` over. */
+  window.__tick = (ms = 1000 / 60, times = 1) =>
+    new Promise((done) =>
+      ask(() => {
+        for (let i = 0; i < times; i++) {
+          time += ms;
+          const due = waiting;
+          waiting = [];
+          for (const then of due) then(time);
+          for (const animation of document.getAnimations()) {
+            const from = at.get(animation) ?? 0;
+            animation.pause();
+            animation.currentTime = from + ms;
+            at.set(animation, from + ms);
+          }
+        }
+        done();
+      }),
+    );
 };
+
+/** Red, green and blue of every dot of a small PNG, as Chrome makes them. */
+function readPng(png) {
+  const chunks = [];
+  let [width, height, dots] = [0, 0, 0];
+  for (let i = 8; i < png.length; i += png.readUInt32BE(i) + 12) {
+    const type = png.toString('latin1', i + 4, i + 8);
+    const data = png.subarray(i + 8, i + 8 + png.readUInt32BE(i));
+    if (type === 'IHDR') [width, height, dots] = [data.readUInt32BE(0), data.readUInt32BE(4), data[9] === 6 ? 4 : 3];
+    if (type === 'IDAT') chunks.push(data);
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const line = width * dots;
+  const out = new Uint8Array(line * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (line + 1)];
+    const [from, to] = [y * (line + 1) + 1, y * line];
+    for (let x = 0; x < line; x++) {
+      const left = x >= dots ? out[to + x - dots] : 0;
+      const up = y > 0 ? out[to + x - line] : 0;
+      let guess = 0;
+      if (filter === 1) guess = left;
+      else if (filter === 2) guess = up;
+      else if (filter === 3) guess = (left + up) >> 1;
+      else if (filter === 4) {
+        const both = x >= dots && y > 0 ? out[to + x - line - dots] : 0;
+        const [a, b, c] = [Math.abs(up - both), Math.abs(left - both), Math.abs(left + up - 2 * both)];
+        guess = a <= b && a <= c ? left : b <= c ? up : both;
+      }
+      out[to + x] = raw[from + x] + guess;
+    }
+  }
+  return { width, height, dots, out };
+}
+
+const LINEAR = Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+
+/** How bright each of 32 by 18 parts of what the player sees is, HUD and all: the average of every dot, as what fades does so in a fine chequer. */
+async function brightness(cdp) {
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true });
+  const { width, height, dots, out } = readPng(Buffer.from(data, 'base64'));
+  const [across, down] = [width / 32, height / 18];
+  const cells = new Array(32 * 18).fill(0);
+  for (let y = 0; y < height; y++) {
+    const row = 32 * Math.floor(y / down);
+    for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * dots;
+      cells[row + Math.floor(x / across)] += 0.2126 * LINEAR[out[at]] + 0.7152 * LINEAR[out[at + 1]] + 0.0722 * LINEAR[out[at + 2]];
+    }
+  }
+  return cells.map((sum) => sum / (across * down));
+}
 
 function judge(frames) {
   const mean = (cells) => cells.reduce((a, b) => a + b, 0) / cells.length;
   const means = frames.map(({ cells }) => mean(cells));
   let jump = 0;
+  /** Seconds from the start at which the worst of each is. */
+  const at = { jump: 0, flashes: 0 };
   frames.forEach(({ t }, i) => {
-    for (let k = i - 1; k >= 0 && t - frames[k].t <= 100; k--) jump = Math.max(jump, Math.abs(means[i] - means[k]));
+    for (let k = i - 1; k >= 0 && t - frames[k].t <= 100; k--) {
+      const by = Math.abs(means[i] - means[k]);
+      if (by > jump) [jump, at.jump] = [by, t / 1000];
+    }
   });
   // Of each part, when it last turned: a change of a tenth one way after one the other way.
   const turns = frames[0].cells.map(() => ({ from: null, way: 0 }));
@@ -327,68 +472,175 @@ function judge(frames) {
       if (way !== turn.way) way > 0 ? up++ : down++;
       Object.assign(turn, { from: now, way });
     });
-    return Math.max(up, down) / cells.length;
+    return { up: up / cells.length, down: down / cells.length };
   });
-  // Spread over a few frames it is still one.
+  // Spread over a few frames it is still one. What counts is as much of the picture going the same way together, and then the other: of scenery that
+  // goes by, some gets lighter and some darker all the time.
   let most = 0;
   frames.forEach(({ t }, i) => {
-    let [count, last] = [0, -Infinity];
+    let [count, last] = [0, 0];
     for (let k = i; k < frames.length && frames[k].t - t < 1000; k++) {
-      const near = frames.slice(Math.max(0, k - 3), k + 1).reduce((sum, _, j, all) => sum + swings[k - (all.length - 1 - j)], 0);
-      if (near < FLASH.area || frames[k].t - last < 60) continue;
+      const near = swings.slice(Math.max(0, k - 3), k + 1);
+      const [up, down] = ['up', 'down'].map((way) => near.reduce((sum, swing) => sum + swing[way], 0));
+      const way = Math.max(up, down) < FLASH.area ? 0 : up > down ? 1 : -1;
+      if (way === 0 || way === last) continue;
       count++;
-      last = frames[k].t;
+      last = way;
     }
-    most = Math.max(most, count / 2);
+    if (count / 2 > most) [most, at.flashes] = [count / 2, t / 1000];
   });
-  if (process.env.WHY) console.log(means.map((m, i) => [(frames[i].t - frames[0].t).toFixed(0), m * 100, swings[i] * 100, i && (m - means[i - 1]) * 100]).filter(([, , s, d]) => s > 12 || Math.abs(d) > 3).map((r) => r.map((v) => Number(v).toFixed(0)).join('/')).join(' '));
-  return { jump, flashes: most };
+  if (process.env.WHY) console.log(means.map((m, i) => [(frames[i].t - frames[0].t).toFixed(0), m * 100, Math.max(swings[i].up, swings[i].down) * 100, i && (m - means[i - 1]) * 100]).filter(([, , s, d]) => s > 12 || Math.abs(d) > 3).map((r) => r.map((v) => Number(v).toFixed(0)).join('/')).join(' '));
+  return { jump, flashes: most, at };
 }
 
-async function flashing() {
-  console.log('\nBrightness: the largest change in a tenth of a second over the whole picture, and flashes in the worst second');
-  const lights = {
-    'only driving': (page) => page.waitForTimeout(3800),
-    'Showtime': async (page) => {
+const SCREEN = [640, 360];
+
+/** What there is to be startled by in a race: how to have it happen, and for how many seconds to look. Called with the clock stopped. */
+const LIGHTS = {
+  'the start': { from: 'countdown', seconds: 5.5 },
+  'only driving': { seconds: 3 },
+  'Showtime': {
+    seconds: 4,
+    begin: async (page, tick) => {
       await page.evaluate(() => Object.assign(globalThis.__game.car, { glam: 1 }));
-      await page.keyboard.press('Space', { delay: 60 });
-      await page.waitForTimeout(3800);
+      await tick(3);
+      await page.keyboard.down('Space');
+      await tick(3);
+      await page.keyboard.up('Space');
     },
-    'a checkpoint': async (page) => {
-      await page.waitForFunction(() => globalThis.__game.race.clock > 60 || document.querySelector('.rr-bonus.rr-flash'), null, { timeout: 60_000 });
-      await page.waitForTimeout(800);
-    },
-    'the searchlight': async (page) => {
-      await page.evaluate(() => {
-        const game = globalThis.__game;
+  },
+  'a checkpoint': {
+    // As long as there is anything of its light. After that it is scenery: sliding round the hairpin that follows at Laser Peak, trees and boards
+    // that sweep past count as up to four flashes a second, with no light in it at all.
+    seconds: 1.5,
+    // Close to it as quick as can be.
+    begin: (page) =>
+      page.evaluate(async () => {
+        const { __game: game, __tick } = globalThis;
+        const gates = game.track.def.checkpoints.map((f) => f * game.track.length);
+        for (let i = 0; i < 2000; i++) {
+          const { s, speed } = game.car;
+          if (gates.some((g) => g > s && g - s < Math.max(12, speed * 0.6))) return;
+          await __tick(50);
+        }
+        throw new Error('never got to a checkpoint');
+      }),
+  },
+  'the searchlight': {
+    seconds: 2,
+    begin: (page) =>
+      page.evaluate(() => {
+        const { __game: game } = globalThis;
         const { car } = game;
+        const from = game.race.elapsed;
         const light = { id: 'light', advice: 'none', kind: 'spotlight', by: 'razz', target: 'glim', phase: 'active', get s() { return car.s; }, get lateral() { return car.lateral; }, halfWidth: 4, halfLength: 5, time: 1, decoyed: false };
-        Object.defineProperty(game, 'hazards', { configurable: true, get: () => [light] });
-      });
-      await page.waitForTimeout(1200);
-      await page.evaluate(() => delete globalThis.__game.hazards);
-      await page.waitForTimeout(800);
-    },
-  };
-  for (const [name, options] of [['as it comes', {}], ['reduced', { reducedFlashing: true }]]) {
-    for (const [light, shine] of Object.entries(lights)) {
-      const page = await open({ size: [960, 540], options: { steeringAssist: 'strong', quality: 'high', ...options } });
-      await toRace(page);
-      await page.evaluate(watch);
-      await page.keyboard.down('ArrowUp');
-      await page.waitForTimeout(3000);
-      await page.evaluate(() => (window.__watching = true));
-      await shine(page);
-      const { jump, flashes } = judge(await page.evaluate(() => window.__seen));
-      const line = `${light}, ${name}: ${(jump * 100).toFixed(1)}%, ${flashes} flashes`;
-      if (name === 'reduced') report(line, [...(jump > JUMP ? [`more than ${JUMP * 100}%`] : []), ...(flashes > FLASH.most ? [`more than ${FLASH.most}`] : [])]);
-      else console.log(`      ${line}`);
-      await page.context().close();
+        Object.defineProperty(game, 'hazards', { configurable: true, get: () => (game.race.elapsed < from + 1.2 ? [light] : []) });
+      }),
+  },
+  'low on time, with a full meter': { seconds: 2.5, begin: (page) => page.evaluate(() => (Object.assign(globalThis.__game.car, { glam: 1 }), (globalThis.__game.race.clock = 9))) },
+  'the ghost': { from: 'countdown', seconds: 7, how: 'TIME ATTACK' },
+};
+
+async function flashing() {
+  console.log('\nBrightness of the whole picture with everything on it, at sixty frames a second: the largest change in a tenth of a second, and flashes in the worst second');
+  const worst = {};
+  const measure = async (page, what, mode, seconds, step = async () => {}) => {
+    const cdp = await page.context().newCDPSession(page);
+    const frames = [];
+    for (let i = 0; i < seconds * 60; i++) {
+      if ((await step()) === false) break;
+      await page.evaluate(() => globalThis.__tick());
+      frames.push({ t: (i * 1000) / 60, cells: await brightness(cdp) });
+      if (Math.abs(i / 60 - Number(process.env.SEE)) < Number(process.env.SPAN ?? 0.05)) await page.screenshot({ path: join(dir, `flash-see-${mode}-${i}.png`.replace(/ /g, '-')) });
     }
+    const now = await page.evaluate(() => ({ phase: globalThis.__game.phase, elapsed: globalThis.__game.race.elapsed }));
+    if (now.phase !== 'racing' && now.phase !== 'bonus') problems.push(`${what}, ${mode}: it was measured in the phase ${now.phase}`);
+    // To see that it was what it says.
+    await page.screenshot({ path: join(dir, `flash-${what}-${mode}.png`.replace(/[ :,]+/g, '-')) });
+    const { jump, flashes, at } = judge(frames);
+    const line = `${what}, ${mode}: ${(jump * 100).toFixed(1)}% (${at.jump.toFixed(1)} s in), ${flashes} flashes (${at.flashes.toFixed(1)} s in)`;
+    const light = what.split(': ').at(-1);
+    const most = ((worst[mode] ??= {})[light] ??= { jump: 0, flashes: 0 });
+    Object.assign(most, { jump: Math.max(most.jump, jump), flashes: Math.max(most.flashes, flashes) });
+    if (mode === 'reduced') report(line, [...(jump > JUMP ? [`more than ${JUMP * 100}%`] : []), ...(flashes > FLASH.most ? [`more than ${FLASH.most}`] : [])]);
+    else console.log(`      ${line}`);
+  };
+  /** Nobody hears the song, so the stage keeps its own time. */
+  const silent = () => {
+    window.AudioContext = class extends AudioContext {
+      get state() { return 'suspended'; }
+      resume() { return new Promise(() => {}); }
+    };
+  };
+  const wanted = (name) => !process.env.ONLY || name.includes(process.env.ONLY);
+  const jobs = [];
+  for (const [mode, options] of [['as it comes', {}], ['reduced', { reducedFlashing: true }]]) {
+    for (const venue of ['neon-boardwalk', 'galleria-loop', 'laser-peak', 'backlot-boulevard']) {
+      for (const variant of ['standard', 'night']) {
+        for (const [light, { from, seconds, begin, how }] of Object.entries(LIGHTS)) {
+          const name = `${venue}, ${variant}: ${light}`;
+          // As it comes only to compare with, which one place will do for.
+          if (!wanted(name) || (mode !== 'reduced' && (venue !== 'neon-boardwalk' || variant !== 'standard'))) continue;
+          jobs.push(async (on) => {
+            const page = await open({ on, size: SCREEN, options: { steeringAssist: 'strong', autoAccelerate: true, quality: 'high', ...options }, store: { 'rouge-racer:venue': variant === 'standard' ? venue : `${venue}:${variant}` } });
+            if (from) {
+              await toVenue(page, how);
+              await page.evaluate(stopClock);
+              await page.locator('.rr-venues .rr-prompt-main .rr-prompt').first().evaluate((node) => node.click());
+              // Past the driver's card, which is a cut and not a light.
+              await page.evaluate(() => globalThis.__tick(1000 / 60, 60));
+            } else {
+              await toRace(page);
+              await page.evaluate(stopClock);
+              await page.evaluate(() => globalThis.__tick(1000 / 30, 100));
+            }
+            const at = await page.evaluate(() => [globalThis.__game.venue.id, globalThis.__game.variant].join());
+            if (at !== [venue, variant].join()) problems.push(`${name} was at ${at}`);
+            await begin?.(page, (times) => page.evaluate((n) => globalThis.__tick(1000 / 60, n), times));
+            await measure(page, name, mode, seconds);
+            await page.context().close();
+          });
+        }
+      }
+    }
+    for (const id of ['video-1', 'video-2']) {
+      const name = `Music Video: ${id}`;
+      if (!wanted(name)) continue;
+      jobs.push(async (on) => {
+        const page = await open({ on, size: SCREEN, options: { quality: 'high', ...options }, store: { 'rouge-racer:videos': '{"video-1":"C","video-2":"C"}' }, script: silent });
+        await page.evaluate(stopClock);
+        await page.evaluate(async (id) => {
+          const { BonusBot, BONUS_BOTS } = await import('/src/dev/bonus-bot.ts');
+          const { __game: game } = globalThis;
+          const driver = new BonusBot(BONUS_BOTS.keen);
+          navigator.getGamepads = () => {
+            const way = game.phase === 'bonus' && game.bonus && !game.bonus.result ? driver.update(game.bonus) : 0;
+            return [{ mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ value: Number((i === 14 && way < 0) || (i === 15 && way > 0)), pressed: (i === 14 && way < 0) || (i === 15 && way > 0) })) }];
+          };
+          game.playVideo(id);
+        }, id);
+        // As long as there is any of it, and a little of the grade.
+        let after = 0;
+        await measure(page, name, mode, 120, async () => (await page.evaluate(() => globalThis.__game.bonus?.result != null)) && after++ > 90 ? false : undefined);
+        await page.context().close();
+      });
+    }
+  }
+  const crew = Number(process.env.CREW ?? 6);
+  await Promise.all(Array.from({ length: crew }, async () => {
+    // A browser each: the pages of one share the thread that draws.
+    const on = await launch();
+    for (let job = jobs.shift(); job; job = jobs.shift()) await job(on);
+    await on.close();
+  }));
+  for (const [mode, lights] of Object.entries(worst)) {
+    console.log(`\nThe worst of each, ${mode}`);
+    for (const [light, { jump, flashes }] of Object.entries(lights)) console.log(`      ${light}: ${(jump * 100).toFixed(1)}%, ${flashes} flashes`);
   }
 }
 
 if (does('--touch')) await touchLayouts();
+if (does('--captions')) await captions();
 if (does('--modes')) await modes();
 if (does('--flash')) await flashing();
 await browser.close();

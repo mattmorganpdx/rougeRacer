@@ -30,7 +30,7 @@ export const RIVAL_LINES = {
   'overtake.cortina': [
     both('Past Cortina! Lady Cortina of... of where?', 'Of the number nine bus route.'),
     both('Cortina got passed! By a commoner! The shame!', 'The family crest is from a biscuit tin.'),
-    synthia('Cortina yields the place. The title was also on loan.'),
+    synthia('Cortina yields the place. She calls it charity.'),
   ],
   'overtake.glim': [
     both("Past Glim! GLIM! I don't know where to LOOK!", 'At the road. It is traditional.'),
@@ -46,7 +46,7 @@ export const RIVAL_LINES = {
   'overtake.azure': [
     both('Azure got passed! Nobody go near Azure!', 'You are in a booth. Keep the door shut.'),
     both('Past Azure! Band practice will be LOUD!', 'It was always going to be loud.'),
-    both('Did Azure just wave a wrench out the window?', 'Nine sixteenths. The cross one.'),
+    both('Did Azure wave a spanner out of the window?', 'Nine sixteenths. The cross one.'),
     synthia('Azure passed. The radio reply was one word.'),
   ],
   'overtake.shay': [
@@ -102,7 +102,7 @@ export const RIVAL_LINES = {
     both('Cortina sails by with her nose in the air!', 'The nose is genuine. The title is not.'),
     both("Cortina's through! With a little royal wave!", 'No royal house has claimed that wave.'),
     both('Was that a saxophone? At THAT speed?', 'Cortina prefers to pass in B flat.'),
-    both("Her Ladyship's ahead! I hate that I said that!", 'So does the actual peerage.'),
+    both("Her Ladyship's ahead! I hate that I said that!", 'You also bowed. I saw it.'),
     synthia('Cortina is ahead. By birthright, she claims.'),
   ],
   'overtaken.glim': [
@@ -166,7 +166,7 @@ export const RIVAL_LINES = {
   ],
   'leadLost.misfires': [
     both('{rival} has the lead! Check the car! CHECK IT!', 'The stewards are admiring their new watches.'),
-    both("{rival}'s in front! This is how villains win!", 'Briefly, as a rule.'),
+    both("{rival} is in front! This is how villains win!", 'Briefly, as a rule.'),
     both('Not {rival}! Hide the trophy!', 'I have made it slightly transparent.'),
     synthia('{rival} leads. The booing is not a fault in your set.'),
   ],
@@ -261,7 +261,7 @@ export const RIVAL_LINES = {
   rivalHome: [
     both('{rival} is over the line! Who else? WHO ELSE?', 'That is {place}. The rest are on their way.'),
     rex('There goes {rival} over the line! Save a spot!'),
-    rex("{rival}'s done! {rival} already has a TOWEL!"),
+    rex("{rival} is done! {rival} already has a TOWEL!"),
     synthia('{rival} is home in {place}. The line is still open.'),
     synthia('That was {rival} in {place}. No rush. Some rush.'),
   ],

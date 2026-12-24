@@ -17,7 +17,7 @@ export const galleriaLoop: readonly VenueBank[] = [
         rex('Smell that? Pretzels and burning rubber!'),
       ],
       'countdown.grid': [
-        rex('Doors are open! Bargains! GO SOON!'),
+        rex('Doors are open! Bargains! Nobody PUSH!'),
       ],
       'countdown.retry': [
         synthia('No receipt needed. Try again.'),
@@ -68,7 +68,7 @@ export const galleriaLoop: readonly VenueBank[] = [
         both('Not one cloud! Perfect day to be INDOORS!', 'It is always midday at the mall. I checked.'),
       ],
       raceStart: [
-        rex('Bright sun, hot tarmac, forty percent OFF!'),
+        rex('Bright sun, hot tarmac, forty per cent OFF!'),
       ],
     },
   },
@@ -98,7 +98,7 @@ export const galleriaLoop: readonly VenueBank[] = [
     player: 'azure',
     lines: {
       lead: [
-        both('Azure leads! Past the guitar shop! NOT stopping!', 'Slowing by two percent. It was a nice guitar.'),
+        both('Azure leads! Past the guitar shop! NOT stopping!', 'Slowing by two per cent. It was a nice guitar.'),
       ],
     },
   },

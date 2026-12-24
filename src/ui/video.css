@@ -47,7 +47,9 @@
 .rr-ui .rr-video[data-state='over'] { display: none; }
 
 .rr-video-grade { padding-top: 2em; gap: 1.1em; background: linear-gradient(#1a0833a6, #1a083340 60%, #1a0833a6); }
-[data-phase='bonus'] .rr-video-grade[data-state='over'] { display: flex; }
+[data-phase='bonus'] .rr-video-grade[data-state='over'] { display: flex; animation: rr-fade-in 0.6s both; }
+/* The song ends in the light, so this comes slowly whatever has been asked for. */
+[data-motion='reduced'][data-phase='bonus'] .rr-ui .rr-video-grade[data-state='over'] { animation: rr-fade-in 0.6s both !important; }
 .rr-video-result { display: flex; align-items: center; gap: 2em; margin-top: 0.6em; }
 .rr-video-letter { width: 1em; font-size: 11em; line-height: 0.95; text-align: center; color: var(--yellow); -webkit-text-stroke: 0.07em var(--ink); paint-order: stroke fill; text-shadow: 0.03em 0.03em 0 var(--ink), 0.06em 0.06em 0 var(--me), 0.085em 0.085em 0 var(--ink); transform: rotate(-5deg); }
 .rr-video-letter[data-grade='B'], .rr-video-letter[data-grade='C'] { color: #fff; }

@@ -18,7 +18,7 @@
 @keyframes rr-wipe-fade { 0% { visibility: visible; opacity: 0; } 18%, 70% { visibility: visible; opacity: 1; } 99% { visibility: visible; } 100% { visibility: hidden; opacity: 0; } }
 
 /* No flashing: whatever goes on and off stays on. */
-[data-flashing='reduced'] :is(.rr-start, .rr-plate, .rr-spark, .rr-low .rr-clock-face, .rr-prompt-main .rr-prompt, .rr-gear .rr-key, .rr-gadget-key, .rr-glam-key, .rr-glam .rr-glam-tube, .rr-place, .rr-star-face *),
+[data-flashing='reduced'] :is(.rr-start .rr-key, .rr-plate, .rr-spark, .rr-low .rr-clock-face, .rr-prompt-main .rr-prompt, .rr-gear .rr-key, .rr-gadget-key, .rr-glam-key, .rr-glam .rr-glam-tube, .rr-place, .rr-star-face *),
 [data-flashing='reduced'] .rr-live::before { animation: none; }
 [data-flashing='reduced'] .rr-low .rr-clock-face { background: #e3122f; }
 [data-flashing='reduced'] .rr-pop { animation-name: rr-fade-in; }
@@ -38,7 +38,7 @@
 [data-contrast='high'] .rr-map-edge { stroke: #000; stroke-width: 10; }
 [data-contrast='high'] .rr-map-road { stroke: #fff; }
 [data-contrast='high'] .rr-dot:not(.rr-dot-me) { stroke: #000; }
-[data-contrast='high'] .rr-banner > *, [data-contrast='high'] .rr-alert-note, [data-contrast='high'] .rr-bonus { padding: 0 0.35em; background: #000; }
+[data-contrast='high'] .rr-banner > *, [data-contrast='high'] .rr-alert-note, [data-contrast='high'] .rr-coach-text, [data-contrast='high'] .rr-bonus { padding: 0 0.35em; background: #000; }
 [data-contrast='high'] .rr-banner-note { color: var(--yellow); }
 [data-contrast='high'] :is(.mc-panel, .rr-said-panel) { color: #fff !important; background: #000 !important; border-color: #fff !important; }
 [data-contrast='high'] .mc-synthia .mc-panel::before { display: none; }
@@ -83,6 +83,11 @@
   [data-captions='large'] .mc-stage .mc-panel { border-style: solid; border-width: 3px; }
 }
 
+/* Clear of the car, which is in the middle third. */
+@media (min-width: 531px) and (max-width: 760px) and (min-aspect-ratio: 1/1) {
+  [data-captions='huge']:not([data-device='touch']) .mc-card { width: 33vw; }
+}
+
 /* The options have the screen to themselves. */
 [data-over='options'] :is(.mc-stage, .rr-title, .rr-pause, .rr-hud) { visibility: hidden; }
 
@@ -93,7 +98,6 @@
 [data-device='touch'] .rr-for-fingers { display: block; }
 [data-device='touch'] .rr-for-hands, [data-device='touch'] .rr-controls, [data-device='touch'] .rr-venue-keys { display: none; }
 /* Everything that can be tapped is big enough to be: up to its own edges where there is room, and otherwise beyond them. */
-[data-device='touch'] .rr-start { animation: none; }
 [data-device='touch'] .rr-ui .rr-menu { flex-wrap: wrap; gap: 8px; max-width: none; font-size: 13px; }
 [data-device='touch'] .rr-menu-item { min-height: 42px; padding: 0 14px; }
 [data-device='touch'] .rr-prompt { min-height: 40px; font-size: max(1em, 12px); }

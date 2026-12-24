@@ -19,6 +19,8 @@ export interface GhostEntry extends RunMarks {
   bestLap: boolean;
   /** It came in as a code. */
   shared: boolean;
+  /** From Time Attack, not from Free Race. */
+  alone: boolean;
 }
 
 /** Letters, in all: well under half of what a browser gives a page, so that there is always room for the rest of what is saved. */
@@ -32,8 +34,8 @@ function inMemory(): KeyValueStore {
 }
 
 /**
- * The player's best race and best lap with each driver at each track, those with help apart from those without, and what others have
- * sent them. Keeps working in memory if the store is missing or blocked. When there is no more room, the one longest out of use goes.
+ * The player's best race and best lap with each driver at each track, those with help apart from those without and those of Time Attack
+ * from those of Free Race, and what others have sent them. Keeps working in memory if the store is missing or blocked. When there is no more room, the one longest out of use goes.
  */
 export class GhostBook {
   private store: KeyValueStore;
@@ -45,6 +47,16 @@ export class GhostBook {
     } catch {
       this.store = inMemory();
     }
+  }
+
+  /** Has those from before Time Attack was kept apart say which they are of. Returns the player's own that have moved, if any had to. */
+  sortOut(): GhostEntry[] {
+    const { entries } = this;
+    const unsorted = entries.filter((e) => typeof e.alone !== 'boolean').map((e) => e.id);
+    if (unsorted.length === 0) return [];
+    for (const e of entries) if (unsorted.includes(e.id)) e.alone = fromCode(this.store.getItem(ghostKey(e.id)) ?? '')?.field === false;
+    this.list(entries);
+    return entries.filter((e) => unsorted.includes(e.id) && !e.shared && e.alone);
   }
 
   /** Longest out of use first. */
@@ -84,7 +96,7 @@ export class GhostBook {
 
   /** Keeps one of the player's own if it is the best race or has the best lap of its kind. Returns which. */
   add(run: GhostRun, track: Track): { race: boolean; lap: boolean } {
-    const mine = this.at(track).filter((e) => !e.shared && e.driver === run.driver && e.helped === run.helped);
+    const mine = this.at(track).filter((e) => !e.shared && e.driver === run.driver && e.helped === run.helped && e.alone === !run.field);
     const best = lapsOf(run, track);
     const lap = best.length > 0 ? Math.min(...best) : null;
     const [oldRace, oldLap] = [mine.find((e) => e.bestRace), mine.find((e) => e.bestLap)];
@@ -128,11 +140,11 @@ export class GhostBook {
   }
 
   private keep(run: GhostRun, about: Pick<GhostEntry, 'race' | 'lap' | 'bestRace' | 'bestLap' | 'shared'>): GhostEntry | null {
-    const { driver, track, layout, sim, manual, helped } = run;
+    const { driver, track, layout, sim, manual, helped, field } = run;
     const id = Math.max(0, ...this.entries.map((e) => e.id)) + 1;
     const code = toCode(run);
     while (this.letters + code.length > this.most && evictOldest(this.store));
-    const entry: GhostEntry = { id, driver, track, layout, sim, manual, helped, ...about };
+    const entry: GhostEntry = { id, driver, track, layout, sim, manual, helped, alone: !field, ...about };
     for (;;) {
       try {
         this.store.setItem(ghostKey(id), code);

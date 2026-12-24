@@ -15,12 +15,12 @@ export const legThree: LegStory = {
       ],
       zingers: [
         say(rex('Both bands want their money BACK! From the ZINGERS!'), synthia('They have been offered exposure.')),
-        say(rex('And they sold the stewards their OWN rule book!'), synthia('Signed. It cost a little extra.')),
+        say(rex('And they sold the stewards their OWN rulebook!'), synthia('Signed. It cost a little extra.')),
       ],
     },
     {
       lumigrams: [
-        say(rex("The rule book's GONE! There's just a MENU in the folder!"), synthia('Rule four is now the fish.')),
+        say(rex("The rulebook's GONE! There's just a MENU in the folder!"), synthia('Rule four is now the fish.')),
         withZingers(rex("The Zingers say they'll help us at the end! Can we TRUST them?"), synthia('No. But one can rely on it.')),
         withoutZingers(rex("Gearweasel's building something BIG! The manhole won't SHUT!"), synthia('I have sent a card. One should be civil to neighbours.')),
       ],
@@ -43,7 +43,7 @@ export const legThree: LegStory = {
         say(rex('Glim wished the Misfires LUCK! So did Jess! Same WORDS!'), synthia('Same handwriting. What do you make of it?'), rex('They went to the same SCHOOL!')),
       ],
       zingers: [
-        say(rex("The Zingers painted Glim for me! No, it's JESS! No, it's..."), synthia('There was one sitter, Rex.'), rex("TWINS! They're TWINS!")),
+        say(rex("The Zingers painted Glim for me! No, it's JESS! No, it's..."), synthia('Look at the hair clips, Rex.'), rex("TWINS! They're TWINS!")),
         say(rex('I made a secret TAPE of Derek! They gave it to the STEWARDS!'), synthia('And Derek a copy. With a bow on each.')),
       ],
     },

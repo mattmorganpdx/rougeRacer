@@ -42,7 +42,7 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 
 | | |
 |---|---|
-| ![A hologram of a car next to Glim in a hairpin, and the time to it](docs/screens/ghost.png) **Time Attack**: nobody on the road but you and a hologram of a race. The staff have left two at every venue; the rest are your own best, or what a friend has sent you, as text | ![A Comet sideways past the hotels, seen from beside the road](docs/screens/replay.png) **Replays**: any race once more, the way television would have it |
+| ![A hologram of a car next to Glim in a hairpin, and the time to it](docs/screens/ghost.png) **Time Attack**: nobody on the road but you and a hologram of a race. The staff have left three at every venue, from a rookie to an ace; the rest are your own best, or what a friend has sent you, as text | ![A Comet sideways past the hotels, seen from beside the road](docs/screens/replay.png) **Replays**: any race once more, the way television would have it |
 
 Rex and SYNTHIA also talk now. Neither of them is a recording.
 
@@ -85,10 +85,12 @@ them. On the title and the pause screen the arrows go along the menu; Tab goes t
 of use for the gears and your trick. Under Options, Driving there are two more layouts, in which the gas looks after itself: drag a thumb to steer, or tilt the phone. **Tap the brake and
 steer to drift.** Held upright it works too, but there is more to see sideways.
 
+The first race tells you what to press when. All of it on one page is under Options, Game, How to play.
+
 **To drift:** lift off the throttle (or tap the brake), steer into the corner, then get back on the throttle. Steer more
 for more angle, let go to straighten up. Drifting fills the Glam Meter; when it is full, Showtime is a three-second boost.
 
-**Time Attack:** pick a driver and a venue, and who to race against under GHOST. Beat the staff and somebody quicker turns up. COPY CODE there puts a ghost on the clipboard, a few thousand letters of it, to send to
+**Time Attack:** pick a driver and a venue, and who to race against under GHOST. There is a rookie to begin with; beat the staff and somebody quicker turns up. It has records of its own, apart from those of Free Race. COPY CODE there puts a ghost on the clipboard, a few thousand letters of it, to send to
 somebody who pastes it into the same box and presses TAKE IN. Best times set with help from the options are marked (H), like the (M) for a manual, and the best without help is kept as well.
 
 **Options:** volumes for the music, the effects and the MCs, and whether those talk; reduced flashing and reduced motion; three cameras; how much detail there is to draw, which looks after itself unless you say otherwise; caption size and background; high contrast; shapes
@@ -119,9 +121,9 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `pnpm playtest tricks` | What each dirty trick costs, alone on the road, and what they do to a race at each level. `--seeds N`, `--as id,id`, `--costs` or `--races` for half of it. |
 | `pnpm playtest field` | Races the AI drivers against each other and reports lap times, contacts and stuck cars. `--seeds N` shuffles the grid. |
 | `pnpm balance` | How often the good bot wins in each of the twelve cars at every venue and variant, on every core. `--seeds 100` for numbers worth believing, `--venue` and `--variant` for less of it, `clean`, `grip` or `sloppy` for the bot. `--difficulty headliner --leg 2` has the rivals as they are at that point of a tour. `--tune` works out how far up the road the rivals should be for each car, for a new or changed layout. |
-| `pnpm ghosts` | Records the staff's ghosts for Time Attack again, two for each layout, on every core. Needed whenever `SIM_VERSION` goes up, or a layout changes. `--check --seeds N` has the bots race against those there are. |
+| `pnpm ghosts` | Records the staff's ghosts for Time Attack again, three for each layout, on every core; `--tier rookie`, `staff` or `ace` for only that one. Needed whenever `SIM_VERSION` goes up, or a layout changes. `--check --seeds N` has the bots race against those there are. |
 | `pnpm e2e [dir]` | A bot plays the built game in headless Chrome, title to results and back, in three races as three drivers, one of them in reverse, then a race at each of the other venues, the start of a tour, a Music Video, the end of a tour, and one whole tour of twelve races at six times the speed. Also the options, a key and a button moved, a race by touch, and Time Attack with its replay and codes. Takes about forty-five minutes and saves screenshots; `--venue` for just one venue takes twenty, `--tour` for only the whole tour eight, `--comfort` for only the options and touch five, `--ghosts` for only Time Attack three, `--trouble` for a lost graphics card, blocked storage and the like one. `BROWSER=firefox` or `webkit` for Playwright's builds of those. |
-| `node scripts/comfort.mjs [dir]` | Lays out every screen and the race on phones and a tablet, both ways up, and fails if the touch controls, the HUD and the captions run into each other or something is too small to tap; puts the same moments with each accessibility option side by side; and measures that nothing flashes with reduced flashing. `--touch`, `--modes` or `--flash` for one of the three. |
+| `node scripts/comfort.mjs [dir]` | Lays out every screen and the race on phones and a tablet, both ways up, and fails if the touch controls, the HUD and the captions run into each other or something is too small to tap; puts the same moments with each accessibility option side by side; checks that captions of any size never hide the car or the road ahead; and measures that nothing flashes with reduced flashing, at every venue, by night, and in the Music Videos. `--touch`, `--captions`, `--modes` or `--flash` for one of the four. |
 | `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
 | `node scripts/tour-text.mjs` | Everything there is to read in a whole tour, in order, played by a bot. `--as id`, `--bot`, `--difficulty`, `--seed N`. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
@@ -140,3 +142,4 @@ The browser scripts need Google Chrome installed.
 
 - [Game design document](docs/GDD.md)
 - [Roadmap](docs/ROADMAP.md)
+- [What needs a human to try](https://github.com/mattmorganpdx/rougeRacer/issues/78)

@@ -68,8 +68,8 @@ function begin(): void {
   });
   canvas.addEventListener('webglcontextrestored', () => notice.hide());
 
-  // For scripts/video.mjs.
-  if (import.meta.env.DEV) Object.assign(globalThis, { __game: game, __audio: audio });
+  // For scripts/video.mjs and scripts/comfort.mjs.
+  if (import.meta.env.DEV) Object.assign(globalThis, { __game: game, __audio: audio, __renderer: renderer });
 
   // For CSS, scripts/shot.mjs and scripts/e2e.mjs.
   uiRoot.dataset.phase = game.phase;

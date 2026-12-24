@@ -89,7 +89,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       both('Glim takes Razz! Jess will want this on tape!', 'She will say she felt it.'),
     ],
     'overtake.moxie': [
-      both("She's round Moxie! That car is mostly elbow!", 'Sixty percent elbow. I weighed it.'),
+      both("She's round Moxie! That car is mostly elbow!", 'Sixty per cent elbow. I weighed it.'),
       both("Moxie's behind her! Is that better or worse?", 'Statistically, louder.'),
       both('She squeezed by Moxie! I squeezed a cushion!', 'The cushion has retired hurt.'),
     ],
@@ -188,13 +188,13 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       synthia('{rival} has won. The headline slot stays in the band.'),
     ],
     rivalHome: [
-      both("{rival}'s across too! Come on, Glim!", 'That is {place} place spoken for.'),
+      both("{rival} is across too! Come on, Glim!", 'That is {place} place spoken for.'),
     ],
     'finish.win': [
       both('She WON! I love her! And Jess! I love them BOTH!', 'Yes. That does simplify the seating.'),
       both('First place! I have to call Jess! And Glim! Help!', 'One call will do.'),
       both('GLIM WINS! Headline slot! I need a tissue!', 'I have dimmed the lights on your side.'),
-      both('She beat the Misfires! EVERY last one!', 'Derek Payola would like his envelope back.'),
+      both('She beat the Misfires! EVERY last one!', 'Derek Payola would like the envelope back.'),
     ],
     'finish.podium': [
       both('Podium! Do I hug her? Is that a date?', 'It is {place} place. Start with a handshake.'),
@@ -211,7 +211,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       rex('She let everybody else go first! What a HOST!'),
     ],
     'newRecord.beaten': [
-      both('Wait! Her best time EVER! And it got her {place}!', 'Everyone was early tonight.'),
+      both('Wait! Her best time EVER! And it got her {place}!', 'Everyone else was early.'),
       both("She's never been faster! So why am I sad?", 'Because of the cars in front.'),
     ],
     'timeUp.podium': [
@@ -233,7 +233,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     raceStart: [
       both('Go, Kit! Look at the horizon! Not the road!', 'A little of the road, please.'),
-      both("She's off! She's already a funny colour!", 'Pale green. It goes with the yellow.'),
+      both("She's off! She's already a funny colour!", 'Pale green. It is early for that.'),
       synthia('Kit is away. Lunch is, for now, aboard.'),
     ],
     firstDrift: [
@@ -255,7 +255,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       both("Kit passed GLIM! I'll never hear the end of it!", 'Not at breakfast, certainly.'),
     ],
     'overtaken.glim': [
-      both('Glim passed Kit! She blew her a KISS!', 'How sisterly. In tone, I mean.'),
+      both('Glim passed Kit! She blew her a KISS!', 'Kit says it smelled of hairspray.'),
     ],
     lastPlace: [
       both("Kit's last! Is she all right? Is she GREEN?", 'She is composing. It is called Are We Nearly There.'),
@@ -312,7 +312,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       synthia('Azure is last. Eight people should be nervous.'),
     ],
     'finish.win': [
-      both("AZURE WINS! I'm going in for a hug!", 'Bring a wrench. It helps to look useful.'),
+      both("AZURE WINS! I'm going in for a hug!", 'Bring a spanner. It helps to look useful.'),
       both('Victory! Say something to the fans, Azure!', 'Azure said: the left rear is loose.'),
       both("The band's own MECHANIC won!", 'And has already started taking the car apart.'),
     ],
@@ -411,13 +411,13 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     'finish.win': [
       both('REV WINS! She won her SEAT and now THIS!', 'A drum-off, a drag race, a Prix. She collects them.'),
-      both('She did it! The new kid DID it!', 'She has asked when the next one is.'),
+      both('She did it! The new kid DID it!', 'She has already lined up for the next one.'),
       rex('REV! Take a bow! Take two! Take my JACKET!'),
     ],
     'finish.podium': [
       both("Rev's on the podium! She's DRUMMING on it!", 'In {place}. It has a good low end.'),
       both('Look at her! She thinks she WON!', 'It is {place}. Nobody is to correct her.'),
-      synthia('Rev, {place}. She has asked if she may keep the step.'),
+      synthia('Rev, {place}. The step is now a snare.'),
     ],
     timeUp: [
       both('Time! Somebody tell Rev to stop!', 'I have tried. She is taking it from the top.'),
@@ -522,7 +522,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
       synthia('Moxie wins. Your appeal was rejected in advance, Rex.'),
     ],
     'finish.podium': [
-      both("Podium for Moxie! I'll just... clap. Once.", 'Once is the legal minimum.'),
+      both("Podium for Moxie! Fine! I'll... nod.", 'A nod is the legal minimum.'),
       both('Moxie came {place}! Then why the big GRIN?', 'Moxie has read what {place} is entitled to.'),
       synthia('Moxie, {place}. The word winner is being contested.'),
     ],
@@ -578,7 +578,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     timeUp: [
       both("A Misfire's out of time! Why am I SAD?", 'Because it is Squall. It happens to everyone.'),
       both('Somebody lend Squall a second!', 'Squall would only give it back.'),
-      synthia('Time. Squall has apologised to the clock.'),
+      synthia('Time. Squall has thanked the clock for its patience.'),
     ],
   },
 
@@ -650,7 +650,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     showtime: [
       both('He put on a second pair of SUNGLASSES!', 'I take it as a compliment to the stars.'),
-      both('Stars! All over a plain black CAR! It works!', 'He asked for none. I sent the bill to none.'),
+      both('Stars! All over that gloomy CAR! It works!', 'He asked for none. I have sent him the bill.'),
       synthia('Showtime. Ruckus is turning his collar up at it.'),
     ],
     lead: [
@@ -689,7 +689,7 @@ export const PLAYER_LINES: Readonly<Record<string, McBank>> = {
     ],
     raceStart: [
       both('On the ONE! She went right on the ONE!', 'To the millisecond. I felt seen.'),
-      both('Velour is away! The drums are in the BACK!', 'One drum machine. It has its own seat belt.'),
+      both('Velour is away! The drums are in the BACK!', 'One drum machine. It travels better than you do.'),
       synthia('Velour has pressed start. It is her favourite button.'),
     ],
     firstDrift: [

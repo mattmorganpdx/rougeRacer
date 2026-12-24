@@ -46,6 +46,20 @@
 .rr-preview .mc-panel { min-height: 5em; font-size: calc(13px * var(--caption-scale, 1)); font-family: system-ui, sans-serif; }
 .rr-settings[data-page='controls'] .rr-preview, .rr-settings[data-page='driving'] .rr-preview, .rr-settings[data-page='game'] .rr-preview, .rr-settings[data-page='sound'] .rr-preview { display: none; }
 
+/* Something to read, in place of the pages. */
+.rr-reader { flex: 1; min-height: 0; display: none; justify-content: center; padding: 0.4em 1.2em 0; }
+.rr-settings:is([data-reading='how'], [data-reading='credits']) .rr-reader { display: flex; }
+.rr-settings:is([data-reading='how'], [data-reading='credits']) :is(.rr-settings-body, .rr-settings-tabs) { display: none; }
+.rr-reader .rr-credits { height: 100%; }
+.rr-settings:not([data-reading='credits']) .rr-credits, .rr-settings:not([data-reading='how']) .rr-how { display: none; }
+.rr-how { box-sizing: border-box; width: 78em; max-width: 100%; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; scrollbar-color: var(--cyan) transparent; }
+.rr-how-sheet { columns: 17em 3; column-gap: 0.8em; }
+.rr-ui .rr-how:focus { outline: none; box-shadow: none; }
+.rr-how-part { break-inside: avoid; margin-bottom: 0.6em; padding: 0.4em 0.8em 0.5em; background: #1a0833e0; border-left: 0.2em solid var(--pink); }
+.rr-how-title { color: var(--yellow); }
+.rr-how-text { margin-top: 0.2em; font: 600 0.94em/1.3 system-ui, sans-serif; text-wrap: pretty; }
+.rr-how-keys { display: flex; flex-wrap: wrap; gap: 0.4em 1.4em; margin-top: 0.5em; }
+
 /* Keys and buttons. */
 .rr-settings[data-page='controls'] .rr-settings-pages { flex-basis: 56em; }
 .rr-remap-head { display: flex; justify-content: center; gap: 1em; margin-bottom: 0.5em; }
@@ -86,4 +100,5 @@
   .rr-remap-lists { flex-direction: column; align-items: stretch; }
   .rr-settings-foot { flex-direction: column; gap: 0.7em; margin-top: auto; }
   .rr-settings-help { flex: none; min-height: 2.6em; text-align: center; }
+  .rr-how-sheet { columns: 1; }
 }

@@ -41,12 +41,12 @@ const server = await (await createServer({ server: { port: 0, watch: null, hmr: 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const problems = [];
 
-/** Records for `venue`, in the layout it has: the store drops any other. */
+/** Records for `venue`, in the layout it has: the store drops any other. Those with help are of Time Attack. */
 async function recordsFor(page, venue, variant, helped) {
   return page.evaluate(async ([venue, variant, helped]) => {
     const { venueTrack } = await import('/src/track/tracks/index.ts');
     const { def, length } = venueTrack(venue, variant);
-    localStorage.setItem(`rouge-racer:records:${def.id}`, JSON.stringify({ layout: `${Math.round(length)}m x${def.laps}`, bestLap: 58.21, bestTotal: 179.43, bestLapDriver: 'azure', bestTotalDriver: 'cortina', bestLapManual: true, bestTotalManual: true, bestLapHelped: helped, bestTotalHelped: helped, unaided: { bestLap: 59.87, bestTotal: 184.5, bestLapDriver: 'glim', bestTotalDriver: 'glim' } }));
+    localStorage.setItem(`rouge-racer:${helped ? 'time-attack' : 'records'}:${def.id}`, JSON.stringify({ layout: `${Math.round(length)}m x${def.laps}`, bestLap: 58.21, bestTotal: 179.43, bestLapDriver: 'azure', bestTotalDriver: 'cortina', bestLapManual: true, bestTotalManual: true, bestLapHelped: helped, bestTotalHelped: helped, unaided: { bestLap: 59.87, bestTotal: 184.5, bestLapDriver: 'glim', bestTotalDriver: 'glim' } }));
     localStorage.setItem('rouge-racer:venue', def.id);
   }, [venue, variant, helped]);
 }

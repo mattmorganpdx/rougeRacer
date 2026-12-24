@@ -1,6 +1,8 @@
 import { STAGES } from '../bonus';
 import type { GameView } from '../core/game';
 import type { EventBus } from '../core/events';
+import type { Options } from '../core/options';
+import { isNew } from './coach';
 import { button, CAPS, type Caps, el, keyCaps, mark, Menu, Readout } from './dom';
 import { holder } from './field';
 import { formatTime, placeName } from './format';
@@ -54,6 +56,8 @@ export class TitleScreen {
   /** It lists the Music Videos instead. */
   private showing = false;
   private history: TourHistory;
+  /** For somebody new, who cannot know. */
+  private lights: HTMLElement;
   private place: Readout;
   private progress: Readout;
   /** What `progress` was last worked out from. */
@@ -63,7 +67,7 @@ export class TitleScreen {
   private lapDriver: Readout;
   private totalDriver: Readout;
 
-  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private actions: TitleActions) {
+  constructor(bus: EventBus, root: HTMLElement, private game: GameView, private options: Pick<Options, 'reducedFlashing'>, private actions: TitleActions) {
     const screen = mark(el('rr-screen rr-title', root), 'region', 'Rouge Racer, title');
     screen.appendChild(logo());
     el('rr-tagline', screen, 'BIG HAIR. BIGGER SLIDES.');
@@ -80,6 +84,8 @@ export class TitleScreen {
     }
     el('rr-tip rr-for-hands', screen, 'TO DRIFT: LIFT OFF, STEER, FLOOR IT');
     el('rr-tip rr-for-fingers', screen, 'TO DRIFT: TAP THE BRAKE, STEER, FLOOR IT');
+
+    this.lights = el('rr-tip rr-lights', screen, 'FLASHING LIGHTS: THERE ARE FEWER UNDER OPTIONS, PICTURE');
 
     el('rr-unlock', screen, 'CLICK OR PRESS A KEY FOR SOUND');
 
@@ -155,6 +161,7 @@ export class TitleScreen {
     // One that is over still has its closing screen to come.
     const onTour = tour !== null;
     const toured = tourHistory.length > 0;
+    this.lights.hidden = this.options.reducedFlashing || !isNew({ venueLog, tour, tourHistory });
     if (onTour !== this.onTour || toured !== this.toured || videos !== this.videos) {
       [this.onTour, this.toured, this.videos] = [onTour, toured, videos];
       this.fill(this.showing);

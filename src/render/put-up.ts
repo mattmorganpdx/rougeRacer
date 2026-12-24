@@ -30,6 +30,16 @@ export function meetShaders({ info }: THREE.WebGLRenderer): void {
   for (const program of (info.programs ?? []) as unknown as readonly { getUniforms(): unknown }[]) program.getUniforms();
 }
 
+/** Has the shaders of these compiled for this scene, and kept, before anything is drawn with them. */
+export function rehearse(materials: readonly THREE.Material[], renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): void {
+  const geometry = new THREE.BufferGeometry();
+  for (const name of ['position', 'color']) geometry.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+  const parts = new THREE.Group().add(...materials.map((material) => new THREE.Mesh(geometry, material)));
+  renderer.compile(parts, camera, scene);
+  for (const material of materials) EVERGREEN.add(material);
+  meetShaders(renderer);
+}
+
 const known = new WeakSet<object>();
 
 /**

@@ -50,8 +50,9 @@ export class Dissolve {
     return this.uniforms.level.value >= 1;
   }
 
-  clear(): void {
-    this.uniforms.level.value = 0;
+  /** Covers everything at once. */
+  fill(): void {
+    this.uniforms.level.value = 1;
   }
 
   /** Towards covering everything, or away from it. */

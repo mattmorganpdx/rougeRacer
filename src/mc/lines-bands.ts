@@ -122,7 +122,7 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
       both('{rival}! Keep your paint to YOURSELF!', 'It has been shared, at {speed}. A poor match.'),
     ],
     'contact.own': [
-      both('Say sorry to {rival}! Out the WINDOW!', 'At {speed}, it will need a megaphone.'),
+      both('Say sorry to {rival}! Out of the WINDOW!', 'At {speed}, it will need a megaphone.'),
     ],
     'contact.own.misfires': [
       both("Oops! {rival}! Oops! I'm SO... hee!", 'Contact at {speed}. That was not an oops.'),
@@ -376,7 +376,7 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
       both('A Zinger goes UP! Good! Bad! UP!', 'Up is the only part we can be sure of.'),
     ],
     'standings.down': [
-      both('Down a place! They say it is DEEPER there!', 'It is lower. I would not say deeper.'),
+      both("Down a place! They say it's DEEPER there!", 'It is lower. I would not say deeper.'),
     ],
     tourWon: [
       both('A Zinger won the TOUR! For BOTH sides!', 'And against them. It is in the programme notes.'),
@@ -399,7 +399,7 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
       synthia('The slide has ended in a wall. A bold final chord.'),
     ],
     wallHit: [
-      both('Oh no! Or oh GOOD? Oh, I do not KNOW!', 'The wall is also undecided.'),
+      both("Oh no! Or oh GOOD? Oh, I don't KNOW!", 'The wall is also undecided.'),
       both('Right into the barrier! Is that art NOW?', 'It is being signed.'),
     ],
     checkpoint: [
@@ -450,7 +450,7 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     ],
     'overtake.misfires': [
       both('Past {rival}! YES! I have ALWAYS liked them!', 'Since four seconds ago.'),
-      both('{rival} got passed! I am buying the ALBUM!', 'It is one side long. The other side is blank.'),
+      both("{rival} got passed! I'm buying the ALBUM!", 'It is one side long. The other side is blank.'),
       synthia('{rival} passed. Rex has put the scarf back on.'),
     ],
     'overtake.zingers': [
@@ -460,33 +460,33 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     ],
     'overtaken.lumigrams': [
       both('{rival} goes by! GOOD! Sorry! NOT sorry!', 'You apologised to both. How very Zinger of you.'),
-      both('There goes {rival}! That is my BAND!', 'You had said you were keeping an open mind.'),
+      both("There goes {rival}! That's my BAND!", 'You had said you were keeping an open mind.'),
       synthia('{rival} is through. The Zingers applauded, slowly.'),
     ],
     'overtaken.misfires': [
       both('{rival} barged by! Leave the Zingers ALONE!', 'You are fond of them, then.'),
-      both('{rival} is ahead! After they sent FLOWERS!', 'The flowers were from everyone, to everyone.'),
+      both('{rival} is ahead! The Zingers sent them FLOWERS!', 'The flowers were from everyone, to everyone.'),
       synthia('{rival} is past. So much for the joint statement.'),
     ],
     'overtaken.zingers': [
       both('{rival} passed a BANDMATE! Is there a RIFT?', 'There is always a rift. It is the second verse.'),
-      both('Zinger on Zinger! And it is so QUIET!', 'They are furious. This is what it sounds like.'),
+      both("Zinger on Zinger! And it's so QUIET!", 'They are furious. This is what it sounds like.'),
       synthia('{rival} is by. The band has split and reformed.'),
     ],
 
     topThree: [
       both('Top three! Do I iron a flag? WHICH flag?', 'They have sent one. It is grey, on grey.'),
-      both('That is the PODIUM! Well done! Or is it?', 'It is {place}. That part is not a matter of taste.'),
+      both("That's the PODIUM! Well done! Or is it?", 'It is {place}. That part is not a matter of taste.'),
     ],
     lead: [
       both('A ZINGER leads! And they look EMBARRASSED!', 'First place is very mainstream.'),
     ],
     leadLost: [
       both('They LOST the lead! They look RELIEVED!', 'It was getting popular.'),
-      both('The lead is gone! I am sad! Wait! AM I?', 'I will check back with you.'),
+      both("The lead is gone! I'm sad! Wait! AM I?", 'I will check back with you.'),
     ],
     lastPlace: [
-      both('LAST! And they say it is a BETTER view!', 'It is certainly a longer one.'),
+      both("LAST! And they say it's a BETTER view!", 'It is certainly a longer one.'),
       synthia('Last place. They have described it as underground.'),
     ],
 
@@ -527,7 +527,7 @@ export const BAND_LINES: Readonly<Record<DriverDef['band'], McBank>> = {
     ],
     'finish.podium': [
       both('A podium! They would like the step on its SIDE!', 'It is {place} either way.'),
-      both('They got a trophy! They are calling it FOUND!', 'They found it in {place}.'),
+      both("They got a trophy! They're calling it FOUND!", 'They found it in {place}.'),
     ],
     'finish.midfield': [
       both('Right in the MIDDLE! Neither here nor THERE!', 'Classified {place}. They call that a position.'),

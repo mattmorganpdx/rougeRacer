@@ -35,8 +35,8 @@ export const TAUNTS: ByDriver<Taunts> = {
     behind: ["I'm catching you up. Sorry. Really.", 'After you. For now. Sorry.', 'I might overtake. Is now a bad time?', "Lovely lead. I'll be ever so careful."],
   },
   cortina: {
-    ahead: ['One is ahead. One usually is.', 'Do curtsey as you fail to pass.', 'The help drives behind, I believe.', 'One waves with the wrist. So.'],
-    behind: ['One is letting you warm the road.', 'Breeding will tell. Eventually.', 'One is never late. One is awaited.', 'Do keep my place dusted.'],
+    ahead: ['One is ahead. One usually is.', 'Do curtsy as you fail to pass.', 'The help drives behind, I believe.', 'One waves with the wrist. So.'],
+    behind: ['One is letting you warm the road.', 'Breeding will tell. Eventually.', 'One does not chase. One is awaited.', 'Do keep my place dusted.'],
   },
   ruckus: {
     ahead: ['Leading is so obvious. And yet.', 'I am not in your way. I am the way.', 'Behind me? How very sincere.', 'I do not call it a lead. I call it growth.'],
