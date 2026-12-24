@@ -19,6 +19,10 @@ interface CueRule {
   teaches?: boolean;
   /** About the other cars. */
   field?: boolean;
+  /** Seconds from its beginning until something else has the floor, whatever happens. */
+  within?: number;
+  /** Still true however long it waits: the seconds that a line takes to say on top of those to read it do not count towards `ttl`. */
+  lasting?: true;
   /** Categories this one makes pointless: cut off if playing, dropped if queued. */
   supersedes?: McCategory[];
 }
@@ -31,14 +35,14 @@ const PLACE_GAP = 1;
 
 export const RULES: Record<McCategory, CueRule> = {
   // Outlives the classification, which it follows in a field.
-  newRecord: { priority: 100, ttl: 8, cooldown: 0 },
+  newRecord: { priority: 100, ttl: 8, cooldown: 0, lasting: true },
   finish: { priority: 100, ttl: 5, cooldown: 0 },
   timeUp: { priority: 100, ttl: 5, cooldown: 0 },
   raceStart: { priority: 90, ttl: 1, cooldown: Infinity },
-  countdown: { priority: 85, ttl: 1, cooldown: Infinity },
+  countdown: { priority: 85, ttl: 1, cooldown: Infinity, within: 3 },
   bestLap: { priority: 80, ttl: 3, cooldown: 0, supersedes: ['lowTime'] },
   // Outlives a best-lap exchange: with three laps, both always land on the same line crossing.
-  finalLap: { priority: 78, ttl: 8, cooldown: 0, supersedes: ['lowTime'] },
+  finalLap: { priority: 78, ttl: 8, cooldown: 0, lasting: true, supersedes: ['lowTime'] },
   lapComplete: { priority: 76, ttl: 3, cooldown: 0, supersedes: ['lowTime'] },
   lowTime: { priority: 70, ttl: 1.5, cooldown: 12, teaches: true },
   checkpoint: { priority: 60, ttl: 2, cooldown: 6, supersedes: ['lowTime'] },
@@ -60,13 +64,13 @@ export const RULES: Record<McCategory, CueRule> = {
   wallHit: { priority: 35, ttl: 0.8, cooldown: 9, group: 'wall', gap: CHATTER_GAP, supersedes: ['firstDrift', 'longDrift'] },
   longDrift: { priority: 20, ttl: 0.8, cooldown: 12, gap: CHATTER_GAP },
   // These follow whatever ending the race had, the second after the first.
-  ghostBeaten: { priority: 100, ttl: 20, cooldown: 0 },
-  ghostAhead: { priority: 100, ttl: 20, cooldown: 0 },
-  ghostNew: { priority: 99, ttl: 20, cooldown: 0 },
+  ghostBeaten: { priority: 100, ttl: 20, cooldown: 0, lasting: true },
+  ghostAhead: { priority: 100, ttl: 20, cooldown: 0, lasting: true },
+  ghostNew: { priority: 99, ttl: 20, cooldown: 0, lasting: true },
   // Follows that.
-  unlock: { priority: 100, ttl: 20, cooldown: 0 },
+  unlock: { priority: 100, ttl: 20, cooldown: 0, lasting: true },
   // Follows that in turn.
-  standings: { priority: 99, ttl: 20, cooldown: 0 },
+  standings: { priority: 99, ttl: 20, cooldown: 0, lasting: true },
   tourWon: { priority: 100, ttl: 5, cooldown: 0 },
   tourLost: { priority: 100, ttl: 5, cooldown: 0 },
   // A bonus stage has the floor to itself, and more to look at than to read.
@@ -128,6 +132,8 @@ export function lineDuration(line: McLine, last: boolean): number {
   return typing + (last ? 1.1 + line.text.length * 0.012 : 0.7);
 }
 
+const readingTime = (beat: McBeat, index: number) => lineDuration(beat[index], index === beat.length - 1);
+
 export interface CommentaryOptions extends Partial<McPlace> {
   random?: () => number;
   /** Laps in the race, so the final lap can be called as it begins. Defaults to the GDD's 3. Like the place, only until another venue is selected. */
@@ -136,6 +142,8 @@ export interface CommentaryOptions extends Partial<McPlace> {
   total?: number;
   /** Instead of the line bank, whoever the player is and wherever they are. */
   lines?: Record<McSlot, McBeat[]>;
+  /** Seconds somebody takes to say a line out loud; 0 if nobody is to be heard. A line has the floor for as long as that, if it is longer than reading it takes. */
+  speaking?: (line: McLine) => number;
 }
 
 /** The part of a slot after the category; the first of several to have a set is used, or failing that the general set. */
@@ -153,8 +161,12 @@ interface Playing {
   slot: McSlot;
   beat: McBeat;
   index: number;
+  /** When the beat has to be over, on the clock of `now`. */
+  until: number;
   /** Seconds into the current line. */
   t: number;
+  /** Seconds it has the floor. */
+  seconds: number;
   /** Id of the beat's first line; line n has id `firstId + n`. */
   firstId: number;
 }
@@ -165,6 +177,7 @@ export class Commentary {
   private laps: number;
   private total: number;
   private readonly fixed: Record<McSlot, McBeat[]> | undefined;
+  private readonly speaking: (line: McLine) => number;
   private where: McPlace | undefined;
   /** What there is to say with this player in this place. */
   private lines: Record<McSlot, McBeat[]>;
@@ -213,6 +226,7 @@ export class Commentary {
     this.laps = options.laps ?? 3;
     this.total = options.total ?? 1;
     this.fixed = options.lines;
+    this.speaking = options.speaking ?? (() => 0);
     if (options.venue !== undefined) this.where = { venue: options.venue, variant: options.variant ?? 'standard' };
     this.lines = this.gather();
     this.place = this.total;
@@ -235,6 +249,7 @@ export class Commentary {
     });
     // Moving along the line-up, the liveries or the tour cuts the chatter off each time, so let it settle before starting again.
     for (const moved of ['driverSelected', 'liverySelected', 'venueSelected'] as const) bus.on(moved, () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
+    bus.on('optionsChanged', () => this.playing && this.speaking(this.playing.beat[this.playing.index]) === 0 && this.unheard());
     bus.on('ghostReady', () => (this.ghost = true));
     bus.on('countdown', ({ n }) => {
       if (n !== 3) return;
@@ -348,13 +363,12 @@ export class Commentary {
   get current(): McCaption | null {
     const p = this.playing;
     if (!p) return null;
-    const line = p.beat[p.index];
     return {
-      ...line,
+      ...p.beat[p.index],
       id: p.firstId + p.index,
       category: p.category,
       slot: p.slot,
-      duration: lineDuration(line, p.index === p.beat.length - 1),
+      duration: p.seconds,
     };
   }
 
@@ -403,6 +417,11 @@ export class Commentary {
     this.pump();
   }
 
+  /** Whoever is talking is not heard any more: what is left of the line only has to be read. */
+  unheard(): void {
+    if (this.playing) this.playing.seconds = readingTime(this.playing.beat, this.playing.index);
+  }
+
   /** Look again at what there is to say: more of it has come in. */
   refresh(): void {
     this.lines = this.gather();
@@ -422,6 +441,7 @@ export class Commentary {
 
   private onPhase(phase: GamePhase, previous: GamePhase): void {
     this.phase = phase;
+    if (phase === 'paused') this.unheard();
     this.introAt = phase === 'venue' ? this.now + INTRO_AFTER : null;
     if (MENUS.includes(phase)) {
       this.idleAt = this.now + TITLE_FIRST_IDLE;
@@ -533,18 +553,29 @@ export class Commentary {
     this.dropQueued([category]);
     this.readyAt.set(rule.group ?? category, this.now + rule.cooldown);
     const beat = this.draw(slot).map((line) => ({ ...line, text: fillLine(line.text, facts) }));
-    this.playing = { category, slot, beat, index: 0, t: 0, firstId: this.nextId };
+    this.playing = { category, slot, beat, index: 0, until: this.now + (rule.within ?? Infinity), t: 0, seconds: 0, firstId: this.nextId };
+    this.playing.seconds = this.floorFor(this.playing);
     this.nextId += beat.length;
     this.announce();
+  }
+
+  /** Seconds the line it has got to has the floor. */
+  private floorFor({ beat, index, until }: Playing): number {
+    return Math.max(readingTime(beat, index), Math.min(this.speaking(beat[index]), until - this.now));
   }
 
   private advance(dt: number): void {
     const p = this.playing;
     if (!p) return;
     p.t += dt;
+    const read = readingTime(p.beat, p.index);
+    if (p.t > read) for (const c of this.queue) if (RULES[c.category].lasting) c.expires += dt;
+    if (p.t < p.seconds) return;
+    // Being heard takes longer than being read. Rather than fall behind the race, they leave out the reply. Once it is over there is time.
     const last = p.index === p.beat.length - 1;
-    if (p.t < lineDuration(p.beat[p.index], last)) return;
-    if (last) {
+    const news = this.queue.length > 0 && !AFTER.includes(this.phase);
+    const late = p.seconds > read && (news || (!last && this.now + readingTime(p.beat, p.index + 1) > p.until));
+    if (last || late) {
       this.playing = null;
       if (p.category === 'tourHub' || p.category === 'rivalNamed') this.introAt = this.now + INTRO_AFTER;
       this.silentSince = this.now;
@@ -552,6 +583,7 @@ export class Commentary {
     } else {
       p.index++;
       p.t = 0;
+      p.seconds = this.floorFor(p);
     }
     this.announce();
   }

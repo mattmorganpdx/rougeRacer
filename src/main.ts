@@ -58,7 +58,7 @@ function begin(): void {
   }
   const audio = new GameAudio(bus, track, options);
   const ui = new GameUi(bus, uiRoot, game, audio, options, input);
-  const mc = new McDirector(bus, uiRoot, { venue: venue.id, variant, laps: track.def.laps, total: game.racers.length }, () => ui.full);
+  const mc = new McDirector(bus, uiRoot, { venue: venue.id, variant, laps: track.def.laps, total: game.racers.length, speaking: (line) => audio.speakingTime(line) }, () => ui.full);
 
   if (!lasts) notice.show('This browser keeps the game from saving anything. Records and tours last until you close the page.', 12);
   // `Renderer` takes care of the picture itself.

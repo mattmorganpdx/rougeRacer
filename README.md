@@ -44,7 +44,7 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 |---|---|
 | ![A hologram of a car next to Glim in a hairpin, and the time to it](docs/screens/ghost.png) **Time Attack**: nobody on the road but you and a hologram of a race. The staff have left three at every venue, from a rookie to an ace; the rest are your own best, or what a friend has sent you, as text | ![A Comet sideways past the hotels, seen from beside the road](docs/screens/replay.png) **Replays**: any race once more, the way television would have it |
 
-Rex and SYNTHIA also talk now. Neither of them is a recording.
+Rex and SYNTHIA also talk now, and a caption stays until it has been said. Neither of them is a recording.
 
 ## On a phone, and to suit you
 
