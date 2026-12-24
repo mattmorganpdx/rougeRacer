@@ -489,10 +489,14 @@ All of it is in:
 - Music: step-sequenced synth-pop (bass, arp, pads, gated drums), a song for each venue, and one for the Zingers. Showtime
   unmutes the chorus layer. Fanfares and cues are played in the key of the song. Under a roof the music is muffled.
 - **The MCs talk** (`audio/voices/`), and the captions remain what counts. Nothing is recorded.
-  - **SYNTHIA** says what is written, through a table of about forty sounds and some rules for spelling: a chord of saws through three resonances, each syllable on a note of the
-    scale of the song that is playing, home at the end of a sentence. It is meant to have character first, and to be understood where it can be.
-  - **Rex** means it: a tube in the mouth. The syllables, the vowels and the stress are those of the caption, up at the end of a question, down off the top of a cheer, high and loud in capitals; the words are not.
-  - A line takes as long as its caption has the floor, or less, and whoever cuts in cuts off. The music steps back by half for it. They have a volume and a switch in the options, and in a browser that has not got what it takes they are only read.
+  - Both say what is written, through a table of about forty sounds, a list of words that are not said as they are spelt, and some rules for the rest. A voice of saws, or noise, goes through three
+    resonances; a p, a t or a k is a moment of silence and a pop.
+  - **SYNTHIA** is a chord, each syllable on a note of the scale of the song that is playing, home at the end of a sentence.
+  - **Rex** is lower and rougher, and excitable: up at the end of a question, down off the top of a cheer, high and loud in capitals.
+  - They take their time: at most 12 letters a second for her and 13 for him, and no vowel under 110 ms. **A caption that is read out stays until it has been said**, if that is longer than it takes to read, and nobody
+    is ever hurried by more than a tenth. If the race has news meanwhile, the reply in an exchange is left out, and what is old news by the time there is room for it is not said at all. At the lights they stop after the last
+    sentence that fits before GO. With the voices off, or nobody to hear them, captions are timed for reading only.
+  - Whoever cuts in cuts off, and when a scene or a menu takes the whole screen they fall silent. The music steps back by half for them. They have a volume and a switch in the options, and in a browser that has not got what it takes they are only read.
 
 ### 5.3 Screens
 

@@ -59,6 +59,7 @@ const render = (name, raw = false) =>
     const { songFor } = await import('/src/audio/songs/index.ts');
     const { bandFor } = await import('/src/audio/stage-cues.ts');
     const { Voices } = await import('/src/audio/voices/index.ts');
+    const { speakingTime } = await import('/src/audio/voices/plan.ts');
     const { lineDuration } = await import('/src/mc/commentary.ts');
     const [, only, ...how] = name.startsWith('song ') ? name.split(' ') : [];
     const playing = songFor({ song: only ?? song, night: how.includes('night') });
@@ -141,7 +142,7 @@ const render = (name, raw = false) =>
       for (let i = 0; i < 8; i++) {
         const speaker = both ? ['rex', 'synthia'][i % 2] : who;
         const line = { who: speaker, text: LINES[speaker][both ? i >> 1 : i % 4] };
-        const duration = lineDuration(line, true);
+        const duration = Math.max(lineDuration(line, true), speakingTime(line));
         said.push({ time, play: (rig, t) => (voices ??= new Voices(rig.ctx, rig)).say(t, { ...line, duration }) });
         time += both && i % 3 === 2 ? duration / 2 : duration;
       }

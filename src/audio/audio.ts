@@ -2,7 +2,7 @@ import { type BonusStage, RESYNC } from '../bonus';
 import type { EventBus, GamePhase } from '../core/events';
 import type { Options } from '../core/options';
 import { TOUR_RUN_UP, unlockMoment } from '../core/unlock-timing';
-import type { McCaption } from '../mc/types';
+import type { McCaption, McLine } from '../mc/types';
 import type { Racer } from '../race/racers';
 import { TRICKS } from '../race/tricks';
 import type { Track } from '../track/types';
@@ -163,13 +163,22 @@ export class GameAudio {
     this.Voices = voices;
   }
 
+  /** Seconds an MC takes to say this out loud; 0 if nobody would hear it, and it is only to be read. */
+  speakingTime(line: McLine): number {
+    return this.speakers()?.timeFor(line) ?? 0;
+  }
+
   /** What an MC has just begun to say; null if they have fallen silent, or been cut off. */
   speak(caption: McCaption | null): void {
+    const speakers = caption && this.speakers();
+    if (speakers) speakers.say(this.now(), caption);
+    else this.voices?.hush(this.now());
+  }
+
+  /** The MCs, if there is anybody to hear them: nothing that nobody hears is to push the music aside, or to hold up a caption. */
+  private speakers(): Voices | null {
     const { rig, ctx, options } = this;
-    if (!rig || !ctx) return;
-    // Nothing that nobody hears is to push the music aside.
-    const heard = options.voices && !options.muted && options.voiceVolume > 0;
-    if (!caption || !heard || ctx.state !== 'running') return this.voices?.hush(this.now());
+    if (!rig || ctx?.state !== 'running' || !options.voices || options.muted || options.voiceVolume === 0) return null;
     if (this.Voices && !this.voices) {
       try {
         this.voices = new this.Voices(ctx, rig);
@@ -178,7 +187,7 @@ export class GameAudio {
       }
       this.Voices = null;
     }
-    this.voices?.say(this.now(), caption);
+    return this.voices;
   }
 
   private setTrack(track: Track): void {

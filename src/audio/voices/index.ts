@@ -1,6 +1,6 @@
-import type { McCaption, McSpeaker } from '../../mc/types';
+import type { McCaption, McLine, McSpeaker } from '../../mc/types';
 import type { Key } from '../song';
-import { Floor, planLine } from './plan';
+import { endOf, Floor, planLine, speakingTime } from './plan';
 import { Throat } from './throat';
 
 /** What the voices need of the rest of the sound: somewhere to go, and the music out of the way. */
@@ -22,15 +22,20 @@ export class Voices {
     this.throats = { rex: new Throat(ctx, 'rex', stage.voice), synthia: new Throat(ctx, 'synthia', stage.voice) };
   }
 
+  /** Seconds one of them needs for a line. */
+  timeFor(line: McLine): number {
+    return speakingTime(line);
+  }
+
   /** The captions have moved on to this one. */
   say(now: number, { who, text, duration }: Pick<McCaption, 'who' | 'text' | 'duration'>): void {
     const { at, until, cut } = this.floor.take(now, who, duration);
     if (cut !== null) for (const throat of Object.values(this.throats)) throat.hush(cut);
     const line = planLine({ who, text }, until - at, this.stage.key);
-    const last = line.at(-1);
-    if (!last) return;
+    if (line.length === 0) return;
+    this.floor.hold(at + endOf(line));
     this.throats[who].speak(at, line);
-    this.stage.talkOver(at, last.at + last.seconds);
+    this.stage.talkOver(at, endOf(line));
   }
 
   /** Nobody says anything any more. */
