@@ -129,13 +129,13 @@
   margin-top: 0.75em;
   font-size: 1.9em;
   text-shadow: 0.06em 0.06em 0 var(--ink), 0.12em 0.12em 0 var(--pink), 0.18em 0.18em 0 var(--ink);
-  animation: rr-blink 1.1s steps(1) infinite;
 }
-.rr-start .rr-key { font-size: 0.45em; text-shadow: none; }
+.rr-start .rr-key { font-size: 0.45em; text-shadow: none; animation: rr-blink 1.1s steps(1) infinite; }
 .rr-controls { display: flex; gap: 1.6em; margin-top: 1.5em; font-size: 0.85em; text-shadow: 0.12em 0.12em 0 var(--ink); }
 .rr-control { display: flex; align-items: center; gap: 0.4em; }
 .rr-control .rr-key { text-shadow: none; }
 .rr-tip { margin-top: 0.8em; font-size: 0.85em; color: var(--yellow); text-shadow: 0.12em 0.12em 0 var(--ink); }
+.rr-lights { margin-top: 0.4em; font-size: 0.75em; color: #fff; }
 /* Only pad players can get here without having made the click or key press that browsers want before any sound. */
 .rr-unlock { margin-top: 0.6em; font-size: 0.75em; color: var(--cyan); text-shadow: 0.12em 0.12em 0 var(--ink); visibility: hidden; }
 [data-device='pad'][data-sound='locked'] .rr-unlock { visibility: visible; }
@@ -613,6 +613,11 @@
 .rr-alert[data-kind='dodged'] .rr-alert-title { background: var(--cyan); }
 .rr-alert[data-kind='dodged'] .rr-alert-note { color: var(--yellow); }
 
+/* What somebody new should know now, in the same place. It does not flash up, and stays until it has been done. */
+.rr-coach { position: absolute; top: 7.4em; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 0.5em; font-size: 1.15em; white-space: nowrap; opacity: 0; transition: opacity 0.2s; }
+.rr-coach.rr-on { opacity: 1; }
+.rr-coach-text { -webkit-text-stroke: 0.25em var(--ink); paint-order: stroke fill; text-shadow: 0.1em 0.1em 0 var(--ink); color: var(--yellow); }
+
 /* A jammer on SYNTHIA's instruments: what she knows about the others is noise. The clock and the speed come from the car. */
 .rr-jammed .rr-tower, .rr-jammed .rr-map, .rr-jammed .rr-place { animation: rr-jam 0.4s steps(1) infinite; }
 .rr-jammed .rr-tower-row { background: repeating-linear-gradient(0deg, #b6ff3c40 0 2px, #1a0833d9 2px 5px); }
@@ -917,6 +922,7 @@
   .rr-banner { top: 16.5em; }
   /* To the left of the laps and the map. */
   .rr-alert { top: 9.6em; left: 1.1em; right: 11em; flex-wrap: wrap; justify-content: flex-start; row-gap: 0.25em; }
+  .rr-coach { top: 9.8em; left: 1.1em; right: 11em; justify-content: flex-start; white-space: normal; }
   .rr-count { top: 23em; }
   .rr-count[data-n='0'] .rr-count-text { font-size: 4.6em; }
   .rr-boards { flex-direction: column-reverse; align-items: center; }

@@ -40,17 +40,17 @@ export const TOUR_LINES = {
   ],
   'standings.down': [
     both('Down the table! Who let that happen?', 'Arithmetic. You are now {place}.'),
-    both("{place} on tour! It's a long tour, right? Right?", 'Long enough, if you begin soon.'),
+    both('{place} on tour! I blame the van! Can I blame the van?', 'You may. You are still {place}.'),
     synthia('Tour position: {place}. The poster has been amended.'),
   ],
   tourWon: [
-    both('TOUR CHAMPION! I am going to need a BIGGER jacket!', 'I have ordered the gold thread.'),
+    both("TOUR CHAMPION! I'm going to need a BIGGER jacket!", 'I have ordered the gold thread.'),
     both('The whole tour! WON! All of it! The WHOLE THING!', 'Yes. That is what the word means, Rex.'),
     synthia('The Glamour Prix is yours. I shall dim everyone else.'),
   ],
   tourLost: [
     both("That's the tour! You came {place}! What a RIDE!", 'The van disagrees. The van has been through a lot.'),
-    both('Last night of the tour! I hate goodbyes!', 'Then say see you next year. You finished {place}.'),
+    both('Last night of the tour! I hate goodbyes!', 'Then say "see you next year". You finished {place}.'),
     synthia('Final standings: {place}. I have kept a seat for next year.'),
   ],
   // Out of time, with no encores left.

@@ -32,7 +32,8 @@ export interface TrackRecords extends Bests {
 const NO_BESTS: Bests = { bestLap: null, bestTotal: null, bestLapDriver: null, bestTotalDriver: null, bestLapManual: false, bestTotalManual: false };
 const NONE: TrackRecords = { ...NO_BESTS, bestLapHelped: false, bestTotalHelped: false, unaided: NO_BESTS };
 
-const keyOf = (trackId: string): string => `rouge-racer:records:${trackId}`;
+/** Those of Free Race and the tour, or of Time Attack (`alone`), where nobody is in the way. */
+const keyOf = (trackId: string, alone = false): string => `rouge-racer:${alone ? 'time-attack' : 'records'}:${trackId}`;
 
 /** Times and ghosts from another layout of the same track are not comparable. */
 export const layoutOf = (track: Track): string => `${Math.round(track.length)}m x${track.def.laps}`;
@@ -51,13 +52,13 @@ export function hasRaceTime(trackId: string, store: KeyValueStore | null): boole
 /** Those of a track that has a `RecordBook` have to be cleared there as well. */
 export function forgetRecords(trackIds: readonly string[], store: KeyValueStore | null): void {
   try {
-    for (const id of trackIds) if (store?.getItem(keyOf(id))) store.setItem(keyOf(id), 'null');
+    for (const key of trackIds.flatMap((id) => [keyOf(id), keyOf(id, true)])) if (store?.getItem(key)) store.setItem(key, 'null');
   } catch {
     // Blocked: then there are none either.
   }
 }
 
-/** All-time bests for one track. Keeps working in memory if the store is missing, full or blocked. */
+/** All-time bests for one track, with rivals or `alone`. Keeps working in memory if the store is missing, full or blocked. */
 export class RecordBook {
   private best = NONE;
   private key: string;
@@ -67,8 +68,9 @@ export class RecordBook {
   constructor(
     track: Track,
     private store: KeyValueStore | null = null,
+    alone = false,
   ) {
-    this.key = keyOf(track.def.id);
+    this.key = keyOf(track.def.id, alone);
     this.layout = layoutOf(track);
     this.load();
   }
@@ -103,15 +105,33 @@ export class RecordBook {
       ...(best && { ...line, [`${field}Helped`]: helped }),
       unaided: unaided ? { ...this.best.unaided, ...line } : this.best.unaided,
     };
+    this.save();
+    return best;
+  }
+
+  /** Forgets these times, for they are not from here. What is left without help moves up. */
+  disown(field: 'bestLap' | 'bestTotal', times: readonly number[]): void {
+    const theirs = ({ [field]: time }: Bests) => time !== null && times.some((t) => Math.abs(t - time) < 1e-3);
+    const blank = { [field]: null, [`${field}Driver`]: null, [`${field}Manual`]: false };
+    const [lost, unaidedLost] = [theirs(this.best), theirs(this.best.unaided)];
+    if (!lost && !unaidedLost) return;
+    const unaided = unaidedLost ? { ...this.best.unaided, ...blank } : this.best.unaided;
+    const { [field]: time, [`${field}Driver` as const]: driver, [`${field}Manual` as const]: manual } = unaided;
+    const next = { [field]: time, [`${field}Driver`]: driver, [`${field}Manual`]: manual, [`${field}Helped`]: false };
+    this.best = { ...this.best, ...(lost && next), unaided };
+    this.save();
+  }
+
+  private save(): void {
     try {
       this.store?.setItem(this.key, JSON.stringify({ layout: this.layout, ...this.best }));
     } catch {
       // Quota or privacy mode: the in-memory record still stands for this session.
     }
-    return best;
   }
 
-  private load(): void {
+  /** From the store, if somebody else has been at it. */
+  load(): void {
     try {
       const saved = JSON.parse(this.store?.getItem(this.key) ?? 'null');
       if (saved?.layout !== this.layout) return;

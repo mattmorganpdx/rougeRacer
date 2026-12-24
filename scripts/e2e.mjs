@@ -401,6 +401,10 @@ async function freeRace() {
   await shot('04-go');
   const started = await page.evaluate(() => ({ t: performance.now(), frames: window.__e2e.frames }));
   const stepOf = (type, n = 0) => Math.round((clean.events.filter((e) => e.type === type)[n]?.t ?? 0) * 60);
+  if (stepOf('driftStart') > 300) {
+    await atStep(280);
+    expect('somebody new is told how to drift', (await text('.rr-coach.rr-on'))[0], (t) => t?.startsWith('TO DRIFT'));
+  }
   await atStep(stepOf('driftStart') + 40);
   await shot('05-drift');
   await atStep(stepOf('checkpoint') + 3);
@@ -602,6 +606,16 @@ async function comfort() {
   await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'Space', 'ArrowDown', 'Space', 'ArrowDown', 'ArrowRight');
   expect('third page', JSON.stringify(await settings()), JSON.stringify({ CAPTIONS: 'NORMAL', 'BEHIND THEM': '9', 'HIGH CONTRAST': 'ON', 'SHAPES FOR COLOURS': 'ON', SPEED: 'MPH' }));
   await shot('60-options-reading');
+  await press('KeyN', 'KeyN', 'KeyN');
+  expect('last page', Object.keys(await settings()).join(), 'HOW TO PLAY,STORY,RESET RECORDS,CREDITS');
+  await press('Enter');
+  expect('how to play', [(await text('.rr-settings .rr-headline'))[0], (await text('.rr-how-title')).length].join(), 'HOW TO PLAY,7');
+  await shot('60-how-to-play');
+  await press('Backspace', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter');
+  expect('credits', [(await text('.rr-settings .rr-headline'))[0], (await text('.rr-credit-name'))[0]].join(), 'CREDITS,Glim');
+  expect('of whom somebody new has not met everybody', (await text('.rr-credit-title')).includes('ZINGERS'), false);
+  await press('Escape');
+  expect('back among the options', [(await text('.rr-settings .rr-headline'))[0], await highlighted()].join(), 'OPTIONS,CREDITS');
   await press('Backspace');
   expect('closed', [await page.isVisible('.rr-settings'), await phase()].join(), 'false,title');
   await page.reload();
@@ -967,11 +981,11 @@ async function timeAttack() {
   expect('what for', (await text('.rr-select .rr-live + *, .rr-select .rr-venue')).join(' '), (s) => s.includes('TIME ATTACK'));
   await travel(variant, KEYS);
   await until(() => document.querySelector('.rr-venue-foot .rr-prompts .rr-prompt-label')?.textContent !== 'GHOST: NONE', null, 20);
-  expect('who to beat', (await text('.rr-venue-foot .rr-prompts .rr-prompt-label'))[0], 'GHOST: STAFF');
+  expect('who to beat', (await text('.rr-venue-foot .rr-prompts .rr-prompt-label'))[0], 'GHOST: ROOKIE');
   await page.keyboard.press('KeyT');
   await rest(0.3);
   await shot('80-ghosts');
-  expect('the ghosts there are', (await text('.rr-ghosts-name')).join(', '), 'STAFF, NOBODY AT ALL');
+  expect('the ghosts there are', (await text('.rr-ghosts-name')).join(', '), 'STAFF ROOKIE, STAFF, NOBODY AT ALL');
   await page.keyboard.press('Escape');
   await rest(0.3);
   expect('closed', [await page.isVisible('.rr-ghosts'), await phase()].join(), 'false,venue');
@@ -1025,6 +1039,8 @@ async function timeAttack() {
   await shot('84-ghosts-copied');
   const code = await page.evaluate(() => navigator.clipboard.readText());
   expect('letters in a code', code.length, (n) => code.startsWith('RR1-') && n < 7000);
+  // Free Race has none of it.
+  expect('records apart', await page.evaluate((id) => ['time-attack', 'records'].map((kind) => JSON.parse(localStorage.getItem(`rouge-racer:${kind}:${id}`))?.bestTotal ?? null).join(), variant === 'standard' ? venue.id : `${venue.id}:${variant}`), (v) => Math.abs(parseFloat(v) - run.total) < 0.01 && v.endsWith(','));
   expect('kept in the store', await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('rouge-racer:ghost:')).length), (n) => n > 0);
   await page.close();
   page = await openGame();

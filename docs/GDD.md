@@ -258,7 +258,8 @@ the best without: that is kept as well, shown below it on the venue screen, and 
 
 ### 3.4 Controls
 
-How they start out. Every key and button can be moved (Options, Controls), and every prompt shows what its action is on now, for the device touched last.
+How they start out. Every key and button can be moved (Options, Controls), and every prompt shows what its action is on now, for the device touched last. Keys go by where they are, and are
+called what is printed on them where the browser tells (Chrome and its relatives); elsewhere as on an American keyboard.
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
@@ -293,7 +294,7 @@ How they start out. Every key and button can be moved (Options, Controls), and e
 - **Drag:** a thumb anywhere on the left half is a wheel, with straight ahead where it came down and full lock 64 pixels from there. The gas looks after itself; the brake is where it was.
 - **Tilt:** the phone is the wheel, with full lock at 24 degrees. Dragging still works, and comes first.
 - A finger belongs to where it came down. It can slide from the gas to the brake or from left to right, but a thumb that steers never presses a pedal, however far it goes.
-- The pads are at least 64 pixels a side at 360 wide, clear of the rounded corners and of the HUD, which moves up; Rex and SYNTHIA talk at the top. In a Music Video there are two large
+- The pads are at least 64 pixels a side at 360 wide, clear of the rounded corners and of the HUD, which moves up; Rex and SYNTHIA talk at the top, one at a time. In a Music Video there are two large
   pads for changing lanes, whatever the layout.
 - Upright works. The first race says once that there is more to see sideways.
 
@@ -374,14 +375,15 @@ HUD stands still and the warning sign does not blink.
 
 ### 3.7 Time Attack, ghosts and replays
 
-- **Time Attack** is a race against the clock and one **ghost**: no rivals, no tricks, the same grid slot as in a full field so that times can be held against each other, and
-  the records are the ones of Free Race. The ghost is a hologram that SYNTHIA projects of a race that has been driven before. It cannot be touched, and the nearer it is the less there is of it to see.
+- **Time Attack** is a race against the clock and one **ghost**: no rivals, no tricks, the same grid slot as in a full field. It has
+  records of its own: a road with nobody on it is worth seconds, so times from it do not count in Free Race, or the other way round. The ghost is a hologram that SYNTHIA projects of a race that has been driven before. It cannot be touched, and the nearer it is the less there is of it to see.
   The time to it comes up at every checkpoint and stays under its name; a ring on the map is where it is.
 - **Who there is to race against**, at each venue and variant:
-  - the **staff**, by one of the nine open drivers whose car is in the middle there: a little slower than a good player nearly always is. Beat it, and the **staff ace** comes out, a little quicker than a good player hardly ever is;
-  - **my best** race with this driver, from Free Race or Time Attack, those with help apart from those without, and **my best lap**, which starts over every time the line is crossed;
+  - the **staff**, by one of the nine open drivers whose car is in the middle there. There are three of them. The **rookie** is for somebody new: tidy, in no hurry, and slower than three in four races of a first-timer in any car, so there is
+    somebody to catch and a clean line to learn. The **staff** proper are a little slower than a good player nearly always is. Beat those, and the **ace** comes out, a little quicker than a good player hardly ever is;
+  - **my best** race with this driver in Time Attack, with help apart from without, and **my best lap**, which starts over every time the line is crossed; and the same two from Free Race, as such;
   - up to three that others have **sent**. `COPY CODE` turns any ghost into some four thousand letters, and `TAKE IN` makes a ghost of such a code, on another machine, after driving it round to see that it does what it says.
-- To begin with it is the staff, and once they are beaten the player's own best.
+- To begin with it is the rookie, then the staff, and once they are beaten the player's own best. A race that beats both at once counts for both, and anybody can go straight for the staff.
 - **A replay** of any race that has just ended is on its results: the same race driven again (§6), as television would have it, with a spot by the road wherever enough can be seen from there and
   otherwise a camera that goes along. The camera key has it from behind instead. Nothing comes of it, and the MCs have said it all before.
 - `RESET RECORDS` forgets the player's ghosts too, but not those that were sent, nor who has been beaten.
@@ -458,7 +460,9 @@ beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her el
   the road on every beat, four lights at the foot of the screen, and a ring that runs out over the sea.
 - **Reduced flashing** (§5.4) takes out the bursts of light and most of the pulse.
 
-### 4.4 Full-game content (target)
+### 4.4 Full-game content
+
+All of it is in:
 
 - 12 cars (one per band member), 4 circuits × variants (reverse, night,
   extended), Tour mode, rival AI with personalities and dirty tricks,
@@ -470,8 +474,7 @@ beat**: no rivals, no clock, nothing to lose, about 75 seconds. She is in her el
 
 - Real-time 3D, low-poly, flat/vertex colours, minimal textures.
 - Rendered at a low internal resolution (~480×270) and upscaled with
-  nearest-neighbour for chunky pixels. Optional dithering / vertex wobble as
-  toggles later.
+  nearest-neighbour for chunky pixels. The sky and the smoke are dithered.
 - Palette: hot pink, electric cyan, violet, sunshine yellow, on deep
   indigo/sunset-orange skies. Star sparkles and laser grids everywhere.
 - UI: chunky italic cartoon-logo lettering, hard drop shadows, star bursts.
@@ -532,7 +535,10 @@ Next venue to the venue screen with the next of them picked.
   metronome. At the end the grade, with the counts behind it and what it was worth.
 - **Pause**: the running order with gaps to the leader, and the options. In a Music Video its timing, instead of the order.
 - **Options**: over the title or the pause screen, in six pages: Sound, Picture, Reading, Driving, Controls and Game. Up and down go from row to row, left and right change one, Next turns the page. A line says what each is for,
-  and next to those that change the picture is a corner of a race, made of the real parts, that shows it at once; the camera, the cars and the lights behind are the game itself.
+  and next to those that change the picture is a corner of a race, made of the real parts, that shows it at once; the camera, the cars and the lights behind are the game itself. The Game page
+  also has **How to play**, a page of it with the keys as they are now, and the **Credits**, which name nobody the player has not met.
+- **The first race.** Until somebody has finished one, on tour or off it, there is one line at a time under the clock: which key goes, how to drift until they have, what that fills, what a gate is good for, and the key for Showtime
+  once the meter is full. A trick comes first. After that the game never brings it up again.
 - **Results**: on tour, what the stop was worth and where that puts the player, and an encore if there is one to be had. Confirm turns to a second page, where the standings
   from before the race count up and change places until they are those of now, and ← → turns back. The venue and variant, the driver's portrait and a headline for the outcome (the Misfires
   do not win, they steal the show; the Zingers find winning obvious), the classification as it stood when the
@@ -552,15 +558,16 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 | Reduced motion | No shake or roll, less than a third of the change in the angle of view with speed, no pan across the grid, slow flights over the venues; screens and cards fade instead of sliding, wiping or dissolving |
 | Camera | Standard, close or far; for replays television or from behind |
 | Detail | How much there is to draw: auto, high, medium or low (§6) |
-| Captions | Normal, large (1.3 times) or huge (1.6 times), and how solid the card behind them is |
+| Captions | Normal, large (1.3 times) or huge (1.6 times), and how solid the card behind them is. They never hide the car or the road in front of it: where there is no room for two big cards, only the one who is talking has one |
 | High contrast | Everything there is to read in a race in white and yellow on black |
 | Shapes for colours | A star, a triangle or a diamond for each band on the map and in the running order; stripes and exclamation marks on the clock when it is low; arrows for a place gained or lost and for the shift light; a sign for each kind of warning; hatching on what is locked |
 | Steering help, automatic gas, gears, touch layout, controls | §3.4 |
 
 - **Never by sound alone, never by sight alone.** Muted, everything heard has something to see: the lights and numbers of the start, the banner at a checkpoint, the clock when it is low, the title and the instruction of a trick, the meter, the
   metronome of a Music Video. With the eyes elsewhere, the count (three low beeps, then a high one with brass), low time (two very high ones), every trick (a phrase of its own) and a checkpoint (bells) each sound like nothing else.
-- **Flashing is measured**, by `node scripts/comfort.mjs --flash`, from the frames as they are drawn: with it reduced, the picture as a whole never changes in brightness by more than 10 percentage points in a tenth of a second, and no part of it
-  flashes more than three times in a second (WCAG 2.3.1) through a Showtime, a checkpoint and a searchlight.
+- **Flashing is measured**, by `node scripts/comfort.mjs --flash`, from what is on the screen, HUD and all, sixty times a second of the game's own time, at every venue by day and by night and in both Music Videos: with it reduced, the picture as a whole never changes in brightness by more than 10 percentage points in a tenth of a second, and no part of it
+  flashes more than three times in a second (WCAG 2.3.1) through the start, a Showtime, a checkpoint, a searchlight, low time and a ghost. That is about lights. High-contrast scenery that sweeps past in a hairpin can come to
+  four by the same count, at Laser Peak, and there is no option for that.
 - **For a screen reader** the menus say what is highlighted, who and what a driver is, what a venue is like, and how a race ended; the classification is a table; what the MCs say is read out as well. The race itself is out of scope.
 
 ## 6. Technical Design
@@ -605,10 +612,12 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
   once per step, is all it takes to repeat a race. Keys go through as they are; anything else is rounded to 127 steps to full lock and 63 to a pedal (`race/ghost/tidy.ts`), so that it can be written down.
 - **A race is a `Heat`** (`core/heat.ts`): the cars, drivers, tricks and rules, from a setup that is plain data. `Game` steps one, a replay another, and a ghost a third, out of sight. The same setup and frames make the same race to the last bit.
 - **A ghost is a tape and a trail** (`race/ghost/`): every frame, and where the car was four times a second, packed by an adaptive range coder to between three and five thousand letters a race. It is driven again from the tape and held against the
-  trail, and goes by the trail from the first time the two are apart, or from the start if it is of another `SIM_VERSION`. **Raise that when anything changes how a race goes** (`staff.test.ts` fails when it does) and record the staff again with `pnpm ghosts`.
+  trail, and goes by the trail from the first time the two are apart, or from the start if it is of another `SIM_VERSION`. **Raise that when anything changes how a race goes** (`staff.test.ts` fails when it does) and record the staff again with `pnpm ghosts`. The night has the staff of the day: it is the same race.
   `localStorage` has at most 1.5 million letters of them; the one longest out of use goes first, and every other thing that is saved comes before them.
+- **No first times in a race.** Shaders are compiled before anything is drawn with them: those of a venue as it is put up, those of the tricks and the ghost as soon as they have arrived, while the title is up (`rehearse` in `render/put-up.ts`). The sound is set up by the first
+  key press, as browsers insist, and what of that is slow is spread over the frames after it. After a Music Video SYNTHIA's blocks cover the picture until the venue is there.
 - **Installable**: the build draws an icon and writes a web manifest (`scripts/web-app.ts`). There is no picture in the repository, and no service worker: it does not work offline.
-- **Persistence**: `localStorage` for best times, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which scenes of its story have been told, the last driver and venue, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, the ghosts and which of the staff have been beaten, and the options.
+- **Persistence**: `localStorage` for best times, those of Time Attack apart, what has been finished and won in Free Race by venue and variant, the tour under way and those finished, which scenes of its story have been told, the last driver and venue, tricks in Free Race, liveries earned and worn, the best grade in each Music Video, the ghosts and which of the staff have been beaten, and the options.
 - **The screens of the tour are fetched** with their story while the title is up, like the themes, and so are the Music Videos with their songs (`bonus/play.ts`). They are not part of what has to arrive before the first race;
   if somebody gets to one before it does, Confirm waits for it.
 - **Levels of detail** (`render/quality.ts`): high, medium and low have fewer and fewer fans, trees and parked cars, less smoke and fewer stars; low also has a coarser picture (180 lines for 270) and no

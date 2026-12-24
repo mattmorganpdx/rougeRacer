@@ -9,7 +9,7 @@ Repo, design doc, toolchain, and a thin end-to-end slice: a box drives round a
 placeholder loop with lap counting. Every module exists with its public
 contract so later work can proceed in parallel.
 
-## M1 — MLP: one car, one track
+## M1 — MLP: one car, one track ✅
 
 Goal: the experience in GDD §7. Each item is one issue, owned by one module.
 
@@ -106,7 +106,7 @@ in parallel:
 | #59 Tour screens and story | `ui/`, `mc/`, `audio/` | The real hub, interstitials and endings |
 | #60 M5 playtest pass | all | Balance of whole tours, the ramp, the tricks and the twelve cars; what an encore is for; save robustness; more of the game fetched later |
 
-## M6 — Polish & reach
+## M6 — Polish & reach ✅
 
 Touch controls, options menu, accessibility (reduced flashing, caption size,
 remapping), ghost replays, voiced MCs, performance pass.
@@ -117,7 +117,12 @@ The foundation lands first (#19), because the rest reads its contracts: `Options
 
 | Issue | Module | Summary |
 |---|---|---|
-| #19 Options, remapping, touch, accessibility | `core/`, `ui/`, small reads elsewhere | The options and their screen, every key and button movable, touch controls, help with driving, installable |
+| #19 Options, remapping, touch, accessibility ✅ | `core/`, `ui/`, small reads elsewhere | The options and their screen, every key and button movable, touch controls, help with driving, installable |
 | #20 Ghosts and voices ✅ | `race/ghost/`, `core/`, `render/`, `ui/`, `audio/voices/`, `mc/` | Time Attack against a ghost, codes to share one, replays with TV cameras, synthesized MC voices, records marked for help |
 | #61 Performance ✅ | `render/`, build | `pnpm perf` and the budgets, levels of detail, venues built in slices, a tenth less to download, living through a lost graphics card and blocked storage |
-| #62 Final polish | any | Every screen in every mode, credits, how to play, the checklist for a human |
+| #62 Final polish ✅ | any | Every screen in every mode, Time Attack with records and rookies of its own, how to play, credits, a first race that explains itself, the text read through, the checklist for a human |
+
+## What is left
+
+Nothing on the roadmap. What no script can tell is in #78, the human playtest checklist: how the driving feels, the songs and the voices by ear, whether the story
+is funny, real gamepads, phones and screen readers, Safari and Firefox as people have them, and frame rates on real graphics cards and old machines.

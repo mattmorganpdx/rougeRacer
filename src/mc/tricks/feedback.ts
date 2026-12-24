@@ -9,7 +9,7 @@ export const feedback: TrickBank = {
   ],
   trickHit: [
     both('Where did the map go? Synthia? SYNTHIA?', 'I am here. I am FURIOUS, in a level voice.'),
-    synthia('My display has been scribbled on. By {rival}. In crayon.'),
+    synthia('My display has been scribbled on. By {rival}. Badly.'),
     rex("What place is this? What LAP is it? Who am I?"),
   ],
   trickDodged: [

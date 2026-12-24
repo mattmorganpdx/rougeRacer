@@ -5,15 +5,15 @@ import { bouquet } from './bouquet';
 import { coneSpill } from './cone-spill';
 import { feedback } from './feedback';
 import { inquiry } from './inquiry';
-import { stand } from './kit';
+import { paint, stand } from './kit';
 import { loophole } from './loophole';
 import { WarningSign } from './sign';
 import { slick } from './slick';
 import { spotlight } from './spotlight';
-import { synthiaEncore } from './synthia-encore';
+import { hologram, synthiaEncore } from './synthia-encore';
 import type { TrickLook, TrickScene } from './types';
 
-const LOOKS: Readonly<Record<TrickId, (hazard: Readonly<Hazard>, scene: TrickScene) => TrickLook>> = {
+export const LOOKS: Readonly<Record<TrickId, (hazard: Readonly<Hazard>, scene: TrickScene) => TrickLook>> = {
   'cone-spill': coneSpill,
   spotlight,
   loophole: (hazard, { track }) => loophole(hazard, track, TRICKS.loophole.duration),
@@ -23,6 +23,9 @@ const LOOKS: Readonly<Record<TrickId, (hazard: Readonly<Hazard>, scene: TrickSce
   'synthia-encore': ({ by }, { racers }) => synthiaEncore(racers.get(by), TRICKS['synthia-encore'].duration),
   bouquet: () => bouquet(TRICKS.bouquet.duration),
 };
+
+/** One of each kind that the looks are made of (`tricks.test.ts` sees to that), to have their shaders compiled before the first trick. */
+export const trickMaterials = (): THREE.Material[] => [paint(), paint(0.5), hologram().material];
 
 /** Draws the dirty tricks that are on the road, and a sign over whoever is about to do one. */
 export class TrickLooks {

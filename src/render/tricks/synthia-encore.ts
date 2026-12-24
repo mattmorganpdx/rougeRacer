@@ -11,9 +11,8 @@ const PART = 0.5;
 /** Seconds they take to fade away at the end. */
 const FADE = 0.5;
 
-/** Two of the same car, made of light, with lines through them. Whatever was after the real one takes its pick. */
-export function synthiaEncore(culprit: Readonly<Racer> | undefined, duration: number): TrickLook {
-  const root = new THREE.Group();
+/** Light in the shape of something, with lines through it. */
+export const hologram = () => {
   const uniforms = { time: { value: 0 }, level: { value: 1 }, tint: { value: new THREE.Color(PAL.cyan) }, warm: { value: new THREE.Color(PAL.hotPink) } };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -39,6 +38,13 @@ export function synthiaEncore(culprit: Readonly<Racer> | undefined, duration: nu
         gl_FragColor = vec4(c * (0.45 + 0.75 * bright), level * mix(0.25, 0.85, scan));
       }`,
   });
+  return { uniforms, material };
+};
+
+/** Two of the same car, made of light. Whatever was after the real one takes its pick. */
+export function synthiaEncore(culprit: Readonly<Racer> | undefined, duration: number): TrickLook {
+  const root = new THREE.Group();
+  const { uniforms, material } = hologram();
   const shell = culprit && carModel(culprit.driver.car.body).shell(culprit.driver.colors, culprit.driver.band);
   const ghosts = shell ? SPOTS.map(() => new THREE.Mesh(shell, material)) : [];
   for (const ghost of ghosts) {

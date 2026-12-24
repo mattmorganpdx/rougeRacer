@@ -5,6 +5,7 @@ import { memoryStore, tapedGame, type TapedOptions } from '../dev/taped';
 import { type GhostRun, SIM_VERSION, toCode } from '../race/ghost/ghost';
 import { packFrames } from '../race/ghost/tape';
 import { GhostBook } from '../race/ghost/book';
+import { RecordBook } from '../race/records';
 import { ROSTER } from '../race/roster';
 import { gridSlot } from '../race/racers';
 import { venueTrack } from '../track/tracks';
@@ -21,9 +22,10 @@ function runOf(options: TapedOptions, profile = PROFILES.clean): GhostRun {
   const book = new GhostBook(taped.store);
   return book.open(book.entries.find((e) => e.bestRace)!.id)!;
 }
+const rookieRun = runOf({ mode: 'timeAttack', driver: 'kit' }, { ...PROFILES.clean, cornerSpeed: 0.58, driftChance: 0 });
 const staffRun = runOf({ mode: 'timeAttack', driver: 'kit' }, slow);
 const aceRun = runOf({ mode: 'timeAttack', driver: 'kit' }, PROFILES.clean);
-const staff = { 'neon-boardwalk': { 'neon-boardwalk': [toCode(staffRun), toCode(aceRun)] as const } };
+const staff = { 'neon-boardwalk': { 'neon-boardwalk': [toCode(rookieRun), toCode(staffRun), toCode(aceRun)] as const } };
 const seconds = (run: GhostRun) => run.steps / 60;
 
 describe('Time Attack', () => {
@@ -44,26 +46,41 @@ describe('Time Attack', () => {
     expect(game.mode).toBe('free');
   });
 
-  it('starts with the staff to beat, then the harder one is there, and the player goes for their own best', () => {
+  it('starts with the rookie to beat, then the staff, then the ace is there and the player goes for their own best', () => {
     const { game, race, heard, rest, store } = tapedGame({ mode: 'timeAttack', staff });
     const [ready, results] = [heard('ghostReady'), heard('ghostResult')];
-    expect(game.ghosts.map((g) => g.key)).toEqual(['staff']);
-    expect(game.ghostPick?.kind).toBe('staff');
-    race(fast);
-    expect(ready).toEqual([{ kind: 'staff', driver: 'kit', seconds: seconds(staffRun) }]);
-    expect(results).toHaveLength(1);
-    expect(results[0]).toMatchObject({ kind: 'staff', driver: 'kit', unlocked: true });
-    expect(results[0].seconds).toBeCloseTo(game.lastResult!.totalTime - seconds(staffRun), 6);
+    const kinds = () => game.ghosts.map((g) => g.key).filter((k) => k !== 'lap');
+    expect(kinds()).toEqual(['rookie', 'staff']);
+    expect(game.ghostPick?.kind).toBe('rookie');
+    race({ ...PROFILES.clean, cornerSpeed: 0.65 });
+    expect(ready).toEqual([{ kind: 'rookie', driver: 'kit', seconds: seconds(rookieRun) }]);
+    expect(results[0]).toMatchObject({ kind: 'rookie', driver: 'kit', unlocked: false });
+    expect(results[0].seconds).toBeCloseTo(game.lastResult!.totalTime - seconds(rookieRun), 6);
+    expect(results[0].seconds).toBeLessThan(0);
     expect(game.lastGhost).toBe(results[0]);
-    expect(game.ghosts.map((g) => g.key)).toEqual(['staff', 'ace', 'race', 'lap'].filter((k) => k !== 'lap' || game.ghosts.some((g) => g.kind === 'lap')));
+    expect(kinds()).toEqual(['rookie', 'staff', 'race']);
+    expect(game.ghostPick?.kind).toBe('staff');
+    // On the next visit as well.
+    expect(tapedGame({ mode: 'timeAttack', staff, store }).game.ghostPick?.kind).toBe('staff');
+    race(fast);
+    expect(results[1]).toMatchObject({ kind: 'staff', unlocked: true });
+    expect(kinds()).toEqual(['rookie', 'staff', 'ace', 'race']);
     expect(game.ghostPick?.kind).toBe('race');
     rest();
     game.retry();
     expect(ready.at(-1)?.kind).toBe('race');
-    // On the next visit as well.
     const again = tapedGame({ mode: 'timeAttack', staff, store });
     expect(again.game.ghosts.map((g) => g.kind)).toContain('ace');
     expect(again.game.ghostPick?.kind).toBe('race');
+  }, 60_000);
+
+  it('counts the staff as beaten by whoever is quicker than them while racing the rookie', () => {
+    const { game, race, heard } = tapedGame({ mode: 'timeAttack', staff });
+    const results = heard('ghostResult');
+    race(fast);
+    expect(results).toMatchObject([{ kind: 'rookie', unlocked: true }]);
+    expect(game.ghosts.map((g) => g.kind)).toContain('ace');
+    expect(game.ghostPick?.kind).toBe('race');
   }, 30_000);
 
   it('takes the time at every gate, to the step', () => {
@@ -130,7 +147,7 @@ describe('a ghost on the road', () => {
     const { off, driving } = follow(old);
     expect(driving).toBe(false);
     expect(off).toBeLessThan(2.5);
-    const taped = tapedGame({ mode: 'timeAttack', staff: { 'neon-boardwalk': { 'neon-boardwalk': [toCode(old), toCode(aceRun)] } } });
+    const taped = tapedGame({ mode: 'timeAttack', staff: { 'neon-boardwalk': { 'neon-boardwalk': [toCode(old), toCode(staffRun), toCode(aceRun)] } } });
     expect(taped.game.ghosts[0].old).toBe(true);
     const splits = taped.heard('split');
     taped.race(fast);
@@ -147,27 +164,63 @@ describe('a ghost on the road', () => {
 });
 
 describe('races that are kept', () => {
-  it('are those of Free Race and Time Attack, with what they were driven in and with', () => {
+  it('are those of Free Race and Time Attack, each on their own, with what they were driven in and with', () => {
     const store = memoryStore();
     const free = tapedGame({ store, transmission: 'manual' });
     free.race(fast, { helped: true });
     expect(free.game.lastResult).toMatchObject({ helped: true });
     expect(free.game.records).toMatchObject({ bestTotalHelped: true, bestTotalManual: true, unaided: { bestTotal: null, bestLap: null } });
-    expect(free.game.ghosts.map(({ kind, manual, helped }) => ({ kind, manual, helped }))[0]).toEqual({ kind: 'race', manual: true, helped: true });
+    expect(free.game.ghosts.map(({ kind, manual, helped }) => ({ kind, manual, helped }))[0]).toEqual({ kind: 'freeRace', manual: true, helped: true });
+    const freeTotal = free.game.records.bestTotal;
 
     const alone = tapedGame({ store, mode: 'timeAttack' });
+    const { game } = alone;
+    expect(game.records).toMatchObject({ bestTotal: null, bestLap: null });
     alone.desk.choose('none');
+    // Slower, but there is nothing here to hold it against.
     alone.race(slow);
-    // Slower, but all their own.
-    const { records, lastResult } = alone.game;
-    expect(records.bestTotalHelped).toBe(true);
-    expect(records.unaided.bestTotal).toBe(lastResult!.totalTime);
-    expect(lastResult).toMatchObject({ totalRecord: false, unaidedRecord: true, helped: false });
-    expect(alone.game.ghosts.filter((g) => g.kind === 'race').map((g) => g.helped)).toEqual([true, false]);
+    expect(game.lastResult).toMatchObject({ totalRecord: true, helped: false });
+    expect(game.records.bestTotal).toBe(game.lastResult!.totalTime);
+    expect(game.ghosts.map((g) => g.kind).filter((k) => k.endsWith('ace'))).toEqual(['race', 'freeRace']);
+    // Next to it one with help: quicker, and apart.
+    alone.race(fast, { helped: true });
+    expect(game.records).toMatchObject({ bestTotalHelped: true });
+    expect(game.records.unaided.bestTotal).toBeGreaterThan(game.records.bestTotal!);
+    expect(game.ghosts.filter((g) => g.kind === 'race').map((g) => g.helped)).toEqual([true, false]);
+    alone.rest();
+    game.quit();
+    expect(game.records.bestTotal).toBe(freeTotal);
 
-    alone.game.forgetRecords();
-    expect(alone.game.ghosts).toEqual([]);
-    expect(alone.game.records).toMatchObject({ bestTotal: null, unaided: { bestTotal: null } });
+    game.forgetRecords();
+    expect(game.ghosts).toEqual([]);
+    game.openSelect('timeAttack');
+    expect(game.records).toMatchObject({ bestTotal: null, unaided: { bestTotal: null } });
+  }, 30_000);
+
+  it('are sorted out if they are from when the two were together', () => {
+    const store = memoryStore();
+    const free = tapedGame({ store });
+    free.race(slow);
+    const alone = tapedGame({ store, mode: 'timeAttack' });
+    alone.race(fast);
+    const [slower, quicker] = [free.game.lastResult!, alone.game.lastResult!];
+    // As it was: one set of records, with the best of both, and ghosts that do not say which they are.
+    const track = venueTrack('neon-boardwalk');
+    for (const key of [...store.kept.keys()].filter((k) => /records|time-attack/.test(k))) store.removeItem!(key);
+    const both = new RecordBook(track, store);
+    both.submitTotal(quicker.totalTime, 'glim');
+    both.submitLap(quicker.bestLap!, 'glim');
+    const list = JSON.parse(store.getItem('rouge-racer:ghosts')!);
+    store.setItem('rouge-racer:ghosts', JSON.stringify(list.map(({ alone: _, ...e }: { alone: boolean }) => e)));
+
+    const { game } = tapedGame({ store });
+    expect(game.records.bestTotal).toBeCloseTo(slower.totalTime, 6);
+    expect(game.records.bestLap).toBeCloseTo(slower.bestLap!, 6);
+    game.quit();
+    game.openSelect('timeAttack');
+    expect(game.records.bestTotal).toBeCloseTo(quicker.totalTime, 6);
+    expect(game.records.bestLap).toBeCloseTo(quicker.bestLap!, 6);
+    expect(game.ghosts.map((g) => g.kind).filter((k) => k.endsWith('ace'))).toEqual(['race', 'freeRace']);
   }, 30_000);
 
   it('marks everything from the step on which there was help', () => {

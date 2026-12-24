@@ -33,7 +33,7 @@
 [data-contrast='high'] .rr-touch-pad:not(.rr-on, .rr-lit), [data-contrast='high'] .rr-touch-pause { background: #000; border-color: #fff; }
 
 /*
- * The HUD makes room. The thumbs have the bottom corners, so Rex and SYNTHIA talk at the top, side by side under the clock, and what flashes
+ * The HUD makes room. The thumbs have the bottom corners, so Rex and SYNTHIA talk at the top, under the clock, and what flashes
  * up comes below them. The button for the trick says what its plate does.
  */
 [data-device='touch'] .rr-hud .rr-gadget { display: none; }
@@ -54,13 +54,12 @@
   [data-device='touch'] .rr-lap .rr-row-best { display: none; }
   [data-device='touch'] .rr-count { top: 14em; font-size: 0.8em; }
   [data-device='touch'] .rr-banner { top: 8.4em; }
-  [data-device='touch'] .rr-alert { top: 11.4em; }
+  [data-device='touch'] :is(.rr-alert, .rr-coach) { top: 11.4em; }
   @media (max-width: 720px) {
     #ui[data-device='touch'] { --from: calc(68px + 13.6 * var(--em)) !important; }
   }
   /* Between the running order and the speed. */
   #ui[data-device='touch'] { --from: calc(68px + 11.6 * var(--em)); --to: calc(12.6 * var(--em)); }
-  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { width: calc((100% - var(--from) - var(--to) - 8px) / 2); }
   [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-rex { left: var(--from); }
   [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-synthia { right: var(--to); }
 }
@@ -68,7 +67,26 @@
   #ui[data-device='touch'] { --em: min(2.6vw, 1.9vh, 40px); }
   [data-device='touch'] .rr-count { top: 17.5em; font-size: 0.95em; }
   [data-device='touch'] .rr-side-left { top: 60px; }
-  [data-device='touch'] .rr-alert { top: 17em; }
+  [data-device='touch'] :is(.rr-alert, .rr-coach) { top: 17em; }
   [data-device='touch'] .rr-banner { top: 21em; justify-content: flex-start; left: 1em; right: 12em; flex-wrap: wrap; row-gap: 0; }
-  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { top: calc(29.3 * var(--em)); }
 }
+
+/* One MC at a time, with all of that room: next to each other the two would reach down to the road, or over the car. */
+[data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card.mc-done { visibility: hidden; }
+@media (min-aspect-ratio: 1/1) {
+  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { width: calc(100% - var(--from) - var(--to)); max-width: 640px; }
+}
+/* Upright, just over the horizon. */
+@media (max-aspect-ratio: 1/1) {
+  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { top: auto; bottom: 56%; width: calc(100% - 16px); }
+}
+/* On a tablet the HUD is there, but there is room between the thumbs. */
+@media (max-aspect-ratio: 1/1) and (min-width: 700px) {
+  [data-device='touch']:is([data-phase='countdown'], [data-phase='racing'], [data-phase='bonus']) .mc-card { bottom: 12px; left: 200px; right: 200px; width: auto; align-items: flex-end; }
+}
+/* The smallest phones have no room for the biggest words. */
+@media (max-height: 380px), (max-width: 380px) {
+  [data-device='touch'][data-captions='huge'] { --caption-scale: 1.4; }
+}
+/* What somebody was saying when the race was paused would be over the menu. */
+[data-device='touch'][data-phase='paused'] .mc-stage { opacity: 0; }

@@ -105,7 +105,7 @@ export const backlotBoulevard: TrackDef = {
 export const backlotBoulevardVenue: VenueDef = {
   id: backlotBoulevard.id,
   name: backlotBoulevard.name,
-  blurb: 'A studio lot at dawn. Four sets, one road, and nobody has yelled cut.',
+  blurb: 'A studio lot. Four sets, one road, and nobody has yelled cut.',
   standard: backlotBoulevard,
   reverse: {
     rivals: {

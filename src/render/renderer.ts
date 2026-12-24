@@ -23,7 +23,7 @@ import { Overlay, Particles } from './fx';
 import { gridPan } from './grid-pan';
 import type { GhostCar } from './ghost-car';
 import { NameTags } from './name-tags';
-import { meetShaders, putUp } from './put-up';
+import { meetShaders, putUp, rehearse } from './put-up';
 import { AutoQuality, type Detail, DETAIL, type QualityLevel } from './quality';
 import { stagePose } from './stage-camera';
 import { finish, type Steps, work } from './steps';
@@ -52,6 +52,8 @@ export class Renderer {
   private world!: World;
   /** Where the race is, whatever is up. */
   private place: Track;
+  /** That of the bonus stage last seen. */
+  private stageTrack: Track | null = null;
   /** The next world, while the old one is still up: its track, the seconds it has waited, and how far it has got. */
   private moving: { track: Track; waited: number; steps: Steps<World> | null; world: World | null } | null = null;
   private chase!: ChaseCamera;
@@ -127,13 +129,15 @@ export class Renderer {
 
     this.scene.add(this.hemi, this.key, this.key.target, this.particles.points);
     this.settle(finish(putUp(track, this.renderer)));
-    void insist('dirty tricks', () => import('./tricks')).then(({ TrickLooks }) => {
+    void insist('dirty tricks', () => import('./tricks')).then(({ TrickLooks, trickMaterials }) => {
       this.tricks = new TrickLooks();
       this.scene.add(this.tricks.group);
+      rehearse(trickMaterials(), this.renderer, this.camera, this.scene);
     });
     void insist('ghost', () => import('./ghost-car')).then(({ GhostCar }) => {
       this.ghost = new GhostCar();
       this.scene.add(this.ghost.group);
+      rehearse(this.ghost.materials, this.renderer, this.camera, this.scene);
     });
     void insist('TV cameras', () => import('./tv-camera')).then(({ TvCamera }) => {
       this.newTv = (at) => new TvCamera(at, (s) => this.isIndoors(s));
@@ -362,20 +366,22 @@ export class Renderer {
     if (this.debug) Object.assign(globalThis, { __renderStats: this.stats });
   }
 
-  /** To the next venue, or into a bonus stage once there is nothing left to see of the venue, and straight back out of it. */
+  /** To the next venue, or into a bonus stage once there is nothing left to see of the venue. On the way back there is nothing to see until the venue is there. */
   private changePlace(bonus: BonusStage | null, dt: number): void {
     const { dissolve } = this;
     const entering = bonus !== null && bonus.track !== this.world.track;
-    if (!bonus) dissolve.clear();
-    dissolve.update(dt, entering, this.options.reducedFlashing, this.options.reducedMotion);
+    if (bonus) this.stageTrack = bonus.track;
+    const leaving = !bonus && this.world.track === this.stageTrack;
+    if (leaving) dissolve.fill();
+    dissolve.update(dt, entering || leaving, this.options.reducedFlashing, this.options.reducedMotion);
     const to = bonus?.track ?? this.place;
     if (to !== this.world.track && this.moving?.track !== to) this.moveTo(to);
     const { moving } = this;
     if (!moving) return;
     moving.waited += dt;
-    const covered = this.phase === 'countdown';
+    const covered = this.phase === 'countdown' || leaving;
     // Whoever is racing has to have something to race on.
-    const late = this.phase === 'racing' || this.phase === 'replay' || (covered && this.phaseTime > CARD_LEAVES) || (entering && dissolve.complete);
+    const late = this.phase === 'racing' || this.phase === 'replay' || (this.phase === 'countdown' && this.phaseTime > CARD_LEAVES) || (entering && dissolve.complete);
     if (late) this.build(Infinity);
     else if (this.phase !== 'venue' || moving.waited >= PREVIEW_DELAY) this.build(covered ? BUILDING.covered : BUILDING.open);
     if (moving.world && (!entering || dissolve.complete)) this.settle(moving.world);

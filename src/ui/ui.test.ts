@@ -6,7 +6,7 @@ import { ROSTER } from '../race/roster';
 import { CAPS } from './dom';
 import { clockParts, formatGap, formatGapShort, formatSplit, formatTime, NO_TIME, ordinal, speedIn } from './format';
 import { ghostName, ghostVerdict } from './ghost-text';
-import { capsFor, spokenControl } from './keys';
+import { capsFor, keyLabel, spokenControl, useLayout } from './keys';
 import { glamMode, resultsView } from './view';
 
 describe('formatTime', () => {
@@ -149,6 +149,14 @@ describe('resultsView', () => {
 
 describe('key caps', () => {
   const caps = (name: keyof typeof CAPS, bindings = DEFAULT_BINDINGS) => capsFor(bindings, CAPS[name]);
+
+  it('say what is on the keyboard there is, if the browser tells', () => {
+    useLayout(new Map([['KeyQ', 'a'], ['KeyA', 'q'], ['Semicolon', 'ö'], ['Minus', 'ß'], ['Digit1', '&'], ['Comma', ','], ['KeyW', '']]));
+    expect(['KeyQ', 'KeyA', 'Semicolon', 'Minus', 'Digit1', 'Comma', 'KeyW', 'ArrowUp'].map(keyLabel)).toEqual(['A', 'Q', 'Ö', 'ß', '1', ',', 'W', '↑']);
+    expect(['Semicolon', 'Comma'].map(spokenControl)).toEqual(['ö', 'comma']);
+    useLayout(new Map());
+    expect(['KeyQ', 'Semicolon'].map(keyLabel)).toEqual(['Q', ';']);
+  });
 
   it('are those of the keys and buttons things are on', () => {
     expect(caps('steer')).toEqual({ keys: ['←', '→'], pad: ['STICK'] });

@@ -76,7 +76,7 @@ export interface GameView {
   readonly race: Readonly<RaceState>;
   /** The most recent race to end, kept through title and the next race; null before the first. */
   readonly lastResult: Readonly<RaceResult> | null;
-  /** All-time bests for `track`, already including `lastResult` if that was here. */
+  /** All-time bests for `track`, already including `lastResult` if that was here. Time Attack has its own; the tour shares those of Free Race. */
   readonly records: Readonly<TrackRecords>;
   /** What the player has done on every track in Free Race, already including `lastResult`. Another object after a change. */
   readonly venueLog: VenueMarks;
@@ -244,6 +244,8 @@ export class Game implements GameView {
   /** From here on races are written down, and there are ghosts. */
   attachGhosts(desk: GhostDesk): void {
     this.desk = desk;
+    // It may have had some to sort out.
+    this.times.load();
   }
 
   private awaitsStage(tour: TourView | null): boolean {
@@ -358,7 +360,7 @@ export class Game implements GameView {
   openSelect(mode: GameMode = 'free'): void {
     if (this.touring || (this.phase !== 'title' && this.phase !== 'results' && this.phase !== 'venue')) return;
     const alone = this.phase === 'title' && mode === 'timeAttack';
-    if (this.phase === 'title') this.mode = mode;
+    if (this.phase === 'title') this.setMode(mode);
     if (this.phase === 'results' || alone) this.resetRace();
     this.setPhase('select');
   }
@@ -490,7 +492,7 @@ export class Game implements GameView {
   }
 
   private joinTour(state: TourState, resumed: boolean): void {
-    this.mode = 'tour';
+    this.setMode('tour');
     this.touring = true;
     this.trying = null;
     const back = comeBack(this.tourDef, state);
@@ -661,7 +663,7 @@ export class Game implements GameView {
     if (this.phase === 'title' || this.phase === 'countdown' || this.phase === 'racing' || this.phase === 'replay' || (this.phase === 'bonus' && !this.bonus!.result)) return;
     const moved = this.touring && this.leaveTour();
     this.bonus = null;
-    this.mode = 'free';
+    this.setMode('free');
     this.resetRace();
     this.setPhase('title');
     if (moved) this.announceVenue();
@@ -779,8 +781,17 @@ export class Game implements GameView {
     const moved = track !== this.here;
     this.here = track;
     this.drivers.clear();
-    this.times = new RecordBook(track, this.store);
+    this.keepTimes();
     return moved;
+  }
+
+  private setMode(mode: GameMode): void {
+    this.mode = mode;
+    this.keepTimes();
+  }
+
+  private keepTimes(): void {
+    this.times = new RecordBook(this.here, this.store, this.mode === 'timeAttack');
   }
 
   private get stop() {

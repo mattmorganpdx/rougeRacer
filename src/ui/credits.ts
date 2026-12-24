@@ -26,6 +26,7 @@ export function creditsFor(player: Pick<DriverDef, 'name'>, roster: readonly Dri
     { title: 'YOUR HOSTS', lines: [['Hype, hair and snacks', 'Rex Rialto'], ['Everything else', 'SYNTHIA']] },
     { title: 'SONGS', lines: venues.map((v): [string, string] => [songFor(v.standard).title, v.name]).concat(Object.values(STAGES).map(({ title }) => [title, 'Music Video'])) },
     { title: 'DIRTY TRICKS', lines: [['Gadgets', 'Gearweasel'], ['Expenses', 'Derek Payola'], ['Saw nothing', 'The Stewards'], ['Cones', 'As themselves']] },
+    { title: 'MADE OF', lines: [['Every triangle', 'Three.js'], ['Every note', 'Arithmetic'], ['No recordings, no pictures', 'Honestly']] },
     { title: 'SORRY TO HAVE MISSED IT', lines: ['Jess Bright'] },
     { title: 'SPECIAL THANKS', lines: ['The van', 'The other van', 'Whoever fed the stewards', "Rex's mother, on line two"] },
     { title: 'NO CONES WERE HARMED', lines: ['Several were inconvenienced'] },

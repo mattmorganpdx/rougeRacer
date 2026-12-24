@@ -84,10 +84,14 @@ export class AudioRig {
 
   /** The echoes, which keep time with the song. */
   private echoes: DelayNode[] = [];
+  /** The room that the gated reverbs are of. */
+  private room: AudioBuffer | null = null;
 
+  /** `later` gets the slow parts, which can wait for a frame or two each: until then there is no room round the drums. At once by default. */
   constructor(
     private ctx: BaseAudioContext,
     song: Song,
+    private later: (chore: () => void) => void = (chore) => chore(),
   ) {
     const gain = (value: number, to: AudioNode) => {
       const g = ctx.createGain();
@@ -133,7 +137,7 @@ export class AudioRig {
   private withEffects(to: AudioNode): Outs {
     const { ctx } = this;
     const gate = ctx.createConvolver();
-    gate.buffer = gatedImpulse(ctx, 0.24);
+    this.later(() => (gate.buffer = this.room ??= gatedImpulse(ctx, 0.24)));
     const gateReturn = ctx.createGain();
     gateReturn.gain.value = 0.4;
     gate.connect(gateReturn).connect(to);

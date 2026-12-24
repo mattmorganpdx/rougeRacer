@@ -3,6 +3,7 @@ import type { BonusStage, Ribbon } from '../../../bonus/types';
 import type { TrackSample } from '../../../track/types';
 import { add, GeoBuilder, mixHex, mul, rng, scaleHex, UP, type V3 } from '../../geometry';
 import { PAL } from '../../palette';
+import { smoothstep } from '../../field';
 import { forwardOf, onRoad } from '../../road';
 import type { Look } from './looks';
 
@@ -11,6 +12,8 @@ const AHEAD = 18;
 const BEHIND = 1;
 /** Beats a gate takes to grow when it comes up. */
 const GROW = 3;
+/** Beats behind the car between which a gate goes down again. The camera is not half a beat behind it. */
+const SINK = { from: 0.02, to: 0.24 };
 const GATE_HEIGHT = 3.3;
 const MISSED = 0x5a5078;
 /** Bars of light in the sea on either side of the road, from the start of the song to its end. */
@@ -182,9 +185,9 @@ export class Show {
       if (off > AHEAD || off < -BEHIND || shown >= this.hoops.count) return;
       const how = stage.gates[i];
       const hit = how === 'perfect' || how === 'good';
-      // Up out of the road, and wide open once the car is through.
-      const grown = Math.min(1, (AHEAD - off) / GROW);
-      const open = hit ? 1 + Math.min(1, -off * 2.5) * 0.7 : 1;
+      // Up out of the road, a little wider once the car is through, and down again before the camera gets there: it would fill the picture, on every beat.
+      const grown = Math.min(1, (AHEAD - off) / GROW) * (1 - smoothstep(SINK.from, SINK.to, -off));
+      const open = hit ? 1 + Math.min(1, -off * 5) * 0.25 : 1;
       this.spot.copy(this.frames[i]).multiply(this.size.makeScale(laneWidth * 0.94 * open, GATE_HEIGHT * grown * open, 1.6));
       this.hoops.setMatrixAt(shown, this.spot);
       const tone = how === 'miss' ? MISSED : hit ? mixHex(this.tones[i], PAL.white, calm ? 0.3 : 0.7) : this.tones[i];

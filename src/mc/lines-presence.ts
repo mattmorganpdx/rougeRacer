@@ -55,7 +55,7 @@ export const PRESENCE_LINES: Readonly<Record<string, McBank>> = {
       both('Has Ruckus EVER smiled?', 'Once. There was a retraction.'),
     ],
     finalLap: [
-      both('Ruckus is after whoever LEADS! AGAIN!', 'It is his whole philosophy. It fits on a badge.'),
+      both('Ruckus is against this lap! And the LAST one!', 'It is his whole philosophy. It fits on a badge.'),
     ],
     finish: [
       both('Ruckus is giving INTERVIEWS! I cannot HEAR them!', 'That is the interview.'),

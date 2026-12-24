@@ -125,8 +125,8 @@ export class TourEnd {
 
   private turnTo(page: Page): void {
     if (page === 'credits') {
-      const { driver, roster, venues } = this.game;
-      this.credits.start(creditsFor(driver, roster, venues));
+      const { driver, roster, venues, tour } = this.game;
+      this.credits.start(creditsFor(driver, roster.filter((d) => this.game.isDriverUnlocked(d.id) || tour?.standings.some((s) => s.id === d.id)), venues));
     }
     if ((page === 'credits') !== (this.page === 'credits')) this.actions.rolling(page === 'credits');
     this.page = page;

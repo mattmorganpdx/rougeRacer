@@ -5,7 +5,7 @@ import { variantsOf } from '../track/variants';
 import { button, CAPS, el, keyCaps, mark, prompt, Readout, replay } from './dom';
 import { holder } from './field';
 import { formatTime } from './format';
-import { KIND_NAMES } from './ghost-text';
+import { BRIEFLY } from './ghost-text';
 import { TrackMap } from './minimap';
 import { portrait } from './portraits';
 import { type Mark, posterSize, ticketsFor } from './venue-marks';
@@ -134,7 +134,7 @@ export class VenueScreen {
     const alone = mode === 'timeAttack';
     this.year.set(alone ? 'TIME ATTACK' : 'FREE RACE');
     this.go.set(ready ? 'RACE!' : 'LOADING...');
-    this.toggle.set(alone ? `GHOST: ${ghostPick ? KIND_NAMES[ghostPick.kind] : 'NONE'}` : tricksOn ? 'TRICKS: ON' : 'TRICKS: OFF');
+    this.toggle.set(alone ? `GHOST: ${ghostPick ? BRIEFLY[ghostPick.kind] : 'NONE'}` : tricksOn ? 'TRICKS: ON' : 'TRICKS: OFF');
     this.bestLap.set(roster, records.bestLap, records.bestLapDriver, records.bestLapManual, records.bestLapHelped, records.unaided.bestLap);
     this.bestTotal.set(roster, records.bestTotal, records.bestTotalDriver, records.bestTotalManual, records.bestTotalHelped, records.unaided.bestTotal);
     this.variant = variant;

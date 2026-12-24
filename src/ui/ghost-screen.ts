@@ -23,7 +23,7 @@ export function importText(imported: Imported): string {
   if ('problem' in imported) return PROBLEMS[imported.problem];
   const { venue, variant, driver, steps, exact } = imported;
   const what = `${driver.name}'s ghost, ${placeName(venue, variant)}${steps === null ? '' : `, ${formatTime(steps / 60)}`}`;
-  return exact ? `${what}. Checked, and out to be beaten.` : `${what}. Not driven in quite this version of the game, so it goes by where it was seen.`;
+  return exact ? `${what}. Checked, and out to be beaten.` : `${what}. Made in another version of the game, so it goes the way it went then.`;
 }
 
 interface Row {

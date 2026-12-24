@@ -114,10 +114,11 @@ export class RemapPage {
         const done = rebind(bindings, action, device, slot, control);
         const what = (typeof control === 'string' ? keyLabel : padLabel)(control as never);
         const list = (actions: readonly Action[]) => actions.map((a) => NAMES[a]).join(' and ');
-        if (!done) this.say(`${what} is all that ${list(clashes(bindings, action, device, control))} has. Give that another one first.`);
+        const taken = done ? done.moved : clashes(bindings, action, device, control);
+        if (!done) this.say(`${what} is all that ${list(taken)} ${taken.length > 1 ? 'have' : 'has'}. Give that another one first.`);
         else {
           this.options.set({ bindings: done.bindings });
-          this.say(done.moved.length > 0 ? `${what} was on ${list(done.moved)}, which has moved.` : `${NAMES[action]} is on ${what}.`);
+          this.say(done.moved.length > 0 ? `${what} was on ${list(done.moved)}, which ${taken.length > 1 ? 'have' : 'has'} moved.` : `${NAMES[action]} is on ${what}.`);
         }
       }
       this.fill();

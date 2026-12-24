@@ -40,6 +40,8 @@ export type SoundOptions = Pick<Options, 'timing' | 'muted' | 'musicVolume' | 'e
 export class GameAudio {
   private ctx: AudioContext | null = null;
   private rig: AudioRig | null = null;
+  /** What is still to be done for the rig, one a frame: all in one go they would hold up the first key press. */
+  private chores: (() => void)[] = [];
   /** null until the first `phase` event; then the car moving is what tells racing from the title screen. */
   private phase: GamePhase | null = null;
   private hasMoved = false;
@@ -249,6 +251,7 @@ export class GameAudio {
     const [{ car, spec }, ...rivals] = racers;
     if (Math.abs(car.speed) > 2) this.hasMoved = true;
     if (!this.rig) return;
+    this.chores.shift()?.();
     const now = this.now();
     const dt = now - this.lastTime;
     if (dt > 0) {
@@ -297,7 +300,7 @@ export class GameAudio {
         // Taken away by a call or another app, not by us. It may be refused; the next key or tap asks again.
         if (this.hasRun && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) void ctx.resume().catch(() => {});
       });
-      this.rig = new AudioRig(ctx, songFor(this.track.def));
+      this.rig = new AudioRig(ctx, songFor(this.track.def), (chore) => this.chores.push(chore));
       this.applyVolumes();
       if (this.phase !== 'countdown') this.rig.startMusic(0.1);
       setInterval(() => this.rig?.pump(this.now()), PUMP_MS);

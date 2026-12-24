@@ -2,6 +2,7 @@ import type { EventBus } from '../core/events';
 import type { GameView } from '../core/game';
 import type { Options } from '../core/options';
 import { LOW_TIME } from '../race/race';
+import { Coach } from './coach';
 import { CAPS, el, keyCaps, Readout, replay } from './dom';
 import { clockParts, formatSplit, formatTime, ordinalSuffix, SPEED, speedIn } from './format';
 import { GearReadout } from './gear';
@@ -61,6 +62,7 @@ export class Hud {
   private units: Readout;
   private gear: GearReadout;
   private gadget: GadgetReadout;
+  private coach: Coach;
   private jam: Jam;
   private jammed: number | null = null;
 
@@ -78,7 +80,7 @@ export class Hud {
     root: HTMLElement,
     game: GameView,
     private timing: RaceTiming,
-    private options: Pick<Options, 'reducedFlashing' | 'units'>,
+    private options: Pick<Options, 'reducedFlashing' | 'units' | 'autoAccelerate' | 'touchLayout'>,
   ) {
     const hud = (this.root = el('rr-hud', root));
     // The race itself is told by Rex and SYNTHIA.
@@ -133,6 +135,7 @@ export class Hud {
     this.bannerSplit = new Readout('rr-split', this.banner);
 
     new TrickAlert(bus, hud, game);
+    this.coach = new Coach(bus, hud, game, options);
 
     this.glam = el('rr-glam', hud);
     const head = el('rr-glam-head', this.glam);
@@ -170,8 +173,9 @@ export class Hud {
     bus.on('lap', ({ lap, lapTime, best }) => this.flash(`LAP ${lap}`, formatTime(lapTime), best ? 'NEW BEST!' : ''));
   }
 
-  update(game: GameView): void {
+  update(game: GameView, device: string): void {
     const { car, race } = game;
+    this.coach.update(device);
     this.lap.set(`${race.lap}/${race.laps}`);
     this.lapPlate.classList.toggle('rr-final', race.lap === race.laps);
     this.lapTime.set(formatTime(race.lapTime));
