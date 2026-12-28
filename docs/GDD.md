@@ -408,7 +408,7 @@ is still locked is a silhouette on the select screen. The Zingers take finishing
   beachfront sweepers; a tunnel through the pier arcade; a tight uphill
   hairpin past the Starbright Records billboard; a downhill chicane back to
   the stage. Target lap ≈ 60–70 s.
-- **MCs**: Rex & SYNTHIA captions for race start, checkpoints, laps, drifts,
+- **MCs** (how much of it, §5.2): Rex & SYNTHIA captions for race start, checkpoints, laps, drifts,
   wall hits, Showtime, low time, finish, game over.
 - **Music**: one original procedural synth-pop loop with a chorus layer.
 
@@ -497,6 +497,13 @@ All of it is in:
     is ever hurried by more than a tenth. If the race has news meanwhile, the reply in an exchange is left out, and what is old news by the time there is room for it is not said at all. At the lights they stop after the last
     sentence that fits before GO. With the voices off, or nobody to hear them, captions are timed for reading only.
   - Whoever cuts in cuts off, and when a scene or a menu takes the whole screen they fall silent. The music steps back by half for them. They have a volume and a switch in the options, and in a browser that has not got what it takes they are only read.
+- **How much they talk** in a race is an option, Commentary, for what is heard and what is read alike. What is not about the race under way, such as the menus, the hub and the scenes backstage, is the same in all three.
+  - **Highlights**, as it is at first. Somebody is talking for about a third of a race. After a remark there are at least 6.5 seconds of silence, and more after a long one. Checkpoints, laps, records, the last lap, low time and what came of a
+    trick only wait for the first 2 of those, and a warning of a trick for nothing. Places won and lost, walls, bumps and the player's own tricks wait for all of it, and are still called then. Drifts, the meter, Showtime and rivals coming home behind the winner get a word only if there has been
+    none for 12 seconds. Most remarks are one line; now and then one has a reply. The same kind of call does not come again for a while: 16 seconds for places, which are put together, and 90 for walls and bumps.
+    The countdown, the finish and all that follows it, and the Music Videos are as in Full. The numbers are in `mc/highlights.ts`, and `node scripts/commentary.mjs` measures what comes of them.
+  - **Full** has them talk for about two thirds of a race.
+  - **Off** is silence, without captions, from the countdown until the player leaves the results, and in the Music Videos. The HUD has the lights, the clock and the place anyway.
 
 ### 5.3 Screens
 
@@ -558,6 +565,7 @@ reduced flashing, and `prefers-contrast` high contrast, until the player says ot
 | Option | What it does |
 |---|---|
 | Music, effects, Rex & SYNTHIA | A volume each, and mute; the two of them can be told to keep to the captions |
+| Commentary | How much Rex and SYNTHIA have to say about a race, heard or read: highlights, full or off (§5.2) |
 | Reduced flashing | No burst of light as Showtime starts, and a steady glow at the edges instead of streaks and stars; SYNTHIA's gates fade as they are driven through and the stripe under them is dark; cars do not flicker; tricks are softened (§3.6); nothing on the HUD blinks |
 | Reduced motion | No shake or roll, less than a third of the change in the angle of view with speed, no pan across the grid, slow flights over the venues; screens and cards fade instead of sliding, wiping or dissolving |
 | Camera | Standard, close or far; for replays television or from behind |

@@ -35,6 +35,7 @@ export const PAGES: readonly { title: string; rows: readonly OptionRow[] }[] = [
       { kind: 'level', name: 'effectsVolume', label: 'EFFECTS', cue: 'checkpoint', help: 'Engines, tyres, knocks and signals.' },
       { kind: 'switch', name: 'voices', label: 'VOICES', help: 'Rex and SYNTHIA out loud, saying what the captions say, more or less. Off, you can still read them.' },
       { kind: 'level', name: 'voiceVolume', label: 'REX & SYNTHIA', cue: 'bulletin', help: 'How loud the two of them are when they have something to say.' },
+      choice('commentary', 'COMMENTARY', { highlights: 'HIGHLIGHTS', full: 'FULL', off: 'OFF' }, 'How much Rex and SYNTHIA say about a race, out loud and in captions: what matters, everything, or nothing from countdown to results.'),
       { kind: 'timing', label: 'TIMING', help: 'For the Music Videos. If you hear the beat after you see it, as with some wireless headphones, turn it up.' },
     ],
   },
