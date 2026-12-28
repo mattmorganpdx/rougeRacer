@@ -1,6 +1,8 @@
 import type { EventBus, GamePhase } from '../core/events';
+import type { CommentaryOption } from '../core/options';
 import { findDriver } from '../race/roster';
 import { type TrickDef, TRICKS as ALL_TRICKS } from '../race/tricks';
+import { type Highlight, HIGHLIGHTS, isPatient, TUNING } from './highlights';
 import { fillLine, linesFor, type McPlace, weightOf } from './lines';
 import { PlaceFight, type PlaceNews } from './place-fight';
 import type { McBeat, McCaption, McCard, McCategory, McFacts, McLine, McSlot, McSpeaker } from './types';
@@ -144,7 +146,17 @@ export interface CommentaryOptions extends Partial<McPlace> {
   lines?: Record<McSlot, McBeat[]>;
   /** Seconds somebody takes to say a line out loud; 0 if nobody is to be heard. A line has the floor for as long as that, if it is longer than reading it takes. */
   speaking?: (line: McLine) => number;
+  /** How much of a race they talk about. Default all of it. */
+  detail?: () => CommentaryOption;
+  /** Told what has become of everything there was to say in a race, and how many seconds after it came up. */
+  log?: (category: McCategory, fate: Fate, after: number) => void;
 }
+
+/**
+ * `said`; `old` news by the time there was room for it; `withdrawn` because something newer made it pointless; or left out because it was the
+ * same kind of call as one just before (`repeat`), or filler when it had not been quiet for long enough (`filler`).
+ */
+export type Fate = 'said' | 'old' | 'withdrawn' | 'repeat' | 'filler';
 
 /** The part of a slot after the category; the first of several to have a set is used, or failing that the general set. */
 type Variant = string | null | undefined | (string | null | undefined)[];
@@ -153,6 +165,7 @@ interface Cue {
   category: McCategory;
   slot: McSlot;
   facts: McFacts;
+  raised: number;
   expires: number;
 }
 
@@ -161,6 +174,8 @@ interface Playing {
   slot: McSlot;
   beat: McBeat;
   index: number;
+  /** On the clock of `now`. */
+  began: number;
   /** When the beat has to be over, on the clock of `now`. */
   until: number;
   /** Seconds into the current line. */
@@ -178,6 +193,8 @@ export class Commentary {
   private total: number;
   private readonly fixed: Record<McSlot, McBeat[]> | undefined;
   private readonly speaking: (line: McLine) => number;
+  private readonly detail: () => CommentaryOption;
+  private readonly log: NonNullable<CommentaryOptions['log']>;
   private where: McPlace | undefined;
   /** What there is to say with this player in this place. */
   private lines: Record<McSlot, McBeat[]>;
@@ -200,6 +217,10 @@ export class Commentary {
   /** When to introduce the venue; null once that is done, and off the venue screen. */
   private introAt: number | null = null;
   private readyAt = new Map<string, number>();
+  /** In Highlights: the silence owed after the last remark, and when each kind of call may come again. */
+  private quiet = 0;
+  private againAt = new Map<string, number>();
+  private lastWord: McSpeaker | null = null;
   /** How often each beat has been said, by player, so that a look along the line-up forgets nothing. */
   private said = new Map<string | null, Map<McBeat, number>>();
   private lastBeat = new Map<McSlot, McBeat>();
@@ -227,6 +248,8 @@ export class Commentary {
     this.total = options.total ?? 1;
     this.fixed = options.lines;
     this.speaking = options.speaking ?? (() => 0);
+    this.detail = options.detail ?? (() => 'full');
+    this.log = options.log ?? (() => {});
     if (options.venue !== undefined) this.where = { venue: options.venue, variant: options.variant ?? 'standard' };
     this.lines = this.gather();
     this.place = this.total;
@@ -249,7 +272,10 @@ export class Commentary {
     });
     // Moving along the line-up, the liveries or the tour cuts the chatter off each time, so let it settle before starting again.
     for (const moved of ['driverSelected', 'liverySelected', 'venueSelected'] as const) bus.on(moved, () => (this.idleAt = this.now + TITLE_FIRST_IDLE));
-    bus.on('optionsChanged', () => this.playing && this.speaking(this.playing.beat[this.playing.index]) === 0 && this.unheard());
+    bus.on('optionsChanged', () => {
+      if (this.off) this.shutUp();
+      if (this.playing && this.speaking(this.playing.beat[this.playing.index]) === 0) this.unheard();
+    });
     bus.on('ghostReady', () => (this.ghost = true));
     bus.on('countdown', ({ n }) => {
       if (n !== 3) return;
@@ -435,6 +461,16 @@ export class Commentary {
     return this.total > 1;
   }
 
+  /** Whether they have been told to be quiet, which they are from the countdown until the player has left the results, and in the Music Videos. */
+  private get off(): boolean {
+    return this.detail() === 'off' && !this.inMenus();
+  }
+
+  /** Undefined for what goes as it does in Full, which is everything if that is what is set. */
+  private highlight(category: McCategory): Highlight | undefined {
+    return this.detail() === 'highlights' ? HIGHLIGHTS[category] : undefined;
+  }
+
   private inMenus(): boolean {
     return this.phase === null || MENUS.includes(this.phase);
   }
@@ -456,9 +492,14 @@ export class Commentary {
 
   /** Drops everything that was being said or about to be. */
   private hush(): void {
-    this.queue = [];
     this.readyAt.clear();
+    this.againAt.clear();
     this.silentSince = -Infinity;
+    this.shutUp();
+  }
+
+  private shutUp(): void {
+    this.queue = [];
     if (!this.playing) return;
     this.playing = null;
     this.announce();
@@ -513,47 +554,88 @@ export class Commentary {
 
   private cue(category: McCategory, variant?: Variant, facts: McFacts = {}): void {
     const rule = RULES[category];
+    const highlight = this.highlight(category);
     // Part of the bank may still be on its way.
-    if (!this.ready(category) || !this.lines[category]?.length) return;
-    if (this.queue.some((c) => c.category === category)) return;
+    if (this.off || !this.lines[category]?.length) return;
+    if (highlight?.repeats !== 'later' && (!this.ready(category) || this.isRepeat(category))) return this.log(category, 'repeat', 0);
+    if (this.queue.some((c) => c.category === category)) return this.log(category, 'repeat', 0);
+    // What is only true of the first of something is not saved for the next.
+    if (highlight?.part === 'filler' && rule.cooldown === Infinity) this.readyAt.set(category, Infinity);
     if (rule.supersedes) this.dropQueued(rule.supersedes);
+    if (highlight?.repeats === 'anyway') this.discard((c) => this.kindOf(c.category) === highlight.kind, 'withdrawn');
     const own = [variant].flat().map((v) => `${category}.${v}` as McSlot);
     const slot = own.find((s) => s in this.lines) ?? category;
-    this.queue.push({ category, slot, facts, expires: this.now + rule.ttl });
+    const ttl = isPatient(highlight) && highlight?.kind !== 'knock' ? Math.max(rule.ttl, TUNING.patience) : rule.ttl;
+    this.queue.push({ category, slot, facts, raised: this.now, expires: this.now + ttl });
     this.pump();
   }
 
   /** Returns whether there was anything to drop. */
   private dropQueued(categories: McCategory[]): boolean {
-    const before = this.queue.length;
-    this.queue = this.queue.filter((c) => !categories.includes(c.category));
-    return this.queue.length < before;
+    return this.discard((c) => categories.includes(c.category), 'withdrawn');
+  }
+
+  private discard(which: (cue: Cue) => boolean, fate: Fate): boolean {
+    const gone = this.queue.filter(which);
+    this.queue = this.queue.filter((c) => !gone.includes(c));
+    for (const c of gone) this.log(c.category, this.highlight(c.category)?.part === 'filler' && fate === 'old' ? 'filler' : fate, this.now - c.raised);
+    return gone.length > 0;
+  }
+
+  private kindOf(category: McCategory): string {
+    return this.highlight(category)?.kind ?? category;
+  }
+
+  private isTooSoon(category: McCategory): boolean {
+    return this.now < (this.againAt.get(this.kindOf(category)) ?? -Infinity);
+  }
+
+  /** Whether there has just been a call of the same kind, or there is about to be one. */
+  private isRepeat(category: McCategory): boolean {
+    const highlight = this.highlight(category);
+    if (!highlight || highlight.repeats === 'anyway') return false;
+    return this.isTooSoon(category) || this.queue.some((c) => this.kindOf(c.category) === this.kindOf(category));
+  }
+
+  /** Whether it is only the rules of Highlights that keep this from being said. */
+  private isHeld({ category }: Cue): boolean {
+    const highlight = this.highlight(category);
+    if (!highlight || !isPatient(highlight)) return false;
+    if (highlight.repeats === 'later' && this.isTooSoon(category)) return true;
+    return !this.playing && this.now - this.silentSince < (highlight.part === 'soon' ? TUNING.breath : this.quiet);
   }
 
   /** Gives the floor to the best queued cue, if it is allowed to take it. */
   private pump(): void {
-    this.queue = this.queue.filter((c) => c.expires >= this.now);
+    this.discard((c) => c.expires < this.now, 'old');
     let next: Cue | null = null;
     for (const c of this.queue) {
-      if (this.mayTakeFloor(c.category) && (!next || RULES[c.category].priority > RULES[next.category].priority)) next = c;
+      if (!this.isHeld(c) && this.mayTakeFloor(c.category) && (!next || RULES[c.category].priority > RULES[next.category].priority)) next = c;
     }
     if (next) this.play(next);
   }
 
   private mayTakeFloor(category: McCategory): boolean {
     const rule = RULES[category];
-    if (!this.playing) return this.now - this.silentSince >= (rule.gap ?? 0);
+    const part = this.highlight(category)?.part;
+    if (!this.playing) return this.now - this.silentSince >= (part === 'filler' ? TUNING.fillerAfter : part ? 0 : (rule.gap ?? 0));
     const playing = this.playing.category;
+    // Lines are short here, so there is no cutting in, except on one about a clock that has just been put forward.
+    if (part && part !== 'urgent') return playing === 'lowTime' && !!rule.supersedes?.includes(playing);
     if (rule.supersedes?.includes(playing) || (rule.teaches && RULES[playing].field)) return true;
     return rule.priority > RULES[playing].priority && (rule.priority >= INTERRUPT_PRIORITY || playing === 'titleIdle');
   }
 
-  private play({ category, slot, facts }: Cue): void {
+  private play(cue: Cue): void {
+    const { category, slot, facts, raised } = cue;
     const rule = RULES[category];
-    this.dropQueued([category]);
+    const highlight = this.highlight(category);
+    this.queue = this.queue.filter((c) => c !== cue);
+    this.log(category, 'said', this.now - raised);
     this.readyAt.set(rule.group ?? category, this.now + rule.cooldown);
-    const beat = this.draw(slot).map((line) => ({ ...line, text: fillLine(line.text, facts) }));
-    this.playing = { category, slot, beat, index: 0, until: this.now + (rule.within ?? Infinity), t: 0, seconds: 0, firstId: this.nextId };
+    if (highlight) this.againAt.set(this.kindOf(category), this.now + TUNING.repeatAfter[highlight.kind ?? 'other']);
+    const beat = (highlight ? this.drawShort(slot, highlight) : this.draw(slot)).map((line) => ({ ...line, text: fillLine(line.text, facts) }));
+    this.playing = { category, slot, beat, index: 0, began: this.now, until: this.now + (rule.within ?? Infinity), t: 0, seconds: 0, firstId: this.nextId };
     this.playing.seconds = this.floorFor(this.playing);
     this.nextId += beat.length;
     this.announce();
@@ -565,6 +647,7 @@ export class Commentary {
   }
 
   private advance(dt: number): void {
+    for (const c of this.queue) if (this.isHeld(c)) c.expires += dt;
     const p = this.playing;
     if (!p) return;
     p.t += dt;
@@ -579,6 +662,7 @@ export class Commentary {
       this.playing = null;
       if (p.category === 'tourHub' || p.category === 'rivalNamed') this.introAt = this.now + INTRO_AFTER;
       this.silentSince = this.now;
+      this.quiet = TUNING.quiet + TUNING.quietPerSecond * Math.max(0, this.now - p.began - TUNING.long);
       this.idleAt = this.now + TITLE_IDLE_GAP;
     } else {
       p.index++;
@@ -590,16 +674,17 @@ export class Commentary {
 
   /**
    * From the least said, by weight: every beat in a slot plays once before any repeats, and never twice running, with
-   * the ones about this driver likely to come first.
+   * the ones about this driver likely to come first. Of those, one that grants the `wishes`, as far as there are any, the first wish first.
    */
-  private draw(slot: McSlot): McBeat {
+  private draw(slot: McSlot, ...wishes: ((beat: McBeat) => boolean)[]): McBeat {
     const beats = this.lines[slot];
     const last = this.lastBeat.get(slot);
     const others = beats.length > 1 ? beats.filter((b) => b !== last) : beats;
     const said = this.said.get(this.player) ?? new Map<McBeat, number>();
     const times = (b: McBeat) => said.get(b) ?? 0;
     const least = Math.min(...others.map(times));
-    const choices = others.filter((b) => times(b) === least);
+    let choices = others.filter((b) => times(b) === least);
+    for (const wish of wishes) if (choices.some(wish)) choices = choices.filter(wish);
     let ticket = this.random() * choices.reduce((sum, b) => sum + weightOf(b), 0);
     const beat = choices.find((b) => (ticket -= weightOf(b)) < 0) ?? choices[choices.length - 1];
     this.said.set(this.player, said.set(beat, times(beat) + 1));
@@ -607,8 +692,18 @@ export class Commentary {
     return beat;
   }
 
+  /** One line, and now and then an exchange. Of a joke that there is no time for there is the first half. */
+  private drawShort(slot: McSlot, { part }: Highlight): McBeat {
+    const replied = part === 'call' && this.random() < TUNING.replyChance;
+    const seconds = (beat: McBeat) => beat.reduce((sum, line, i) => sum + Math.max(this.speaking(line), readingTime(beat, i)), 0);
+    if (!replied) return this.draw(slot, (b) => seconds(b.slice(0, 1)) <= TUNING.brief, (b) => b[0].who !== this.lastWord, (b) => b.length === 1).slice(0, 1);
+    const beat = this.draw(slot, (b) => b.length > 1 && seconds(b) <= TUNING.briefExchange);
+    return seconds(beat) <= TUNING.briefExchange ? beat : beat.slice(0, 1);
+  }
+
   private announce(): void {
     const caption = this.current;
+    if (caption) this.lastWord = caption.who;
     for (const l of this.listeners) l(caption);
   }
 }

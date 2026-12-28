@@ -15,6 +15,8 @@ export const CHOICES = {
   /** Which scenes are played backstage before a stop of the tour: all, those that have not been told on an earlier tour, or none. */
   story: ['new', 'all', 'off'],
   transmission: ['automatic', 'manual'],
+  /** How much Rex and SYNTHIA have to say about a race: what matters, everything, or nothing. */
+  commentary: ['highlights', 'full', 'off'],
   captionSize: ['normal', 'large', 'huge'],
   camera: ['standard', 'close', 'far'],
   replayCamera: ['tv', 'chase'],
@@ -26,6 +28,7 @@ export const CHOICES = {
 } as const;
 export type Choice = keyof typeof CHOICES;
 export type StoryOption = (typeof CHOICES.story)[number];
+export type CommentaryOption = (typeof CHOICES.commentary)[number];
 export type CaptionSize = (typeof CHOICES.captionSize)[number];
 export type CameraView = (typeof CHOICES.camera)[number];
 export type ReplayCamera = (typeof CHOICES.replayCamera)[number];
@@ -42,6 +45,7 @@ export interface OptionValues {
   voiceVolume: number;
   /** Whether Rex and SYNTHIA are heard to talk, as opposed to only read. */
   voices: boolean;
+  commentary: CommentaryOption;
   /** Milliseconds later than the machine says that music is heard, by headphones with a delay for example. Negative if it is earlier. */
   timing: number;
 
@@ -99,6 +103,7 @@ const RULES: { readonly [K in OptionName]: Rule<OptionValues[K]> } = {
   effectsVolume: level(1),
   voiceVolume: level(1),
   voices: onOff(true),
+  commentary: oneOf('commentary'),
   timing: { first: 0, read: (v) => (typeof v === 'number' && Math.abs(v) <= MOST_TIMING ? Math.round(v) : undefined) },
   reducedFlashing: onOff(false),
   reducedMotion: onOff(false),

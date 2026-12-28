@@ -44,7 +44,7 @@ Between its legs SYNTHIA directs a Music Video, and you drive to the beat.
 |---|---|
 | ![A hologram of a car next to Glim in a hairpin, and the time to it](docs/screens/ghost.png) **Time Attack**: nobody on the road but you and a hologram of a race. The staff have left three at every venue, from a rookie to an ace; the rest are your own best, or what a friend has sent you, as text | ![A Comet sideways past the hotels, seen from beside the road](docs/screens/replay.png) **Replays**: any race once more, the way television would have it |
 
-Rex and SYNTHIA also talk now, and a caption stays until it has been said. Neither of them is a recording.
+Rex and SYNTHIA also talk now, and a caption stays until it has been said. Neither of them is a recording. They keep to the highlights of a race, unless you ask for all of it, or for none.
 
 ## On a phone, and to suit you
 
@@ -93,7 +93,7 @@ for more angle, let go to straighten up. Drifting fills the Glam Meter; when it 
 **Time Attack:** pick a driver and a venue, and who to race against under GHOST. There is a rookie to begin with; beat the staff and somebody quicker turns up. It has records of its own, apart from those of Free Race. COPY CODE there puts a ghost on the clipboard, a few thousand letters of it, to send to
 somebody who pastes it into the same box and presses TAKE IN. Best times set with help from the options are marked (H), like the (M) for a manual, and the best without help is kept as well.
 
-**Options:** volumes for the music, the effects and the MCs, and whether those talk; reduced flashing and reduced motion; three cameras; how much detail there is to draw, which looks after itself unless you say otherwise; caption size and background; high contrast; shapes
+**Options:** volumes for the music, the effects and the MCs, and whether those talk; how much they say about a race: highlights, full or off; reduced flashing and reduced motion; three cameras; how much detail there is to draw, which looks after itself unless you say otherwise; caption size and background; high contrast; shapes
 for colours; km/h or mph; help with the steering, automatic gas, the gearbox; the keys; how much story there is; and a way to forget every record. The first visit starts
 with what your browser says you prefer. What each does is in the [design document](docs/GDD.md), §5.4.
 
@@ -126,6 +126,7 @@ Some browsers do not accept a gamepad button as permission to play sound. If it 
 | `node scripts/comfort.mjs [dir]` | Lays out every screen and the race on phones and a tablet, both ways up, and fails if the touch controls, the HUD and the captions run into each other or something is too small to tap; puts the same moments with each accessibility option side by side; checks that captions of any size never hide the car or the road ahead; and measures that nothing flashes with reduced flashing, at every venue, by night, and in the Music Videos. `--touch`, `--captions`, `--modes` or `--flash` for one of the four. |
 | `node scripts/video.mjs [dir]` | A bot plays both Music Videos in headless Chrome: screenshots, the grade, and how far the picture was from the clock of the sound card. `--bot keen\|sloppy\|idle`, `--size`, `--calm`, `--no-sound`. |
 | `node scripts/tour-text.mjs` | Everything there is to read in a whole tour, in order, played by a bot. `--as id`, `--bot`, `--difficulty`, `--seed N`. |
+| `node scripts/commentary.mjs` | How much of a race the MCs talk, for how long without a pause, and what became of everything there was to call, from bot races at every venue. `--full` or `--off` for the other settings, `--tricks`, `--read` with the voices off, `--seeds N`, `--from N`, `--as id,id`, `--cells` for every driver at every venue. |
 | `pnpm shot` | One screenshot of a chosen moment; see `scripts/shot.mjs`. |
 | `node scripts/trick-screens.mjs <dir> [WxH]` | Each dirty trick as it comes up in a race: warning, active, hit and dodged. `--as id --own` for the player's own, `--calm` with reduced flashing. |
 | `node scripts/ghost-screens.mjs <dir> [WxH]` | Time Attack and its ghosts at several moments of a race, and every camera of a replay; `--replay` for one of a race in the full field. `--calm`, `--shapes`, `--as id`. |
