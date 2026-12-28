@@ -2,7 +2,8 @@
 // Bots race in the full field at every venue, N times each as a Lumigram, a Misfire and a Zinger; each race is called `--calls` times with
 // other luck in the lines. --tricks has the dirty tricks of Free Race in it. --read is with the voices off, where the time is that of the captions.
 // It is Highlights unless told otherwise. --cells has every driver at every venue.
-// Everything is from GO to the flag. A stretch is talk without a second's pause.
+// Everything is from GO to the flag. A stretch is talk without a second's pause: the longest of a race, in the middle one of the races, in 95% of them and at most.
+// Then what became of all there was to say: see `Fate` in src/mc/commentary.ts.
 import { crew } from './crew.mjs';
 import { venueArgs } from './venue-args.mjs';
 
@@ -23,16 +24,26 @@ await dismiss();
 
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 const at = (v, p) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * p))];
+const percent = (part, whole) => `${((100 * part) / (whole || 1)).toFixed(0)}%`;
 const row = (name, runs) => {
   const shares = runs.map((r) => (100 * r.talk) / r.race);
   const stretches = runs.map((r) => r.stretch);
-  console.log(
-    `${name.padEnd(28)}${`${mean(shares).toFixed(0)}%`.padStart(7)}${`${at(shares, 0).toFixed(0)}-${at(shares, 1).toFixed(0)}%`.padStart(9)}${at(stretches, 0.5).toFixed(1).padStart(10)}${at(stretches, 0.95).toFixed(1).padStart(7)}${at(stretches, 1).toFixed(1).padStart(7)}${(mean(runs.map((r) => (60 * r.remarks) / r.race))).toFixed(1).padStart(13)}${`${((100 * mean(runs.map((r) => r.replies))) / mean(runs.map((r) => r.remarks))).toFixed(0)}%`.padStart(11)}${`${((100 * mean(runs.map((r) => r.hers))) / mean(runs.map((r) => r.lines))).toFixed(0)}%`.padStart(9)}`,
-  );
+  const sum = (key) => runs.reduce((all, r) => all + r[key], 0);
+  const columns = [
+    [`${mean(shares).toFixed(0)}%`, 7],
+    [`${at(shares, 0).toFixed(0)}-${at(shares, 1).toFixed(0)}%`, 9],
+    [at(stretches, 0.5).toFixed(1), 10],
+    [at(stretches, 0.95).toFixed(1), 7],
+    [at(stretches, 1).toFixed(1), 7],
+    [mean(runs.map((r) => (60 * r.remarks) / r.race)).toFixed(1), 13],
+    [percent(sum('replies'), sum('remarks')), 11],
+    [percent(sum('hers'), sum('lines')), 9],
+  ];
+  console.log(name.padEnd(28) + columns.map(([text, width]) => text.padStart(width)).join(''));
 };
 const where = (test) => all.filter((_, i) => test(jobs[i])).flat();
 console.log(`${detail.toUpperCase()}: ${seeds} races (from seed ${from}) as each of ${drivers} by each of ${bots}, called ${calls} times each: ${all.flat().length} calls${tricks ? ', with tricks' : ''}, ${voices ? 'voices on' : 'voices off'}`);
-console.log(`${''.padEnd(28)}talking    range   stretch: median    95%   most  remarks/min  answered  SYNTHIA`.replace('stretch: median', '   stretch'));
+console.log(`${''.padEnd(28)}talking    range   stretch    95%   most  remarks/min  answered  SYNTHIA`);
 for (const v of venues) row(v, where((j) => j.venue === v));
 for (const d of drivers) row(d, where((j) => j.driver === d));
 for (const b of bots) row(`${b} bot`, where((j) => j.profile === b));
